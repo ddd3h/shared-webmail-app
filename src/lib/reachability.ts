@@ -2,12 +2,13 @@
 // Each one gets a short TCP connect check, then a light HTTP request burst on the web ports that answered.
 // It is deliberately bounded (max addresses, ports, duration, rate) so the work stays small and predictable.
 // Only public addresses are used: the private range we live in is skipped, and a forged address cannot make us
-// contact our own network. The check can still reach a shared proxy or an innocent NAT neighbour, so it is
-// off with REACHABILITY=off.
+// contact our own network. Our own lines (the admin's trusted addresses) are skipped too. The check can still
+// reach a shared proxy or an innocent NAT neighbour, so it is off with REACHABILITY=off.
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
-import { ipv4ToInt, normalizeIp } from '@/lib/cidr';
+import { ipv4ToInt, matchesAny, normalizeIp } from '@/lib/cidr';
+import { loadSecurityPolicy } from '@/lib/security-settings';
 import { recordSecurityEvent } from '@/lib/security-events';
 import { sendNotificationEmail } from '@/lib/notify-mail';
 
@@ -67,13 +68,13 @@ export function isPublicIp(ip: string): boolean {
   return true;
 }
 
-/** The addresses to check: cleaned, de-duplicated, public only, and never more than the configured maximum. */
-export function reachabilityTargets(ips: (string | null | undefined)[], max = reachabilityConfig().maxIps): string[] {
+/** The addresses to check: cleaned, de-duplicated, public only, none of `trusted` (our own lines), and never more than the configured maximum. */
+export function reachabilityTargets(ips: (string | null | undefined)[], max = reachabilityConfig().maxIps, trusted: string[] = []): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
   for (const raw of ips) {
     const ip = normalizeIp((raw ?? '').trim());
-    if (!ip || ip === 'unknown' || seen.has(ip) || !isPublicIp(ip)) continue;
+    if (!ip || ip === 'unknown' || seen.has(ip) || !isPublicIp(ip) || matchesAny(ip, trusted)) continue;
     seen.add(ip);
     out.push(ip);
     if (out.length >= max) break;
@@ -209,7 +210,8 @@ ${rows}</table>
 export async function checkReachability(ips: (string | null | undefined)[]): Promise<ReachabilitySummary | null> {
   if (!reachabilityEnabled()) return null;
   const cfg = reachabilityConfig();
-  const targets = reachabilityTargets(ips, cfg.maxIps);
+  const trusted = await loadSecurityPolicy().then(p => p.trustedRules).catch(() => [] as string[]);
+  const targets = reachabilityTargets(ips, cfg.maxIps, trusted);
   if (targets.length === 0) return null;
   try {
     const scanned = await mapLimit(targets, cfg.maxIps, ip => scan(ip, cfg));
