@@ -9,17 +9,20 @@ import { isValidDateString, toDbDate } from '@/lib/work';
 import { MAX_TRIP_DAYS, tripDays } from '@/lib/trip';
 import { findOverlap, linesData, loadSelection } from '@/lib/trip-server';
 import { notifyTripSubmitted } from '@/lib/work-notify';
+import { resolveUnit } from '@/lib/org-server';
 
 const allowanceFields = {
   daily_type_id: z.string().nullable().optional(),
   addon_type_ids: z.array(z.string()).max(30).default([]),
 };
+const unitField = { unit_id: z.string().min(1).nullable().optional() };
 const fullSchema = z.object({
   destination: z.string().trim().min(1).max(200),
   purpose: z.string().trim().min(1).max(2000),
   start_date: z.string().refine(isValidDateString),
   end_date: z.string().refine(isValidDateString),
   ...allowanceFields,
+  ...unitField,
 });
 const allowanceSchema = z.object(allowanceFields);
 
@@ -54,6 +57,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (d.end_date < d.start_date || tripDays(d.start_date, d.end_date) > MAX_TRIP_DAYS) {
       return NextResponse.json({ error: 'invalid_dates' }, { status: 400 });
     }
+    // the 部署 can be changed until it is approved (the approvers change with it); left out, it stays as it was
+    const unit = await resolveUnit(trip.user_id, d.unit_id ?? trip.unit_id);
+    if (!unit.ok) return NextResponse.json({ error: unit.error }, { status: 400 });
     const sel = await loadSelection(d.daily_type_id, d.addon_type_ids);
     if ('error' in sel) return NextResponse.json({ error: sel.error }, { status: 400 });
     const overlap = await findOverlap(trip.user_id, d.start_date, d.end_date, id);
@@ -64,7 +70,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       prisma.business_trips.update({
         where: { id },
         data: {
-          destination: d.destination, purpose: d.purpose, start_date: toDbDate(d.start_date), end_date: toDbDate(d.end_date),
+          unit_id: unit.unit_id, destination: d.destination, purpose: d.purpose, start_date: toDbDate(d.start_date), end_date: toDbDate(d.end_date),
           status: 'pending', reviewed_by_id: null, reviewed_at: null, review_comment: null,
           allowances: { create: linesData(sel.types, d.start_date, d.end_date) },
         },

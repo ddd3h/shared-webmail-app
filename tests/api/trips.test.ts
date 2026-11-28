@@ -12,12 +12,15 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/lib/auth', () => ({ getSession: vi.fn(async () => ({ userId: 'u1' })), requireAuth: vi.fn() }));
 vi.mock('@/lib/audit', () => ({ logAudit: vi.fn() }));
 vi.mock('@/lib/work-auth', () => ({ getActor: vi.fn(), isAdmin: (a: any) => a.role === 'admin', isFinance: (a: any) => a.role === 'admin' || !!a.is_accounting }));
-vi.mock('@/lib/org-server', () => ({ canReviewUser: vi.fn(async (a: any) => a.role === 'admin') }));
+vi.mock('@/lib/org-server', () => ({
+  canReviewRequest: vi.fn(async (a: any) => a.role === 'admin'),
+  resolveUnit: vi.fn(async (_userId: string, requested?: string | null) => (requested === 'bad' ? { ok: false, error: 'invalid_unit' } : requested === 'many' ? { ok: false, error: 'unit_required' } : { ok: true, unit_id: requested ?? null })),
+}));
 vi.mock('@/lib/work-notify', () => ({ notifyTripSubmitted: vi.fn(), notifyTripReviewed: vi.fn() }));
 
 import { prisma } from '@/lib/db';
 import { getActor } from '@/lib/work-auth';
-import { canReviewUser } from '@/lib/org-server';
+import { canReviewRequest } from '@/lib/org-server';
 import { notifyTripReviewed, notifyTripSubmitted } from '@/lib/work-notify';
 import { GET as list, POST as create } from '@/app/api/trips/route';
 import { PATCH as patch, DELETE as withdraw } from '@/app/api/trips/[id]/route';
@@ -51,6 +54,20 @@ describe('出張申請', () => {
     const lines = (prisma.business_trips.create as any).mock.calls[0][0].data.allowances.create;
     expect(lines.map((l: any) => [l.name, l.quantity, l.amount])).toEqual([['国内出張日当', 3, 9000], ['宿泊手当', 2, 4000]]);
     expect(notifyTripSubmitted).toHaveBeenCalledWith('t1');
+  });
+  it('選んだ部門を保存する', async () => {
+    (prisma.trip_allowance_types.findMany as any).mockResolvedValue([daily, lodging]);
+    (prisma.business_trips.create as any).mockResolvedValue({ id: 't1' });
+    expect((await create(json(body({ unit_id: 'sales' })))).status).toBe(201);
+    expect((prisma.business_trips.create as any).mock.calls[0][0].data.unit_id).toBe('sales');
+  });
+  it('所属していない部門・複数所属で未選択は400', async () => {
+    const bad = await create(json(body({ unit_id: 'bad' })));
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toBe('invalid_unit');
+    const many = await create(json(body({ unit_id: 'many' })));
+    expect((await many.json()).error).toBe('unit_required');
+    expect(prisma.business_trips.create).not.toHaveBeenCalled();
   });
   it('終了日が開始日より前なら400', async () => {
     expect((await create(json(body({ end_date: '2026-10-27' })))).status).toBe(400);
@@ -104,8 +121,9 @@ describe('承認', () => {
   it('申請者の部署長（権限あり）は、管理者でなくても承認できる', async () => {
     (prisma.business_trips.findUnique as any).mockResolvedValue(trip({ user_id: 'u2' }));
     (prisma.business_trips.updateMany as any).mockResolvedValue({ count: 1 });
-    (canReviewUser as any).mockResolvedValueOnce(true);
+    (canReviewRequest as any).mockResolvedValueOnce(true);
     expect((await act({ action: 'approve' })).status).toBe(200);
+    expect(canReviewRequest).toHaveBeenCalledWith(expect.objectContaining({ id: 'u1' }), expect.objectContaining({ user_id: 'u2' }));
   });
   it('却下にはコメントが必要', async () => {
     (getActor as any).mockResolvedValue(actor('admin'));

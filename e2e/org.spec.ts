@@ -5,7 +5,7 @@ import { buildOrg, putMemberships, type OrgIds } from './helpers/org';
 import { makeClaim, makeTrip } from './helpers/factories';
 import { mm } from './helpers/mattermost-mock';
 import { clearNotifications, resetOrg, setWorkerType } from './helpers/seed';
-import { openWorkMenu } from './helpers/ui';
+import { addDays, openWorkMenu, today } from './helpers/ui';
 
 test.describe.configure({ mode: 'serial' });
 test.afterAll(async () => { await resetOrg(); await setWorkerType(USERS.yamada.id, 'executive'); }); // leave no organisation behind for the other specs
@@ -134,6 +134,66 @@ test.describe('組織図の閲覧', () => {
   });
 });
 
+test.describe('部門を選んで申請する出張と、承認者の申請の承認', () => {
+  const trip = async (role: 'sato' | 'tanaka' | 'suzuki', extra: Record<string, unknown> = {}) =>
+    (await as0(role)).post('/api/trips', { data: { destination: '名古屋', purpose: '打ち合わせ', start_date: addDays(today(), 20), end_date: addDays(today(), 21), addon_type_ids: [], ...extra } });
+  let as0: (r: any) => Promise<import('@playwright/test').APIRequestContext>;
+  const approve = async (who: any, id: string) => (await as0(who)).post(`/api/trips/${id}/review`, { data: { action: 'approve' } });
+  test.beforeEach(async ({ as }) => { as0 = as; await db.business_trips.deleteMany({}); });
+
+  test('1つの部署だけの人は自動でその部門になる。複数の部署の人は選ばないと申請できず、所属していない部門は選べない', async ({ as }) => {
+    const org = await buildOrg(as);
+    const one = await trip('tanaka');
+    expect(one.status()).toBe(201);
+    expect((await db.business_trips.findUnique({ where: { id: (await one.json()).id } }))!.unit_id).toBe(org.sales);
+    await putMemberships(await as('admin'), USERS.suzuki.id, [{ unit_id: org.sales, position_id: org.positions['メンバー'] }, { unit_id: org.dev, position_id: org.positions['メンバー'] }]);
+    const none = await trip('suzuki');
+    expect([none.status(), (await none.json()).error]).toEqual([400, 'unit_required']);
+    const bad = await trip('tanaka', { unit_id: org.dev });
+    expect([bad.status(), (await bad.json()).error]).toEqual([400, 'invalid_unit']);
+  });
+
+  test('選んだ部門の承認者だけが承認できる（別の部門の承認者は、同じ人の出張でも承認できない）。部門は却下後に変えられる', async ({ as }) => {
+    const org = await buildOrg(as);
+    await putMemberships(await as('admin'), USERS.suzuki.id, [{ unit_id: org.sales, position_id: org.positions['メンバー'] }, { unit_id: org.dev, position_id: org.positions['メンバー'] }]);
+    const id = (await (await trip('suzuki', { unit_id: org.dev })).json()).id as string;
+    expect((await approve('sato', id)).status()).toBe(403);
+    // 承認待ちの一覧も、選んだ部門の承認者にだけ出る
+    expect((await (await (await as('sato')).get('/api/approvals')).json()).trips).toHaveLength(0);
+    expect((await (await (await as('yamada')).get('/api/approvals')).json()).trips.map((t: any) => t.unit.name)).toEqual(['開発部']);
+    await (await as('yamada')).post(`/api/trips/${id}/review`, { data: { action: 'reject', comment: '日程を変えて' } });
+    const edit = await (await as('suzuki')).patch(`/api/trips/${id}`, { data: { destination: '名古屋', purpose: '打ち合わせ', start_date: addDays(today(), 20), end_date: addDays(today(), 21), unit_id: org.sales } });
+    expect(edit.status()).toBe(200);
+    expect((await db.business_trips.findUnique({ where: { id } }))).toMatchObject({ unit_id: org.sales, status: 'pending' });
+    expect((await approve('yamada', id)).status()).toBe(403);
+    expect((await approve('sato', id)).status()).toBe(200);
+  });
+
+  test('承認者（課長）が申請した出張は、同じ部署の承認者ではなく、1つ上（本社）の承認者が承認する', async ({ as }) => {
+    const org = await buildOrg(as);
+    const admin = await as('admin');
+    await putMemberships(admin, USERS.suzuki.id, [{ unit_id: org.sales, position_id: org.positions['部長'] }]);   // 同じ営業部の、上の役職の人
+    const id = (await (await trip('sato')).json()).id as string;
+    expect((await approve('suzuki', id)).status()).toBe(403);
+    expect((await (await (await as('suzuki')).get('/api/approvals')).json()).trips).toHaveLength(0);
+    expect((await approve('sato', id)).status()).toBe(403);                                                       // 本人も
+    await putMemberships(admin, USERS.yamada.id, [{ unit_id: org.headquarters, position_id: org.positions['部長'] }]);
+    expect((await (await (await as('yamada')).get('/api/approvals')).json()).trips).toHaveLength(1);
+    expect((await approve('yamada', id)).status()).toBe(200);
+  });
+
+  test('承認者の経費も同じ。上に承認者がいない部署では管理者が承認する', async ({ as }) => {
+    const org = await buildOrg(as);
+    const admin = await as('admin');
+    await putMemberships(admin, USERS.suzuki.id, [{ unit_id: org.sales, position_id: org.positions['部長'] }]);
+    const expense = async (role: 'sato') => (await (await as(role)).post('/api/expenses', { multipart: { expense_date: today(), category: '交通費', title: '課長の経費', amount: '1000', payment_method: 'personal' } })).json();
+    const id = (await expense('sato')).id as string;
+    const rv = async (who: any) => (await (await as(who)).post(`/api/expenses/${id}/review`, { data: { action: 'approve' } })).status();
+    expect(await rv('suzuki')).toBe(403);
+    expect(await rv('admin')).toBe(200);   // 本社の部長は管理者
+  });
+});
+
 test.describe('組織から決まる承認の権限', () => {
   const claim = (role: 'tanaka' | 'sato' | 'yamada') => makeClaim({ role, status: 'pending', title: `${role}の経費` });
   const review = async (c: any, who: any, id: string, action = 'approve') => (await c).post(`/api/expenses/${id}/review`, { data: { action, comment: 'x' } });
@@ -160,22 +220,15 @@ test.describe('組織から決まる承認の権限', () => {
     expect((await review(as('admin'), null, c.id)).status()).toBe(200);
   });
 
-  test('同じ部署でも、権限のない役職（メンバー）の人は承認できない。権限のある役職にすると承認できる', async ({ as }) => {
+  test('同じ部署でも、権限のない役職（メンバー）の人は承認できない。承認者の申請は、同じ部署の上の役職ではなく、上の部署の承認者が承認する', async ({ as }) => {
     const org = await buildOrg(as);
     const admin = await as('admin');
     const c = await claim('sato');                              // 佐藤(課長)の申請を、同じ営業部の田中(メンバー)は承認できない
     expect((await review(as('tanaka'), null, c.id)).status()).toBe(403);
     await putMemberships(admin, USERS.tanaka.id, [{ unit_id: org.sales, position_id: org.positions['部長'] }]);
-    expect((await review(as('tanaka'), null, c.id)).status()).toBe(200);
-  });
-
-  test('部署ごとに別の役職: 営業部ではメンバー、開発部では課長（田中）なら、開発部の人の申請だけ承認できる', async ({ as }) => {
-    const org = await buildOrg(as);
-    await putMemberships(await as('admin'), USERS.tanaka.id, [{ unit_id: org.sales, position_id: org.positions['メンバー'] }, { unit_id: org.dev, position_id: org.positions['課長'] }]);
-    const inSales = await claim('sato');
-    const inDev = await claim('yamada');
-    expect((await review(as('tanaka'), null, inSales.id)).status()).toBe(403);   // 営業部では、ただのメンバー
-    expect((await review(as('tanaka'), null, inDev.id)).status()).toBe(200);     // 開発部では課長
+    expect((await review(as('tanaka'), null, c.id)).status()).toBe(403);   // 営業部の部長でも、同じ部署の承認者の申請は承認できない
+    await putMemberships(admin, USERS.tanaka.id, [{ unit_id: org.headquarters, position_id: org.positions['部長'] }]);
+    expect((await review(as('tanaka'), null, c.id)).status()).toBe(200);   // 1つ上（本社）の承認者が承認する
   });
 
   test('課長でも、役職に権限がなければ承認できない。役職の権限を外すとすぐ効く', async ({ as }) => {

@@ -67,6 +67,18 @@ export function holdersOver(units: Unit[], memberships: Membership[], unitId: st
 }
 
 /**
+ * The 部署 whose `cap` holders may decide a request of `applicantId` made for `unitId`: that 部署 and the ones above it. When the applicant
+ * holds `cap` there themselves (an approver applying), only the 部署 strictly above the highest of theirs count: peers and people below
+ * in the same 部署 do not. Empty = nobody above (an admin decides).
+ */
+export function approverUnitsFor(units: Unit[], memberships: Membership[], applicantId: string, unitId: string, cap: Capability = 'approve_requests'): Set<string> {
+  const chain = ancestorsOf(units, unitId); // nearest first
+  const held = chain.filter(id => memberships.some(m => m.user_id === applicantId && m.unit_id === id && m.caps.includes(cap)));
+  if (held.length === 0) return new Set(chain);
+  return new Set(chain.slice(chain.indexOf(held[held.length - 1]) + 1));
+}
+
+/**
  * Who evaluates `subject` in the 部署 `subject.unit_id`: the person there with the 役職 just above theirs that may evaluate (the lowest 序列
  * above the subject's). Without one, the top evaluator of the 部署 above, and so on up. People for whom `eligible` is false are skipped.
  * Null when nobody qualifies.

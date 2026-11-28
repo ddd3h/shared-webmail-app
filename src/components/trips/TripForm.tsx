@@ -1,13 +1,13 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, btn, btnPrimary, inp } from '@/components/work/ui';
 import { AllowancePicker, type RateType, type Trip } from './shared';
 
-export type TripDraft = { id?: string; destination: string; purpose: string; start_date: string; end_date: string; daily: string; addons: string[] };
+export type TripDraft = { id?: string; destination: string; purpose: string; start_date: string; end_date: string; daily: string; addons: string[]; unit_id: string };
 
 export function draftFromTrip(t: Trip): TripDraft {
   return {
-    id: t.id, destination: t.destination, purpose: t.purpose, start_date: t.start_date, end_date: t.end_date,
+    id: t.id, unit_id: t.unit?.id ?? '', destination: t.destination, purpose: t.purpose, start_date: t.start_date, end_date: t.end_date,
     daily: t.allowances.find(l => l.kind === 'daily')?.type_id ?? '', addons: t.allowances.filter(l => l.kind === 'addon' && l.type_id).map(l => l.type_id!),
   };
 }
@@ -17,6 +17,8 @@ const ERRORS: Record<string, string> = {
   invalid_dates: '期間が正しくありません（終了日は開始日以降、90日以内）',
   invalid_allowance: '選べない手当が含まれています。画面を開き直してください',
   multiple_daily: '日当は1つしか選べません',
+  unit_required: '部門を選んでください',
+  invalid_unit: '選んだ部門に所属していません。部門を選び直してください',
 };
 
 // New / edit request. With `allowancesOnly` (admin adjusting) only the 日当・加算金 can be changed.
@@ -26,12 +28,20 @@ export default function TripForm({ initial, types, allowancesOnly = false, resub
   const [d, setD] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [units, setUnits] = useState<{ id: string; name: string; position: string | null }[]>([]);   // my 部署: the request is made for one of them
+  useEffect(() => {
+    if (allowancesOnly) return;
+    fetch('/api/profile/units').then(r => (r.ok ? r.json() : { units: [] })).then(({ units: us = [] }) => {
+      setUnits(us);
+      setD(cur => (cur.unit_id || (cur.id && us.length > 1) ? cur : { ...cur, unit_id: us[0]?.id ?? '' }));
+    }).catch(() => {});
+  }, [allowancesOnly]);
   const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
   async function save() {
     setSaving(true); setError('');
     try {
-      const body = { destination: d.destination, purpose: d.purpose, start_date: d.start_date, end_date: d.end_date, daily_type_id: d.daily || null, addon_type_ids: d.addons };
+      const body = { destination: d.destination, purpose: d.purpose, start_date: d.start_date, end_date: d.end_date, ...(d.unit_id ? { unit_id: d.unit_id } : {}), daily_type_id: d.daily || null, addon_type_ids: d.addons };
       const res = await fetch(d.id ? `/api/trips/${d.id}` : '/api/trips', {
         method: d.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
@@ -49,6 +59,15 @@ export default function TripForm({ initial, types, allowancesOnly = false, resub
           <p className="text-sm text-gray-700">{d.destination}（{d.start_date} 〜 {d.end_date}）の日当・加算金を調整します。日付や行き先は変更できません。</p>
         ) : (
           <>
+            {units.length > 0 && (
+              <div><label className="text-xs text-gray-600" htmlFor="trip-unit">部門</label>
+                <select id="trip-unit" className={inp} value={d.unit_id} onChange={e => setD({ ...d, unit_id: e.target.value })}>
+                  {!d.unit_id && <option value="">選んでください</option>}
+                  {units.map(u => <option key={u.id} value={u.id}>{u.name}{u.position ? `（${u.position}）` : ''}</option>)}
+                </select>
+                <p className="mt-0.5 text-xs text-gray-400">{units.length > 1 ? 'どの部門の出張かを選びます。選んだ部門の承認者が承認します。' : '所属している部門です。この部門の承認者が承認します。'}</p>
+              </div>
+            )}
             <div><label className="text-xs text-gray-600">出張先</label><input className={inp} placeholder="例: 名古屋（A社 本社）" value={d.destination} onChange={e => setD({ ...d, destination: e.target.value })} /></div>
             <div className="grid grid-cols-2 gap-2">
               <div><label className="text-xs text-gray-600">出発日</label><input type="date" className={inp} value={d.start_date} onChange={e => setD({ ...d, start_date: e.target.value, end_date: d.end_date < e.target.value ? e.target.value : d.end_date })} /></div>

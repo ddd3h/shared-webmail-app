@@ -5,7 +5,7 @@ import { KIND_LABEL, STATUS_LABEL, UNIT_LABEL, computeLines, linesTotal, tripDay
 export type Line = { id?: string; type_id: string | null; name: string; kind: 'daily' | 'addon'; unit: 'per_day' | 'per_night' | 'per_trip'; rate: number; quantity: number; amount: number };
 export type TripExpense = { id: string; title: string; amount: number; payment_method: 'personal' | 'company'; status: string; expense_date: string };
 export type Trip = {
-  id: string; user: { id: string; name: string }; destination: string; purpose: string; start_date: string; end_date: string;
+  id: string; user: { id: string; name: string }; unit?: { id: string; name: string } | null; destination: string; purpose: string; start_date: string; end_date: string;
   days: number; nights: number; status: TripStatus; reviewer: string | null; review_comment: string | null;
   allowances: Line[]; allowance_total: number; expenses: TripExpense[]; expenses_total: number;
 };
@@ -29,7 +29,7 @@ export function TripHeader({ t, showUser }: { t: Trip; showUser?: boolean }) {
           <span>{periodLabel(t.start_date, t.end_date)}</span><span>{t.days}日{t.nights > 0 ? `（${t.nights}泊）` : '（日帰り）'}</span>
           {showUser && <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-gray-700">{t.user.name}</span>}
         </div>
-        <div className="mt-0.5 text-sm font-medium text-gray-900 wrap-break-word">✈ {t.destination}</div>
+        <div className="mt-0.5 text-sm font-medium text-gray-900 wrap-break-word">✈ {t.destination}{t.unit && <span className="ml-2 rounded-sm bg-violet-50 px-1.5 py-0.5 text-[11px] font-normal text-violet-700" title="申請した部門">{t.unit.name}</span>}</div>
       </div>
       <StatusBadge s={t.status} />
       <div className="text-right"><div className="text-[10px] text-gray-400">手当</div><div className="text-base font-bold tabular-nums">{yen(t.allowance_total)}</div></div>

@@ -84,10 +84,14 @@ test.describe('承認は部署ごと', () => {
   test('承認者の役職が部署ごとに違うとき、権限のある部署の人だけ承認できる（田中: 営業部ではメンバー、開発部では課長）', async ({ as }) => {
     const org = await buildOrg(as);
     await putMemberships(await as('admin'), USERS.tanaka.id, [{ unit_id: org.sales, position_id: org.positions['メンバー'] }, { unit_id: org.dev, position_id: org.positions['課長'] }]);
+    await putMemberships(await as('admin'), USERS.suzuki.id, [{ unit_id: org.dev, position_id: org.positions['メンバー'] }]);
     const inSales = await claim('sato');
-    const inDev = await claim('yamada');
+    const inDev = await makeClaim({ role: 'suzuki', status: 'pending', title: '鈴木の経費' });
     expect((await review(as('tanaka'), inSales.id)).status()).toBe(403);
     expect((await review(as('tanaka'), inDev.id)).status()).toBe(200);
+    // 開発部の部長（山田）の申請は、同じ開発部の課長（田中）ではなく、上の部署の承認者が承認する
+    const yamada = await claim('yamada');
+    expect((await review(as('tanaka'), yamada.id)).status()).toBe(403);
   });
 });
 
@@ -243,6 +247,33 @@ test.describe('経費申請で、所属する部門を選ぶ', () => {
     await expect(page.getByText('部門: 開発部（この部門の承認者が承認します）')).toBeVisible();
     await ctx.close();
     // the approver sees which 部門 it is for
+    const yctx = await browser.newContext({ storageState: AUTH.yamada, locale: 'ja-JP' });
+    const yp = await yctx.newPage();
+    await yp.goto('/approvals');
+    await expect(yp.getByText('田中 ・ 開発部')).toBeVisible();
+    await yctx.close();
+  });
+
+  test('画面: 出張の申請フォームにも「部門」があり、選んだ部門が出張に残る。承認の画面にも出る', async ({ browser, as }) => {
+    const org = await buildOrg(as);
+    await db.business_trips.deleteMany({});
+    await putMemberships(await as('admin'), USERS.tanaka.id, [{ unit_id: org.sales, position_id: org.positions['メンバー'] }, { unit_id: org.dev, position_id: org.positions['メンバー'] }]);
+    const ctx = await browser.newContext({ storageState: AUTH.tanaka, locale: 'ja-JP' });
+    const page = await ctx.newPage();
+    await page.goto('/trips');
+    await page.getByRole('button', { name: '＋ 出張を申請' }).click();
+    const sel = page.getByLabel('部門', { exact: true });
+    await expect(sel.locator('option')).toHaveText(['営業部（メンバー）', '開発部（メンバー）']);
+    await sel.selectOption({ label: '開発部（メンバー）' });
+    await page.getByPlaceholder(/名古屋/).fill('大阪（B社）');
+    await page.getByPlaceholder(/システム導入/).fill('B社との打ち合わせ');
+    const dates = page.locator('input[type=date]');
+    await dates.nth(0).fill('2027-03-01'); await dates.nth(1).fill('2027-03-02');
+    await page.getByRole('button', { name: '申請する' }).click();
+    await expect(page.getByText('出張を申請しました')).toBeVisible();
+    expect((await db.business_trips.findFirstOrThrow({ where: { user_id: USERS.tanaka.id } })).unit_id).toBe(org.dev);
+    await expect(page.getByText('開発部', { exact: true }).first()).toBeVisible();
+    await ctx.close();
     const yctx = await browser.newContext({ storageState: AUTH.yamada, locale: 'ja-JP' });
     const yp = await yctx.newPage();
     await yp.goto('/approvals');

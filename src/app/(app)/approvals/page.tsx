@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Modal, Notice, api, btn, btnPrimary, inp, yen } from '@/components/work/ui';
 
 type Expense = { id: string; user: { name: string }; unit?: { name: string } | null; receipts?: { id: string; filename: string }[]; title: string; category: string; amount: number; payment_method: string; expense_date: string };
-type Trip = { id: string; user: { name: string }; destination: string; purpose: string; start_date: string; end_date: string };
+type Trip = { id: string; user: { name: string }; unit?: { name: string } | null; destination: string; purpose: string; start_date: string; end_date: string };
 type Data = { allowed: boolean; expenses: Expense[]; trips: Trip[] };
 type Target = { kind: 'expenses' | 'trips'; id: string; label: string };
 
@@ -46,7 +46,7 @@ export default function ApprovalsPage() {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-bold text-gray-900">チームの承認</h1>
-        <p className="hidden md:block text-xs text-gray-500 mt-0.5">担当している部署のメンバーの、承認待ちの経費・出張</p>
+        <p className="hidden md:block text-xs text-gray-500 mt-0.5">担当している部署で選ばれた、承認待ちの経費・出張</p>
       </div>
       <Notice msg={msg} />
       {!data.allowed && <p className="text-sm text-gray-500">承認できるメンバーがいません。部署に所属していて、その部署での役職に「部下の経費・出張を承認する」権限があると、ここに表示されます。</p>}
@@ -60,7 +60,7 @@ export default function ApprovalsPage() {
       )}
       {data.trips.length > 0 && (
         <section className="space-y-2"><h2 className="text-sm font-semibold text-gray-700">出張（{data.trips.length}件）</h2>
-          <ul className="space-y-2">{data.trips.map(t => row({ kind: 'trips', id: t.id, label: `${t.user.name}さんの出張` }, `${t.destination} 出張`, t.user.name, `${t.start_date} 〜 ${t.end_date} ・ ${t.purpose}`))}</ul></section>
+          <ul className="space-y-2">{data.trips.map(t => row({ kind: 'trips', id: t.id, label: `${t.user.name}さんの出張` }, `${t.destination} 出張`, t.unit ? `${t.user.name} ・ ${t.unit.name}` : t.user.name, `${t.start_date} 〜 ${t.end_date} ・ ${t.purpose}`))}</ul></section>
       )}
       {reject && (
         <Modal title="却下する" onClose={() => setReject(null)}>

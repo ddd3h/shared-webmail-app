@@ -1009,6 +1009,7 @@ model business_trips {
   reviewed_at    DateTime?
   review_comment String?
   cancelled_at   DateTime?
+  unit_id        String?   // the 部署 the person applies for (chosen when applying; its approvers decide). null = not chosen (older requests, or a person in no 部署)
   created_at     DateTime  @default(now())
   updated_at     DateTime  @updatedAt
 
@@ -1016,9 +1017,11 @@ model business_trips {
   reviewer       users?                 @relation("trip_reviewer", fields: [reviewed_by_id], references: [id], onDelete: SetNull)
   allowances     trip_allowance_lines[]
   expense_claims expense_claims[]
+  unit           org_units?             @relation(fields: [unit_id], references: [id], onDelete: SetNull)
 
   @@index([user_id, start_date])
   @@index([status])
+  @@index([unit_id])
 }
 
 // Rate master edited by admins. kind 'daily' = 日当 (pick one per trip), 'addon' = 業務内容による加算金 (pick any).
@@ -1242,6 +1245,7 @@ model org_units {
   members     org_memberships[]
   evaluations evaluations[]
   expense_claims expense_claims[]
+  business_trips business_trips[]
   designations org_unit_designations[]
 
   @@index([parent_id])
