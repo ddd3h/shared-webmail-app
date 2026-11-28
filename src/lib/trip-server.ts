@@ -4,6 +4,7 @@ import { computeLines, datesOverlap, linesTotal, tripDays, tripNights, validateS
 
 export const tripInclude = {
   user: { select: { id: true, name: true } },
+  unit: { select: { id: true, name: true } },
   reviewer: { select: { name: true } },
   allowances: { orderBy: { sort: 'asc' as const } },
   expense_claims: {
@@ -19,6 +20,7 @@ export function serializeTrip(t: any) {
   return {
     id: t.id,
     user: t.user,
+    unit: t.unit ?? null, // the 部署 applied for (its approvers decide)
     destination: t.destination,
     purpose: t.purpose,
     start_date: start,

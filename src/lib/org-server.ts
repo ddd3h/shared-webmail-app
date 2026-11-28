@@ -1,7 +1,7 @@
 // DB side of the organisation: who has which permission, and for whom.
 // A person belongs to 部署 with a 役職 in each (org_memberships). The permissions of a 役職 apply inside the 部署 it is held in, and below it.
 import { prisma } from '@/lib/db';
-import { holdersOver, scopeFor, withDescendants, type Capability, type Membership, type Unit, isCapability } from '@/lib/org';
+import { approverUnitsFor, scopeFor, withDescendants, type Capability, type Membership, type Unit, isCapability } from '@/lib/org';
 
 export type OrgUser = { id: string; role: string };
 type Loaded = { units: Unit[]; memberships: Membership[]; capsOf: (userId: string) => Capability[] };
@@ -78,31 +78,43 @@ export async function resolveUnit(userId: string, requested: string | null | und
   return mine.length === 1 ? { ok: true, unit_id: mine[0].id } : { ok: false, error: 'unit_required' };
 }
 
-/** May `actor` approve/reject a request of `request.user_id` made for the 部署 `request.unit_id`? That 部署 decides: the actor's 役職 has to allow approving
- *  in it (or above it). A request with no 部署 chosen (an older one) follows the rule for the person: any of their 部署 will do. */
-export async function canReviewRequest(actor: OrgUser, request: { user_id: string; unit_id: string | null }): Promise<boolean> {
-  if (!request.unit_id) return canReviewUser(actor, request.user_id);
-  if (actor.role === 'admin') return true;
-  if (actor.id === request.user_id) return false;
-  if (await isExecutive(request.user_id)) return isExecutive(actor.id); // a 役員's request is decided by another 役員, whatever the 部署
-  const named = await designatedIds(request.unit_id, 'expense'); // a 部署 that named its approvers: only they (and admins) decide
-  if (named.length > 0) return named.includes(actor.id);
-  return (await unitsInScope(actor, 'approve_requests')).has(request.unit_id);
+/** Everything the "who decides this request" rules need, loaded once (so a list of requests can be filtered without a query each). */
+export type ReviewCtx = { units: Unit[]; memberships: Membership[]; execs: Set<string>; named: Map<string, string[]>; unitsOfUser: Map<string, string[]> };
+export async function loadReviewCtx(): Promise<ReviewCtx> {
+  const [units, rows, execs, des] = await Promise.all([
+    loadUnits(),
+    prisma.org_memberships.findMany({ select: MEMBERSHIP_SELECT }),
+    executiveIds(),
+    prisma.org_unit_designations.findMany({ where: { kind: 'expense' }, orderBy: [{ created_at: 'asc' }, { user_id: 'asc' }], select: { unit_id: true, user_id: true } }),
+  ]);
+  const memberships = rows.map(toMembership);
+  const named = new Map<string, string[]>();
+  for (const d of des) named.set(d.unit_id, [...(named.get(d.unit_id) ?? []), d.user_id]);
+  const unitsOfUser = new Map<string, string[]>();
+  for (const m of memberships) unitsOfUser.set(m.user_id, [...(unitsOfUser.get(m.user_id) ?? []), m.unit_id]);
+  return { units, memberships, execs: new Set(execs), named, unitsOfUser };
 }
 
-/** May `actor` approve/reject the request of `targetUserId`? Admins always (self-approval is checked by the route). The person is in
- *  a 部署 where the actor's 役職 allows approving, or below it. */
-export async function canReviewUser(actor: OrgUser, targetUserId: string): Promise<boolean> {
+/** Who may decide a request of `userId` made for `unitId` (null = not chosen: any 部署 of the person will do), besides admins.
+ *  The 部署's named approvers when it has some (the person themselves being named: nobody but admins); otherwise the 役職 holders
+ *  there and above, or, when the applicant is an approver there, only those strictly above them. For a 役員 it is the other 役員. */
+export function approverIdsFor(ctx: ReviewCtx, userId: string, unitId: string | null): Set<string> {
+  if (ctx.execs.has(userId)) return new Set([...ctx.execs].filter(id => id !== userId));
+  const out = new Set<string>();
+  for (const unit of unitId ? [unitId] : ctx.unitsOfUser.get(userId) ?? []) {
+    const named = unitId ? ctx.named.get(unit) ?? [] : [];
+    if (named.length > 0) { if (!named.includes(userId)) for (const id of named) out.add(id); continue; }
+    const allowed = approverUnitsFor(ctx.units, ctx.memberships, userId, unit);
+    for (const m of ctx.memberships) if (allowed.has(m.unit_id) && m.caps.includes('approve_requests') && m.user_id !== userId) out.add(m.user_id);
+  }
+  return out;
+}
+
+/** May `actor` approve/reject a request of `request.user_id` made for the 部署 `request.unit_id`? That 部署 decides (see approverIdsFor). */
+export async function canReviewRequest(actor: OrgUser, request: { user_id: string; unit_id: string | null }): Promise<boolean> {
   if (actor.role === 'admin') return true;
-  if (actor.id === targetUserId) return false;
-  if (await isExecutive(targetUserId)) return isExecutive(actor.id);
-  const [units, mine, theirs] = await Promise.all([
-    loadUnits(),
-    prisma.org_memberships.findMany({ where: { user_id: actor.id }, select: MEMBERSHIP_SELECT }),
-    prisma.org_memberships.findMany({ where: { user_id: targetUserId }, select: { unit_id: true } }),
-  ]);
-  const scope = scopeFor(units, mine.map(toMembership), actor.id, 'approve_requests');
-  return theirs.some(t => scope.has(t.unit_id));
+  if (actor.id === request.user_id) return false;
+  return approverIdsFor(await loadReviewCtx(), request.user_id, request.unit_id).has(actor.id);
 }
 
 // ---- 部署ごとに指定する人（経費の承認者・評価者） ----
@@ -131,18 +143,8 @@ export const executiveIds = async (): Promise<string[]> => (await prisma.users.f
 /** Everybody who can approve the requests of `userId` besides admins: people holding the permission in the 部署 the request is for (or, when not
  *  given, in any 部署 of the person), or above it. For a 役員 it is the other 役員 instead. */
 export async function approversOf(userId: string, unitId: string | null = null): Promise<{ id: string; email: string }[]> {
-  if (await isExecutive(userId)) return prisma.users.findMany({ where: { worker_type: 'executive', id: { not: userId } }, select: { id: true, email: true } });
-  if (unitId) {
-    const all = await designatedIds(unitId, 'expense');
-    if (all.length > 0) { // the 部署 named its approvers (and if the only one named is the person themselves, the admins decide)
-      const named = all.filter(id => id !== userId);
-      return named.length === 0 ? [] : prisma.users.findMany({ where: { id: { in: named } }, select: { id: true, email: true } });
-    }
-  }
-  const [{ units, memberships }, mine] = await Promise.all([loadOrg(), unitId ? Promise.resolve([{ unit_id: unitId }]) : prisma.org_memberships.findMany({ where: { user_id: userId }, select: { unit_id: true } })]);
-  const ids = new Set<string>();
-  for (const { unit_id } of mine) for (const id of holdersOver(units, memberships, unit_id, 'approve_requests')) if (id !== userId) ids.add(id);
-  return ids.size === 0 ? [] : prisma.users.findMany({ where: { id: { in: [...ids] } }, select: { id: true, email: true } });
+  const ids = [...approverIdsFor(await loadReviewCtx(), userId, unitId)];
+  return ids.length === 0 ? [] : prisma.users.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } });
 }
 
 export { withDescendants };

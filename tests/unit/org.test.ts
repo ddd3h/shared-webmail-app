@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ancestorsOf, evaluatorFor, gradeFor, holdersOver, isValidScore, scopeFor, totalScore, wouldCreateCycle, withDescendants, type Capability, type Membership, type Unit } from '@/lib/org';
+import { approverUnitsFor, ancestorsOf, evaluatorFor, gradeFor, holdersOver, isValidScore, scopeFor, totalScore, wouldCreateCycle, withDescendants, type Capability, type Membership, type Unit } from '@/lib/org';
 
 //  root ── sales ── sales-a
 //       └─ dev
@@ -109,5 +109,32 @@ describe('総合点と等級', () => {
   it('点数は1〜5の整数だけ', () => {
     for (const ok of [1, 2, 3, 4, 5]) expect(isValidScore(ok)).toBe(true);
     for (const bad of [0, 6, 2.5, -1, '3', null, undefined, NaN]) expect(isValidScore(bad)).toBe(false);
+  });
+});
+
+describe('承認する部署（申請者が承認者のとき）', () => {
+  const sorted = (s: Set<string>) => [...s].sort();
+  it('承認の権限がない人: 選んだ部署と、その上の部署', () => {
+    expect(sorted(approverUnitsFor(units, memberships, 'tanaka', 'sales'))).toEqual(['root', 'sales']);
+    expect(sorted(approverUnitsFor(units, memberships, 'tanaka', 'sales-a'))).toEqual(['root', 'sales', 'sales-a']);
+  });
+  it('その部署で承認の権限がある人: その部署より上だけ（同じ部署の同格は決められない）', () => {
+    expect(sorted(approverUnitsFor(units, memberships, 'sato', 'sales'))).toEqual(['root']);
+    expect(sorted(approverUnitsFor(units, memberships, 'suzuki', 'sales'))).toEqual(['root']);
+  });
+  it('配下の部署で申請しても、権限を持つ部署より上だけ', () => {
+    expect(sorted(approverUnitsFor(units, memberships, 'sato', 'sales-a'))).toEqual(['root']);
+  });
+  it('別の部署では権限がなければ、ふつうに部署と上の部署（田中は営業ではメンバー、開発では班長）', () => {
+    expect(sorted(approverUnitsFor(units, memberships, 'tanaka', 'sales'))).toEqual(['root', 'sales']);
+    expect(sorted(approverUnitsFor(units, memberships, 'tanaka', 'dev'))).toEqual(['root']);
+  });
+  it('いちばん上の部署の承認者: 上がいないので空（管理者が承認）', () => {
+    expect(approverUnitsFor(units, memberships, 'ceo', 'root').size).toBe(0);
+  });
+  it('部署が見つからない・輪のあるデータでも止まらない', () => {
+    expect(approverUnitsFor(units, memberships, 'sato', 'none').size).toBe(0);
+    const broken: Unit[] = [{ id: 'a', parent_id: 'b' }, { id: 'b', parent_id: 'a' }];
+    expect(approverUnitsFor(broken, [m('x', 'a', 20)], 'x', 'a').size).toBeGreaterThanOrEqual(0);
   });
 });

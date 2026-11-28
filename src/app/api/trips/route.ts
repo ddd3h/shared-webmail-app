@@ -7,6 +7,7 @@ import { isValidDateString, toDbDate } from '@/lib/work';
 import { MAX_TRIP_DAYS, tripDays } from '@/lib/trip';
 import { findOverlap, linesData, loadSelection, serializeTrip, tripInclude } from '@/lib/trip-server';
 import { notifyTripSubmitted } from '@/lib/work-notify';
+import { resolveUnit } from '@/lib/org-server';
 
 // GET /api/trips?scope=mine|all&status=&userId=   (`all` is admin only)
 export async function GET(req: NextRequest) {
@@ -42,6 +43,7 @@ const tripFields = {
   end_date: z.string().refine(isValidDateString),
   daily_type_id: z.string().nullable().optional(),
   addon_type_ids: z.array(z.string()).max(30).default([]),
+  unit_id: z.string().min(1).nullable().optional(), // the 部署 applied for: one of the person's own (a person in several has to choose)
 };
 
 // POST /api/trips - submit a business trip request
@@ -56,6 +58,8 @@ export async function POST(req: NextRequest) {
   if (d.end_date < d.start_date || tripDays(d.start_date, d.end_date) > MAX_TRIP_DAYS) {
     return NextResponse.json({ error: 'invalid_dates' }, { status: 400 });
   }
+  const unit = await resolveUnit(actor.id, d.unit_id);
+  if (!unit.ok) return NextResponse.json({ error: unit.error }, { status: 400 });
   const sel = await loadSelection(d.daily_type_id, d.addon_type_ids);
   if ('error' in sel) return NextResponse.json({ error: sel.error }, { status: 400 });
   const overlap = await findOverlap(actor.id, d.start_date, d.end_date);
@@ -63,7 +67,7 @@ export async function POST(req: NextRequest) {
 
   const row = await prisma.business_trips.create({
     data: {
-      user_id: actor.id, destination: d.destination, purpose: d.purpose,
+      user_id: actor.id, unit_id: unit.unit_id, destination: d.destination, purpose: d.purpose,
       start_date: toDbDate(d.start_date), end_date: toDbDate(d.end_date),
       allowances: { create: linesData(sel.types, d.start_date, d.end_date) },
     },

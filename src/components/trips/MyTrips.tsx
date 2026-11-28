@@ -27,7 +27,7 @@ export default function MyTrips({ types }: { types: RateType[] }) {
   useEffect(() => { load(); }, [load]);
   function flash(type: 'success' | 'error', text: string) { setMsg({ type, text }); setTimeout(() => setMsg(null), 5000); }
 
-  const blank = (): TripDraft => ({ destination: '', purpose: '', start_date: '', end_date: '', daily: types.find(t => t.kind === 'daily')?.id ?? '', addons: [] });
+  const blank = (): TripDraft => ({ destination: '', purpose: '', start_date: '', end_date: '', daily: types.find(t => t.kind === 'daily')?.id ?? '', addons: [], unit_id: '' });
 
   async function withdraw(id: string) {
     if (!confirm('この出張申請を取り下げますか？')) return;

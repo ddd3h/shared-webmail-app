@@ -134,13 +134,14 @@ const fmtDate = (d: Date) => `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
 // A trip request (or a resubmission) -> admins and the applicant's unit heads (never the applicant)
 export function notifyTripSubmitted(tripId: string, resubmitted = false) {
   return safely('trip_submitted', async () => {
-    const t = await prisma.business_trips.findUnique({ where: { id: tripId }, include: { user: { select: { id: true, name: true } } } });
+    const t = await prisma.business_trips.findUnique({ where: { id: tripId }, include: { user: { select: { id: true, name: true } }, unit: { select: { name: true } } } });
     if (!t) return;
     const msg =
       `✈️ **出張申請が${resubmitted ? '再申請されました' : '届きました'}**\n\n` +
       `**${mmText(t.user.name, 40)}** さん ・ ${mmText(t.destination, 60)} ・ ${fmtDate(t.start_date)}〜${fmtDate(t.end_date)}\n` +
+      (t.unit ? `部門: ${mmText(t.unit.name, 40)}\n` : '') +
       `業務内容: ${mmText(t.purpose, 120)}\n\n承認・却下: ${appUrl()}/approvals`;
-    await dmAll(await reviewersOf(t.user_id), msg, 'trip_submitted');
+    await dmAll(await reviewersOf(t.user_id, t.unit_id), msg, 'trip_submitted');
   });
 }
 
