@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { getSession, requireAuth } from '@/lib/auth';
 import { getActor, isAdmin } from '@/lib/work-auth';
 import { approverIdsFor, loadReviewCtx, menuAccessOf } from '@/lib/org-server';
+import { reviewableExpenses } from '@/lib/expense-actions';
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -21,12 +22,12 @@ export async function GET() {
   const notMine = admin ? {} : { user_id: { not: actor.id } };
 
   const [expenses, trips] = await Promise.all([
-    prisma.expense_claims.findMany({ where: { status: 'pending', ...notMine }, orderBy: { created_at: 'asc' }, take: 500, include: { user: { select: { id: true, name: true } }, unit: { select: { id: true, name: true } }, receipts: { select: { id: true, filename: true }, orderBy: { created_at: 'asc' } } } }),
+    reviewableExpenses(actor),
     prisma.business_trips.findMany({ where: { status: 'pending', ...notMine }, orderBy: { created_at: 'asc' }, take: 500, include: { user: { select: { id: true, name: true } }, unit: { select: { id: true, name: true } } } }),
   ]);
   return NextResponse.json({
     allowed: true,
-    expenses: expenses.filter(mine).slice(0, 200).map(c => ({ id: c.id, user: c.user, unit: c.unit, receipts: c.receipts, title: c.title, category: c.category, amount: c.amount, payment_method: c.payment_method, expense_date: ymd(c.expense_date) })),
+    expenses: expenses ?? [],
     trips: trips.filter(mine).slice(0, 200).map(t => ({ id: t.id, user: t.user, unit: t.unit, destination: t.destination, purpose: t.purpose, start_date: ymd(t.start_date), end_date: ymd(t.end_date) })),
   });
 }
