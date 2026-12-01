@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { API_TOKEN_KIND_LIST, isApiTokenKind } from '@/lib/api-token-kinds';
 import {
-  PREFIX_LENGTH, TOKEN_IDLE_MS, generateToken, hashToken, ipAllowed, isExpired, kindFromPath, parseBearer,
+  PREFIX_LENGTH, TOKEN_IDLE_MS, generateToken, hashToken, decodePathSafe, ipAllowed, isExpired, isTokenPath, kindFromPath, parseBearer,
   shouldTouch, tokenExpiresAt, tokenStatus, validateAllowedIps,
 } from '@/lib/api-token';
 
@@ -90,5 +90,22 @@ describe('kindFromPath', () => {
     expect(kindFromPath('/api/token/expenses/abc/review')).toBe('expenses');
     expect(kindFromPath('/api/token')).toBeNull();
     expect(kindFromPath('/api/expenses')).toBeNull();
+  });
+  it('エンコードされたパスも、デコードしてから取り出す', () => {
+    expect(kindFromPath('/api/token%2Fexpenses/x')).toBe('expenses');
+  });
+});
+
+describe('isTokenPath', () => {
+  it('/api/token とその下。エンコードされていても見分ける', () => {
+    for (const p of ['/api/token/expenses', '/api/token%2Fexpenses/a', '/api/%74oken/expenses', '/api/token']) expect(isTokenPath(p)).toBe(true);
+  });
+  it('似ているだけのパスは通り道ではない', () => {
+    for (const p of ['/api/tokens', '/api/tokenX/a', '/API/token/expenses', '/api/expenses']) expect(isTokenPath(p)).toBe(false);
+  });
+  it('壊れた % があっても例外にならない', () => {
+    expect(() => isTokenPath('/api/token/%E0%A4%A')).not.toThrow();
+    expect(isTokenPath('/api/token/%E0%A4%A')).toBe(true);
+    expect(decodePathSafe('/api/%E0%A4%A')).toBe('/api/%E0%A4%A');
   });
 });

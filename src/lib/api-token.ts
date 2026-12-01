@@ -51,7 +51,16 @@ export function validateAllowedIps(input: string[]): { ok: true; ips: string[] }
 /** No rules = from anywhere. An address that cannot be told never matches a rule. */
 export const ipAllowed = (ip: string, rules: string[]) => rules.length === 0 || (ip !== 'unknown' && matchesAny(ip, rules));
 
+/** The path as Next matches routes: percent-decoded. A malformed escape leaves it as it is (never throws). */
+export function decodePathSafe(p: string): string {
+  try { return decodeURIComponent(p); } catch { return p; }
+}
+
+const underTokenPath = (p: string) => p === '/api/token' || p.startsWith('/api/token/');
+/** True for /api/token and below, raw or decoded (`/api/token%2Fexpenses` and `/api/%74oken/...` reach the same routes). */
+export const isTokenPath = (p: string) => underTokenPath(p) || underTokenPath(decodePathSafe(p));
+
 export function kindFromPath(pathname: string): string | null {
-  const m = /^\/api\/token\/([^/]+)/.exec(pathname);
+  const m = /^\/api\/token\/([^/]+)/.exec(decodePathSafe(pathname));
   return m ? m[1] : null;
 }
