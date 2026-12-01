@@ -4,9 +4,9 @@
 // app via src/instrumentation.ts, so there is no separate pm2 entry for it.
 //
 // Usage (values come from ./.env, no manual env needed):
-//   cd ~/shared-webmail-app
-//   npm run build                 # produces .next/standalone + copies assets
-//   pm2 start ecosystem.config.cjs
+//   Production deploys come from GitHub Actions: it builds, sends releases/<sha>/ and runs
+//   `bash scripts/deploy.sh --release <sha>`, which points ./current at the new build and reloads pm2.
+//   By hand on the server (fallback): bash scripts/deploy.sh
 //   pm2 save && pm2 startup       # survive reboots
 //
 // node_args loads ./.env at startup (Node >=20.12 --env-file-if-exists) so the
@@ -15,7 +15,7 @@ module.exports = {
   apps: [
     {
       name: 'shared-webmail-app',
-      script: '.next/standalone/server.js',
+      script: 'current/server.js',
       interpreter: 'node',
       node_args: '--env-file-if-exists=.env',
       cwd: __dirname,
