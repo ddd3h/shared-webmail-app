@@ -1,7 +1,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { APP_ROOT } from '@/lib/app-root';
 
-const ENV_PATH = path.resolve(process.cwd(), '.env');
+// The one .env of the app, in the project root. Not process.cwd(): the standalone server runs from the build folder,
+// and a .env written there is lost at the next deploy.
+const ENV_PATH = path.join(APP_ROOT, '.env');
 
 export function writeEnvValue(key: string, value: string): void {
   let content = '';

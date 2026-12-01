@@ -1,5 +1,6 @@
 import path from 'path';
 import type { EmbeddingConfig } from '@/lib/embedding';
+import { APP_ROOT } from '@/lib/app-root';
 
 // Runs the embedding model inside this server (transformers.js on onnxruntime-node). Loaded only when
 // EMBEDDING_PROVIDER=local, so the model and its native library cost nothing otherwise.
@@ -18,7 +19,7 @@ async function loadExtractor(cfg: Extract<EmbeddingConfig, { kind: 'local' }>): 
   if (g.__embeddingExtractor?.key === key) return g.__embeddingExtractor.promise;
   const promise = (async () => {
     const tf = await import('@huggingface/transformers');
-    tf.env.cacheDir = cfg.cacheDir || path.join(process.cwd(), 'storage', 'models');
+    tf.env.cacheDir = cfg.cacheDir || path.join(APP_ROOT, 'storage', 'models');
     if (cfg.localOnly) tf.env.allowRemoteModels = false;
     // 8-bit weights: a quarter of the size and memory, with almost the same answers
     return (await tf.pipeline('feature-extraction', cfg.model, { dtype: 'q8' })) as unknown as Extractor;
