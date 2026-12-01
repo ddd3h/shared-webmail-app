@@ -54,6 +54,12 @@ export function resetRateLimit(key: string) {
   store.delete(key);
 }
 
+/** True when `key` has already used up `limit` in its current window. Unlike checkRateLimit, this does not count a request. */
+export function isOverLimit(key: string, limit: number): boolean {
+  const e = store.get(key);
+  return !!e && Date.now() <= e.resetAt && e.count >= limit;
+}
+
 /** The caller's address (see client-ip.ts for why the X-Forwarded-For header is not taken at face value). */
 export function getClientIp(req: NextRequest): string {
   return clientIpFrom(name => req.headers.get(name));
