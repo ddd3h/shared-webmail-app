@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { request as pwRequest, type APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { AUTH, BASE_URL, USERS } from './helpers/constants';
@@ -37,6 +38,7 @@ test.describe('APIトークン', () => {
     expect(token).toMatch(/^swa_exp_/);
     const row = await db.api_tokens.findUniqueOrThrow({ where: { id: item.id } });
     expect(row.token_hash).not.toContain(token);
+    expect(row.token_hash).toBe(createHash('sha256').update(token).digest('hex'));
     expect(row.prefix).toBe(token.slice(0, 12));
 
     const api = await bearer(token, { ua: 'curl/8.5.0' });
@@ -51,6 +53,7 @@ test.describe('APIトークン', () => {
     expect((await api.get('/api/token/expenses/categories')).status()).toBe(200);
 
     const audit = await db.audit_logs.findFirst({ where: { action_type: 'expense_create', target_id: id } });
+    expect(audit).not.toBeNull();
     expect(JSON.parse(audit!.metadata_json)).toMatchObject({ via: 'api_token', token_id: item.id });
 
     expect((await api.delete(`/api/token/expenses/${id}`)).status()).toBe(200);
@@ -81,6 +84,7 @@ test.describe('APIトークン', () => {
     expect((await api.post(`/api/token/expenses/${theirs.id}/review`, { data: { action: 'approve' } })).status()).toBe(200);
     expect((await db.expense_claims.findUniqueOrThrow({ where: { id: theirs.id } })).status).toBe('approved');
     const audit = await db.audit_logs.findFirst({ where: { action_type: 'expense_approve', target_id: theirs.id } });
+    expect(audit).not.toBeNull();
     expect(JSON.parse(audit!.metadata_json)).toMatchObject({ via: 'api_token' });
 
     const self = await api.post(`/api/token/expenses/${mine.id}/review`, { data: { action: 'approve' } });
@@ -107,9 +111,20 @@ test.describe('APIトークン', () => {
     const session = await as('sato');
     const from = { 'x-forwarded-for': fakeIp() };
     expect((await session.get('/api/token/expenses', { headers: from })).status()).toBe(401);
-    // a token and a cookie together: the token decides, and the route never sees the cookie
-    const both = await session.get('/api/token/expenses', { headers: { ...from, authorization: `Bearer ${token}` } });
-    expect(both.status()).toBe(200);
+    // the screen API with a cookie still works, and a Bearer next to it changes nothing
+    // (no x-forwarded-for here: the session is held for its own address, and a made-up one gets 403 address_changed)
+    expect((await session.get('/api/expenses', { headers: { authorization: `Bearer ${token}` } })).status()).toBe(200);
+
+    // a token and someone else's cookie together: the token decides, and the route never sees the cookie
+    const tanaka = await as('tanaka');
+    const both = await tanaka.post('/api/token/expenses', {
+      headers: { ...from, authorization: `Bearer ${token}` },
+      multipart: { expense_date: new Date().toISOString().slice(0, 10), category: '交通費', title: 'Cookieと一緒', amount: '500', payment_method: 'personal' },
+    });
+    expect(both.status()).toBe(201);
+    expect((await db.expense_claims.findUniqueOrThrow({ where: { id: (await both.json()).id } })).user_id).toBe(USERS.sato.id);
+    // a wrong token next to a valid cookie is still refused: the cookie is not a fallback
+    expect((await tanaka.get('/api/token/expenses', { headers: { ...from, authorization: `Bearer swa_exp_${'A'.repeat(43)}` } })).status()).toBe(401);
   });
 
   test('Authorization の形がおかしいものは 401（500 にならない）', async () => {
@@ -148,6 +163,7 @@ test.describe('APIトークン', () => {
     // another person cannot revoke it
     const b = await issue(as, 'sato');
     expect((await (await as('tanaka')).delete(`/api/profile/api-tokens/${b.item.id}`)).status()).toBe(404);
+    expect((await (await bearer(b.token)).get('/api/token/expenses')).status()).toBe(200);
 
     const g = await issue(as, 'guest');
     expect((await (await bearer(g.token)).get('/api/token/expenses')).status()).toBe(200);
@@ -189,23 +205,26 @@ test.describe('APIトークン', () => {
 
   test('プロフィール画面で発行し、一覧に出て、取り消せる', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: AUTH.sato, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
-    const page = await ctx.newPage();
-    await page.goto('/profile');
-    // FoldCard: open it only when it starts folded (a click on an open one would fold it)
-    if (!(await page.getByLabel('名前').isVisible())) await page.getByText('APIトークン', { exact: true }).click();
-    await page.getByLabel('名前').fill('画面から');
-    await page.getByRole('button', { name: '発行する' }).click();
-    await expect(page.getByText('この画面を閉じると、二度と表示できません')).toBeVisible();
-    const token = (await page.getByTestId('issued-token').textContent())!.trim();
-    expect(token).toMatch(/^swa_exp_/);
-    expect((await (await bearer(token)).get('/api/token/expenses')).status()).toBe(200);
+    try {
+      const page = await ctx.newPage();
+      await page.goto('/profile');
+      // FoldCard: open it only when it starts folded (a click on an open one would fold it)
+      if (!(await page.getByLabel('名前').isVisible())) await page.getByText('APIトークン', { exact: true }).click();
+      await page.getByLabel('名前').fill('画面から');
+      await page.getByRole('button', { name: '発行する' }).click();
+      await expect(page.getByText('この画面を閉じると、二度と表示できません')).toBeVisible();
+      const token = (await page.getByTestId('issued-token').textContent())!.trim();
+      expect(token).toMatch(/^swa_exp_/);
+      expect((await (await bearer(token)).get('/api/token/expenses')).status()).toBe(200);
 
-    // exact: the list row shows the bare prefix; the curl example below it also contains it
-    await expect(page.getByText(token.slice(0, 12) + '…', { exact: true })).toBeVisible();
-    page.once('dialog', d => d.accept());
-    await page.getByRole('button', { name: '取り消す' }).click();
-    await expect(page.getByText('取り消し済み')).toBeVisible();
-    expect((await (await bearer(token)).get('/api/token/expenses')).status()).toBe(401);
-    await ctx.close();
+      // exact: the list row shows the bare prefix; the curl example below it also contains it
+      await expect(page.getByText(token.slice(0, 12) + '…', { exact: true })).toBeVisible();
+      page.once('dialog', d => d.accept());
+      await page.getByRole('button', { name: '取り消す' }).click();
+      await expect(page.getByText('取り消し済み')).toBeVisible();
+      expect((await (await bearer(token)).get('/api/token/expenses')).status()).toBe(401);
+    } finally {
+      await ctx.close();
+    }
   });
 });
