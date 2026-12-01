@@ -27,6 +27,9 @@ module.exports = {
         PORT: '3000',
         // loopback only: nginx is the sole entry. A public :3000 lets callers forge X-Forwarded-For (loopback spoof) and skip every IP limit.
         HOSTNAME: '127.0.0.1',
+        // the project root (.env, storage/, public/, node_modules for collab). Set here so it never depends on .env:
+        // without it the app would keep attachments inside releases/<sha>/, which the deploy later deletes.
+        APP_ROOT: __dirname,
       },
     },
   ],

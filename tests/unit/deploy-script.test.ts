@@ -30,6 +30,8 @@ function release(name: string, marker = name) {
 function tarball(sha: string, marker: string) {
   const src = fs.mkdtempSync(path.join(os.tmpdir(), 'rel-'));
   fs.writeFileSync(path.join(src, 'server.js'), `// ${marker}\n`);
+  fs.mkdirSync(path.join(src, '.next'));
+  fs.writeFileSync(path.join(src, '.next', 'BUILD_ID'), 'B1');
   fs.mkdirSync(path.join(src, 'public'));
   fs.writeFileSync(path.join(src, 'public', 'icon-192.png'), 'git-icon');
   fs.writeFileSync(path.join(src, 'public', 'sw.js'), 'new-sw');
@@ -63,8 +65,8 @@ beforeEach(() => {
   stub('git', `[[ "$1" == rev-parse ]] && echo "\${STUB_HEAD:-${SHA}}"; exit 0`);
   stub('npx', `[[ "$*" == *"migrate deploy"* && -n "\${STUB_MIGRATE_FAIL:-}" ]] && exit 1; exit 0`);
   stub('npm', 'exit 0');
-  stub('pm2', `[[ "$1" == jlist ]] && echo "\${STUB_PM2_JLIST}"; exit 0`);
-  stub('curl', `printf '%s' "\${STUB_HEALTH:-200}"`);
+  stub('pm2', `[[ "$1" == jlist ]] && echo "\${STUB_PM2_JLIST}"; [[ "$1" == reload && -n "\${STUB_RELOAD_FAIL:-}" ]] && exit 1; exit 0`);
+  stub('curl', `printf '%s' "\${STUB_HEALTH_BODY-{\\"ok\\":true,\\"build\\":\\"B1\\"}}"`);
   stub('sleep', 'exit 0');
 });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -113,7 +115,7 @@ describe('deploy.sh --release', () => {
     release('old');
     fs.symlinkSync('releases/old', path.join(dir, 'current'));
     tarball(SHA, 'new');
-    const r = run(['--release', SHA], { STUB_HEALTH: '502' });
+    const r = run(['--release', SHA], { STUB_HEALTH_BODY: '' });
     expect(r.status).not.toBe(0);
     expect(link()).toBe('releases/old');
     expect(calls().match(/pm2 reload/g)?.length).toBe(2);
@@ -124,7 +126,7 @@ describe('deploy.sh --release', () => {
     fs.mkdirSync(path.join(dir, '.next', 'standalone'), { recursive: true });
     fs.writeFileSync(path.join(dir, '.next', 'standalone', 'server.js'), '// before\n');
     tarball(SHA, 'new');
-    const r = run(['--release', SHA], { STUB_HEALTH: '502', STUB_PM2_JLIST: jlist(`${dir}/.next/standalone/server.js`) });
+    const r = run(['--release', SHA], { STUB_HEALTH_BODY: '', STUB_PM2_JLIST: jlist(`${dir}/.next/standalone/server.js`) });
     expect(r.status).not.toBe(0);
     expect(link()).toBe('.next/standalone');
   });
@@ -185,5 +187,53 @@ describe('deploy.sh --release', () => {
     const r = run(['--release', SHA]);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(calls()).toContain('npm ci');
+  });
+
+  it('pm2 reload が失敗しても、前の版に戻して失敗する', () => {
+    release('old');
+    fs.symlinkSync('releases/old', path.join(dir, 'current'));
+    tarball(SHA, 'new');
+    const r = run(['--release', SHA], { STUB_RELOAD_FAIL: '1' });
+    expect(r.status).not.toBe(0);
+    expect(link()).toBe('releases/old');
+    expect(calls()).not.toContain('pm2 save');
+  });
+
+  it('答えたのが前の版（BUILD_ID が違う）なら、前の版に戻して失敗する', () => {
+    release('old');
+    fs.symlinkSync('releases/old', path.join(dir, 'current'));
+    tarball(SHA, 'new');
+    const r = run(['--release', SHA], { STUB_HEALTH_BODY: '{"ok":true,"build":"OLD"}' });
+    expect(r.status).not.toBe(0);
+    expect(link()).toBe('releases/old');
+  });
+
+  it('DB に繋がらない（ok が true でない）なら、前の版に戻して失敗する', () => {
+    release('old');
+    fs.symlinkSync('releases/old', path.join(dir, 'current'));
+    tarball(SHA, 'new');
+    const r = run(['--release', SHA], { STUB_HEALTH_BODY: '{"ok":false,"build":"B1"}' });
+    expect(r.status).not.toBe(0);
+    expect(link()).toBe('releases/old');
+  });
+
+  it('失敗した版は消し、次の掃除で良い版が押し出されないようにする', () => {
+    release('old');
+    fs.symlinkSync('releases/old', path.join(dir, 'current'));
+    tarball(SHA, 'new');
+    const r = run(['--release', SHA], { STUB_HEALTH_BODY: '' });
+    expect(r.status).not.toBe(0);
+    expect(fs.existsSync(path.join(dir, 'releases', SHA))).toBe(false);
+    expect(fs.existsSync(path.join(dir, 'releases', 'old'))).toBe(true);
+  });
+
+  it('同じ sha の re-run: current のリンクの末尾に / があっても、動いている版を消さない', () => {
+    release(SHA, 'running');
+    fs.writeFileSync(path.join(dir, 'releases', SHA, 'only-here'), 'x');
+    fs.symlinkSync(`releases/${SHA}/`, path.join(dir, 'current'));
+    tarball(SHA, 'again');
+    const r = run(['--release', SHA]);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(fs.existsSync(path.join(dir, 'releases', SHA, 'only-here'))).toBe(true);
   });
 });
