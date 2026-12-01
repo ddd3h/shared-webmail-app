@@ -184,9 +184,13 @@ sudo bash scripts/production-setup.sh
 
 ### 更新デプロイ
 
+`main` に push すると、GitHub Actions がビルドして本番へ反映します（[docs/11_setup_run_deploy.md](docs/11_setup_run_deploy.md) の「本番デプロイ」）。
+
+Actions が使えないときは、サーバーで次を実行します:
+
 ```bash
 bash scripts/deploy.sh
-# git pull → npm ci → prisma migrate deploy → npm run build → pm2 reload
+# git pull → npm ci → prisma migrate deploy → npm run build → releases/ に置いて current を付け替え → pm2 reload
 ```
 
 
@@ -240,7 +244,7 @@ webmail-app/
 ├── public/              # Service Worker・PWAマニフェスト
 ├── scripts/
 │   ├── production-setup.sh   # 本番初期セットアップ
-│   └── deploy.sh             # 更新デプロイ
+│   └── deploy.sh             # 更新デプロイ（Actions から --release で呼ばれる）
 ├── src/
 │   ├── app/             # Next.js App Router（画面・APIルート）
 │   │   ├── (app)/       # 認証済みページ

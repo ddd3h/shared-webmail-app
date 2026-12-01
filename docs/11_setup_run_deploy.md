@@ -138,7 +138,52 @@ npm run start
 ```
 
 - `npm run build` は `scripts/build.mjs` を通して、Node のメモリ上限を 1536MB にして `next build` を実行します。型チェック（`Running TypeScript ...`）に約800MBが要り、メモリの小さいサーバーでは Node の標準の上限（約490MB）を超えて `JavaScript heap out of memory` / `Failed to type check` で止まるためです。別の上限にしたいときは `NODE_OPTIONS=--max-old-space-size=2048 npm run build` のように指定します（指定があればそれを使います）。
-- それでも足りないほど小さいサーバー（RAM 1GB 以下）では、スワップを足すか、別のマシン（またはDockerイメージ）でビルドしてから `.next/standalone` を持っていってください。
+- 本番サーバー（RAM 1GB）ではビルドしません。GitHub Actions がビルドして送ります（下の「本番デプロイ」）。
+
+## 本番デプロイ
+
+`main` に push すると、GitHub Actions（`.github/workflows/deploy.yml`）が次のとおりに反映します。かかるのは数分です。
+
+1. サーバーの `.env` から `NEXT_PUBLIC_*` の行だけを読みます。画面に埋め込む値は、サーバーの `.env` の1か所で決まります。管理画面で変えた値も、次のデプロイで画面に届きます。
+2. GitHub のマシン（Ubuntu 24.04、Node 22。サーバーと同じ組み合わせ）で `npm run build` を実行します。
+3. `.next/standalone` を tar にしてサーバーへ送ります。サーバーの作業ツリーは、`git merge --ff-only` でその commit に合わせます。
+4. サーバーで `bash scripts/deploy.sh --release <sha>` を実行します。順番は次のとおりです。
+   1. `prisma migrate deploy` を実行します。失敗したら、ここで止まります。
+   2. 送られた版を `releases/<sha>/` に展開し、サーバーの `public/`（管理画面で替えたアイコンを含む）を上書きします。
+   3. `current` を `releases/<sha>` に付け替えて、`pm2 reload` します。
+   4. `http://127.0.0.1:3000/api/health` が 200 を返すまで、最大60秒待ちます（このマシンの中からの呼び出しだけに答えます）。返らなければ、前の版に戻して失敗します（Actions が赤になります）。
+   5. 古い版を消します。動いている版を含めて3つ残します。
+
+置き場所（`APP_ROOT` の中）:
+
+| 場所 | 中身 |
+|---|---|
+| `current` | いま動いている版へのリンク。pm2 は `current/server.js` を起動します |
+| `releases/<sha>/` | ビルド済みの版 |
+| `.env`、`storage/`、`public/` | これまでどおり。版をまたいで使います |
+| `node_modules/` | Prisma CLI と共同編集（y-websocket）のため。`package-lock.json` が変わったときだけ `npm ci` します |
+
+前の版に戻すとき（サーバーで）:
+
+```bash
+cd ~/shared-webmail-app
+ls -t releases                       # 新しい順
+ln -sfn releases/<前の版> current
+pm2 reload ecosystem.config.cjs --update-env
+```
+
+DB のマイグレーションは戻りません。戻す版が新しい列を知らなくても困らないかを確かめてから戻してください。
+
+Actions が使えないとき（サーバーでビルドする予備の道）:
+
+```bash
+cd ~/shared-webmail-app && bash scripts/deploy.sh
+```
+
+ビルドに10分ほどかかり、その間はアプリが重くなります。
+
+- 新しい仕組みでの最初のデプロイでは、pm2 の起動パスが `.next/standalone/server.js` から `current/server.js` に変わるため、プロセスを作り直します（数秒止まります）。
+- 最初のデプロイが済んだ後、`.next/` は使わなくなります（1.5GB ほど）。戻す予備として残してあるので、落ち着いたら手で消してください。
 
 本番環境では以下も別途起動が必要:
 ```bash
