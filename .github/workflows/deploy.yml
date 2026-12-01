@@ -1,33 +1,71 @@
 name: Deploy
 
+# Build on GitHub's machine and send only the result: the server (1GB RAM) took 10 minutes to build and slowed the
+# running app. The server runs scripts/deploy.sh --release <sha>, which switches releases/<sha> in and reloads pm2.
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
+
+# A deploy that is switching versions on the server must not be cut off; later pushes wait their turn.
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
-
-    concurrency:
-      group: deploy-main
-      cancel-in-progress: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
 
     steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
       - name: Setup SSH
         run: |
           mkdir -p ~/.ssh
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "${{ secrets.DEPLOY_HOST }}" >> ~/.ssh/known_hosts
+          printf 'Host prod\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n' \
+            "${{ secrets.DEPLOY_HOST }}" "${{ secrets.DEPLOY_USER }}" > ~/.ssh/config
 
-      - name: Deploy
+      # NEXT_PUBLIC_* are written into the browser code at build time. Their one source is the server's .env (the admin
+      # settings screen edits it), so they are read from there for every build.
+      - name: Read the public settings from the server .env
         run: |
-          ssh -i ~/.ssh/deploy_key \
-            "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" << EOF
-              set -e
+          ssh prod "grep -E '^NEXT_PUBLIC_[A-Z0-9_]+=' '${{ secrets.APP_DIR }}/.env' || true" \
+            | sed -E "s/^([A-Z0-9_]+)=([\"']?)(.*)\2[[:space:]]*$/\1=\3/" > public.env
+          grep -q '^NEXT_PUBLIC_APP_URL=.' public.env || { echo "::error::NEXT_PUBLIC_APP_URL is missing in the server .env"; exit 1; }
+          echo "Settings read: $(cut -d= -f1 public.env | tr '\n' ' ')"
+          cat public.env >> "$GITHUB_ENV"
+          rm public.env
 
-              cd "${{ secrets.APP_DIR }}"
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
 
-              bash ./scripts/deploy.sh
-          EOF
+      - name: Pack
+        run: |
+          test -f .next/standalone/server.js
+          rm -f .next/standalone/.env .next/standalone/.env.*
+          tar -czf release.tar.gz -C .next/standalone .
+          ls -lh release.tar.gz
+
+      - name: Move the server's work tree to this commit
+        run: |
+          ssh prod "cd '${{ secrets.APP_DIR }}' && git fetch -q origin main && git merge --ff-only ${{ github.sha }} && mkdir -p releases"
+
+      - name: Send
+        run: scp release.tar.gz "prod:${{ secrets.APP_DIR }}/releases/.incoming-${{ github.sha }}.tar.gz"
+
+      - name: Switch
+        run: ssh prod "cd '${{ secrets.APP_DIR }}' && bash ./scripts/deploy.sh --release ${{ github.sha }}"
