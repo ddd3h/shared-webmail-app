@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { getSession, requireAuth } from '@/lib/auth';
+import { freshLoginRequired, getSession, requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { recentAuthOrResponse } from '@/lib/reauth';
 import { isApiTokenKind } from '@/lib/api-token-kinds';
@@ -28,6 +28,9 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
   const ips = validateAllowedIps(parsed.data.allowed_ips);
   if (!ips.ok) return NextResponse.json({ error: 'invalid_allowed_ips' }, { status: 400 });
+  // a session made by the app's device key (no password typed) cannot hand out a new way in
+  const resumed = freshLoginRequired(session);
+  if (resumed) return resumed;
   const stale = await recentAuthOrResponse();
   if (stale) return stale;
 
