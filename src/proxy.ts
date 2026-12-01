@@ -1,3 +1,4 @@
+import { isLocalHealthCheck } from '@/lib/health';
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest, refreshSessionCookie, verifyRequestSession, type Moved, type Session } from '@/lib/auth';
 import { addPendingAddress } from '@/lib/address-confirm';
@@ -174,6 +175,8 @@ async function tokenGate(req: NextRequest, ip: string): Promise<NextResponse> {
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  // the deploy script's check from this machine: before lockdown and every address rule, so a deploy can tell the new server is up
+  if (isLocalHealthCheck(pathname, clientIpFrom(name => req.headers.get(name)))) return NextResponse.next();
   if (await isLockedDown()) return shutOut(req, clientIpFrom(name => req.headers.get(name)));
   if (isStatic(pathname)) return NextResponse.next();
 

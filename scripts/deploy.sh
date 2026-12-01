@@ -27,7 +27,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(dirname "$SCRIPT_DIR")"
 APP_NAME=shared-webmail-app
 KEEP_RELEASES="${KEEP_RELEASES:-3}"
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:3000/login}"
+HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:3000/api/health}"   # loopback only; /login would be refused as a robot (curl) and block 127.0.0.1
 HEALTH_TRIES="${HEALTH_TRIES:-30}"   # 2秒おき
 
 MODE=local
