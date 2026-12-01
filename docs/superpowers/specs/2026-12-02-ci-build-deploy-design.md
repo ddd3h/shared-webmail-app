@@ -106,7 +106,7 @@ standalone の `server.js` は、起動すると `process.chdir(__dirname)` を�
 5. `APP_ROOT/public/` を `releases/<sha>/public/` へ上書きでコピーする。管理画面で替えたアイコンを残すため。
 6. `current` を `releases/<sha>` に付け替える。`ln -sfn` で別名のリンクを作ってから `mv -T` で置き換え、途中の状態を作らない。
 7. `pm2 reload ecosystem.config.cjs --update-env` の後に `pm2 save` を実行する。
-8. `http://127.0.0.1:3000/login` が 200 を返すまで、最大60秒待つ。
+8. `http://127.0.0.1:3000/api/health` が 200 を返すまで、最大60秒待つ（このマシンの中からの呼び出しだけに答える。`/login` は curl だとロボット扱いで 127.0.0.1 がブロックされるため）。
    - 返らなければ、`current` を前の版へ戻して reload し、失敗で終える（Actions が赤になる）。
 9. 古い版を消す（§1 のとおり3つ残す）。
 
@@ -149,7 +149,7 @@ reload では起動パスの変更が反映されないことがある。その�
 - サーバーで次を確かめる。
   - `readlink current` が新しい sha を指している。
   - pm2 の `script path` が `current/server.js` になっている。
-  - `curl 127.0.0.1:3000/login` が 200 を返す。
+  - `curl 127.0.0.1:3000/api/health` が 200 を返す。
   - `pm2 logs` に `[collab]` の起動が出ている。
   - 管理画面で替えたアイコンが、そのまま残っている。
 - 本番へは、このマシンから curl しない（ボット判定でアドレスがブロックされるため）。
