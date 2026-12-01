@@ -6,6 +6,9 @@ node_modules/
 # Next.js build output
 .next/
 out/
+/releases/
+/current
+/current.next
 
 # Environment variables — 絶対にコミットしない
 .env
