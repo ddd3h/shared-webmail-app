@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { API_TOKEN_KIND_LIST, isApiTokenKind } from '@/lib/api-token-kinds';
+import {
+  PREFIX_LENGTH, TOKEN_IDLE_MS, generateToken, hashToken, ipAllowed, isExpired, kindFromPath, parseBearer,
+  shouldTouch, tokenExpiresAt, tokenStatus, validateAllowedIps,
+} from '@/lib/api-token';
+
+const at = (iso: string) => new Date(iso);
+
+describe('種類の一覧', () => {
+  it('経費がある。知らない種類は通さない', () => {
+    expect(API_TOKEN_KIND_LIST.map(k => k.kind)).toContain('expenses');
+    expect(isApiTokenKind('expenses')).toBe(true);
+    expect(isApiTokenKind('evaluations')).toBe(false);
+    expect(isApiTokenKind('toString')).toBe(false);
+  });
+});
+
+describe('generateToken', () => {
+  it('swa_exp_ と43文字。ハッシュと先頭12文字が付く。毎回ちがう', () => {
+    const a = generateToken('expenses');
+    const b = generateToken('expenses');
+    expect(a.token).toMatch(/^swa_exp_[A-Za-z0-9_-]{43}$/);
+    expect(a.hash).toBe(hashToken(a.token));
+    expect(a.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(a.prefix).toBe(a.token.slice(0, PREFIX_LENGTH));
+    expect(a.token).not.toBe(b.token);
+  });
+});
+
+describe('parseBearer', () => {
+  const t = generateToken('expenses').token;
+  it('Bearer のトークンを取り出す（大文字小文字は問わない）', () => {
+    expect(parseBearer(`Bearer ${t}`)).toBe(t);
+    expect(parseBearer(`bearer ${t}`)).toBe(t);
+  });
+  it('形がおかしいものは null', () => {
+    for (const h of [null, '', 'Bearer', 'Bearer ', `Basic ${t}`, `Bearer ${t} extra`, 'Bearer swa_exp_short', `Bearer ${t}x`]) {
+      expect(parseBearer(h), JSON.stringify(h)).toBeNull();
+    }
+  });
+});
+
+describe('失効', () => {
+  const created = at('2026-12-01T00:00:00Z');
+  it('一度も使わなければ、発行から7日で失効する。ちょうど7日はまだ有効', () => {
+    const t = { created_at: created, last_used_at: null };
+    expect(tokenExpiresAt(t).getTime()).toBe(created.getTime() + TOKEN_IDLE_MS);
+    expect(isExpired(t, new Date(created.getTime() + TOKEN_IDLE_MS))).toBe(false);
+    expect(isExpired(t, new Date(created.getTime() + TOKEN_IDLE_MS + 1))).toBe(true);
+  });
+  it('使った日から7日で数える', () => {
+    const used = at('2026-12-05T00:00:00Z');
+    const t = { created_at: created, last_used_at: used };
+    expect(isExpired(t, at('2026-12-11T23:59:59Z'))).toBe(false);
+    expect(isExpired(t, at('2026-12-12T00:00:01Z'))).toBe(true);
+  });
+  it('状態: 取り消しが先、つぎに期限切れ', () => {
+    const now = at('2026-12-20T00:00:00Z');
+    expect(tokenStatus({ created_at: created, last_used_at: null, revoked_at: null }, now)).toBe('expired');
+    expect(tokenStatus({ created_at: created, last_used_at: null, revoked_at: at('2026-12-02T00:00:00Z') }, now)).toBe('revoked');
+    expect(tokenStatus({ created_at: now, last_used_at: null, revoked_at: null }, now)).toBe('active');
+  });
+  it('使用日時は60秒以上たってから書く', () => {
+    const now = at('2026-12-01T00:01:00Z');
+    expect(shouldTouch(null, now)).toBe(true);
+    expect(shouldTouch(at('2026-12-01T00:00:30Z'), now)).toBe(false);
+    expect(shouldTouch(at('2026-12-01T00:00:00Z'), now)).toBe(true);
+  });
+});
+
+describe('接続元', () => {
+  it('空行・重複を除く。読めない値や11件以上は ng', () => {
+    expect(validateAllowedIps([' 203.0.113.5 ', '', '203.0.113.0/24', '203.0.113.5'])).toEqual({ ok: true, ips: ['203.0.113.5', '203.0.113.0/24'] });
+    expect(validateAllowedIps(['example.com'])).toEqual({ ok: false });
+    expect(validateAllowedIps(['10.0.0.0/33'])).toEqual({ ok: false });
+    expect(validateAllowedIps(Array.from({ length: 11 }, (_, i) => `10.0.0.${i}`))).toEqual({ ok: false });
+  });
+  it('空ならどこからでも。条件があれば合うものだけ。unknown は通さない', () => {
+    expect(ipAllowed('198.51.100.1', [])).toBe(true);
+    expect(ipAllowed('203.0.113.9', ['203.0.113.0/24'])).toBe(true);
+    expect(ipAllowed('198.51.100.1', ['203.0.113.0/24'])).toBe(false);
+    expect(ipAllowed('unknown', ['203.0.113.0/24'])).toBe(false);
+  });
+});
+
+describe('kindFromPath', () => {
+  it('/api/token/<kind>/... から種類を取り出す', () => {
+    expect(kindFromPath('/api/token/expenses')).toBe('expenses');
+    expect(kindFromPath('/api/token/expenses/abc/review')).toBe('expenses');
+    expect(kindFromPath('/api/token')).toBeNull();
+    expect(kindFromPath('/api/expenses')).toBeNull();
+  });
+});
