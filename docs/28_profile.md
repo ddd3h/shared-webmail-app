@@ -31,6 +31,10 @@
 
 実装: `src/lib/year-end.ts`（入力の形・目安・CSV。純粋な関数）、`src/lib/year-end-server.ts`、`src/app/api/year-end/**`、`src/components/org/YearEndPanel.tsx`。テスト: `tests/unit/year-end.test.ts`、`e2e/year-end.spec.ts`。
 
+## APIトークン
+
+AIエージェントやスクリプトのための、種類ごとの鍵を発行できます。1週間使わないと失効します。詳しくは [36. APIトークン](36_api_tokens.md)。
+
 ## これから
 
 住所・電話番号・緊急連絡先などの項目を増やす場合は、`users` に列を足して `PersonalInfoSection` に出す（本人が編集できる項目と、管理者だけが変えられる項目を分ける）。

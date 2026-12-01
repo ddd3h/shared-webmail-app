@@ -107,6 +107,17 @@
 | POST | `/api/autoflow/deductions/estimate` | `src/app/api/autoflow/deductions/estimate/route.ts` |
 | POST | `/api/autoflow/deductions/recalc` | `src/app/api/autoflow/deductions/recalc/route.ts` |
 | POST | `/api/diag/editor-jump` | `src/app/api/diag/editor-jump/route.ts` |
+| GET | `/api/profile/api-tokens` | `src/app/api/profile/api-tokens/route.ts` |
+| POST | `/api/profile/api-tokens` | `src/app/api/profile/api-tokens/route.ts` |
+| DELETE | `/api/profile/api-tokens/[id]` | `src/app/api/profile/api-tokens/[id]/route.ts` |
+| GET | `/api/token/expenses` | `src/app/api/token/expenses/route.ts` |
+| POST | `/api/token/expenses` | `src/app/api/token/expenses/route.ts` |
+| GET | `/api/token/expenses/categories` | `src/app/api/token/expenses/categories/route.ts` |
+| GET | `/api/token/expenses/reviews` | `src/app/api/token/expenses/reviews/route.ts` |
+| GET | `/api/token/expenses/[id]` | `src/app/api/token/expenses/[id]/route.ts` |
+| PATCH | `/api/token/expenses/[id]` | `src/app/api/token/expenses/[id]/route.ts` |
+| DELETE | `/api/token/expenses/[id]` | `src/app/api/token/expenses/[id]/route.ts` |
+| POST | `/api/token/expenses/[id]/review` | `src/app/api/token/expenses/[id]/review/route.ts` |
 
 ---
 
