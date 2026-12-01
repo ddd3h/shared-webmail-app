@@ -91,7 +91,8 @@ if [[ "$MODE" == release ]]; then
   step "送られてきた版を展開しています..."
   NAME="$SHA"
   # 同じ sha の re-run: 動いている版のフォルダは消さず、別の名前で展開する
-  [[ "$CURRENT_TARGET" == "releases/$NAME" ]] && NAME="${SHA}-$(date +%Y%m%d%H%M%S)"
+  # (basename: a link set by hand may end in / or be absolute)
+  [[ "$(basename "${CURRENT_TARGET%/}")" == "$NAME" ]] && NAME="${SHA}-$(date +%Y%m%d%H%M%S)"
   TARBALL="releases/.incoming-${SHA}.tar.gz"
   [[ -f "$TARBALL" ]] || err "${TARBALL} がありません（Actions の送信が失敗しています）"
   rm -rf "releases/$NAME"
@@ -107,6 +108,8 @@ else
   cp -a .next/standalone "releases/$NAME"
 fi
 [[ -f "releases/$NAME/server.js" ]] || err "releases/$NAME/server.js がありません"
+[[ -f "releases/$NAME/.next/BUILD_ID" ]] || err "releases/$NAME/.next/BUILD_ID がありません"
+BUILD_ID="$(cat "releases/$NAME/.next/BUILD_ID")"
 
 # 管理画面で替えた PWA アイコンなどは、サーバーの public/ にしか無い
 mkdir -p "releases/$NAME/public"
@@ -145,11 +148,12 @@ restart_app() {
   fi
 }
 
+# /api/health answers {"ok":true,"build":"<BUILD_ID>"} when the server is up AND reaches the DB; the build proves the new version answered
 wait_healthy() {
-  local i code
+  local want="$1" i body
   for ((i = 0; i < HEALTH_TRIES; i++)); do
-    code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$HEALTH_URL" || true)"
-    [[ "$code" == 200 ]] && return 0
+    body="$(curl -s --max-time 5 "$HEALTH_URL" || true)"
+    [[ "$body" == *'"ok":true'* && "$body" == *"\"build\":\"${want}\""* ]] && return 0
     sleep 2
   done
   return 1
@@ -161,13 +165,16 @@ PREV="$CURRENT_TARGET"
 
 step "切り替えています..."
 point_current "releases/$NAME"
-restart_app
 
-if ! wait_healthy; then
-  warn "${HEALTH_URL} が 200 を返しません"
+# restart_app inside the condition: a failed pm2 reload must roll back too, not stop the script with current on the unchecked version
+if ! restart_app || ! wait_healthy "$BUILD_ID"; then
+  warn "新しい版（BUILD_ID ${BUILD_ID}）が ${HEALTH_URL} で確認できません"
+  PREV="${PREV%/}"
   if [[ -n "$PREV" && -f "$PREV/server.js" ]]; then
     point_current "$PREV"
-    restart_app
+    restart_app || warn "前の版での pm2 の再起動にも失敗しました"
+    # the failed version goes, so it never pushes a good one out of the kept ones nor gets picked as "the previous" by hand
+    rm -rf "releases/$NAME"
     err "前の版 ${PREV} に戻しました。pm2 logs ${APP_NAME} --lines 100 を確かめてください"
   fi
   err "戻す版がありません。pm2 logs ${APP_NAME} --lines 100 を確かめてください"
