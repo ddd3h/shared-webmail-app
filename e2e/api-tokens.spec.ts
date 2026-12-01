@@ -1,7 +1,8 @@
 import { createHash } from 'crypto';
 import { request as pwRequest, type APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { AUTH, BASE_URL, USERS } from './helpers/constants';
+import { AUTH, BASE_URL, PASSWORD, USERS } from './helpers/constants';
+import { refreshSavedLogins } from './helpers/auth';
 import { db } from './helpers/db';
 import { makeClaim } from './helpers/factories';
 import { resetExpenses } from './helpers/seed';
@@ -10,7 +11,11 @@ import { fakeIp } from './helpers/ui';
 // APIトークン（docs/36）: プロフィールで種類を選んで発行し、その種類の専用API（/api/token/<kind>/）だけを Bearer で呼べる。1週間使わないと失効する。
 test.describe.configure({ mode: 'serial' });
 test.beforeEach(async () => { await resetExpenses(); await db.api_tokens.deleteMany({}); });
-test.afterAll(async () => { await db.api_tokens.deleteMany({}); await db.users.updateMany({ where: { id: USERS.guest.id }, data: { locked_at: null } }); });
+test.afterAll(async () => {
+  await db.api_tokens.deleteMany({});
+  await db.users.updateMany({ where: { id: USERS.guest.id }, data: { locked_at: null } });
+  await refreshSavedLogins(); // the lock / reset-all tests end guest's sessions
+});
 
 const made: APIRequestContext[] = [];
 test.afterEach(async () => { await Promise.all(made.splice(0).map(c => c.dispose())); });
@@ -226,5 +231,48 @@ test.describe('APIトークン', () => {
     } finally {
       await ctx.close();
     }
+  });
+  test.describe('アカウントを取り戻す操作で、トークンも取り消される', () => {
+    /** guest, logged in just now from its own address (the saved login may have been ended by an earlier test) */
+    async function guestToken() {
+      await db.users.update({ where: { id: USERS.guest.id }, data: { locked_at: null } }); // an earlier test here locks guest in the database
+      const ip = fakeIp();
+      const c = await pwRequest.newContext({ baseURL: BASE_URL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': ip } });
+      made.push(c);
+      expect((await c.post('/api/auth/login', { data: { email: USERS.guest.email, password: PASSWORD } })).status()).toBe(200);
+      const res = await c.post('/api/profile/api-tokens', { data: { kind: 'expenses', name: '取り戻し' } });
+      expect(res.status()).toBe(201);
+      const r = (await res.json()) as { token: string; item: { id: string } };
+      expect((await (await bearer(r.token)).get('/api/token/expenses')).status()).toBe(200);
+      return r;
+    }
+
+    test('管理者がロックすると 401。ロックを解いても 401 のまま', async ({ as }) => {
+      const { token, item } = await guestToken();
+      const admin = await as('admin');
+      try {
+        expect((await admin.post(`/api/admin/security/users/${USERS.guest.id}/lock`, { data: { locked: true } })).status()).toBe(200);
+        expect((await (await bearer(token)).get('/api/token/expenses')).status()).toBe(401);
+        expect((await db.api_tokens.findUniqueOrThrow({ where: { id: item.id } })).revoked_at).not.toBeNull();
+        expect((await admin.post(`/api/admin/security/users/${USERS.guest.id}/lock`, { data: { locked: false } })).status()).toBe(200);
+        expect((await (await bearer(token)).get('/api/token/expenses')).status()).toBe(401);
+      } finally {
+        await db.users.update({ where: { id: USERS.guest.id }, data: { locked_at: null } });
+      }
+    });
+
+    test('管理者が全リセットすると 401', async ({ as }) => {
+      const { token, item } = await guestToken();
+      try {
+        expect((await (await as('admin')).post(`/api/admin/security/users/${USERS.guest.id}/reset-all`)).status()).toBe(200);
+        expect((await (await bearer(token)).get('/api/token/expenses')).status()).toBe(401);
+        expect((await db.api_tokens.findUniqueOrThrow({ where: { id: item.id } })).revoked_at).not.toBeNull();
+      } finally {
+        // put the password back for the other specs (reset-all removed it)
+        const { hashPassword } = await import('../src/lib/password');
+        await db.users.update({ where: { id: USERS.guest.id }, data: { password_hash: await hashPassword(PASSWORD, { N: 1024 }) } });
+        await db.password_reset_tokens.deleteMany({ where: { user_id: USERS.guest.id } }).catch(() => {});
+      }
+    });
   });
 });

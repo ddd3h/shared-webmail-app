@@ -340,6 +340,9 @@ export async function revokeUserSessions(userId: string, exceptSessionId?: strin
   await prisma.known_devices.updateMany({ where: { user_id: userId, mfa_trusted_until: { not: null } }, data: { mfa_trusted_until: null } });
   // and every installed app that could log in again without a password
   await prisma.known_devices.updateMany({ where: { user_id: userId, remember_until: { not: null } }, data: { remember_until: null, public_key: null } });
+  // and every API token (docs/36), even when the current session is kept: a recovery action (password change/reset,
+  // reset-all, lock, 2FA reset/disable, ending sessions) removes every way in, tokens included
+  await prisma.api_tokens.updateMany({ where: { user_id: userId, revoked_at: null }, data: { revoked_at: new Date() } });
   return r.count;
 }
 
