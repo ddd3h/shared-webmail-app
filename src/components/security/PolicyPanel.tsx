@@ -23,7 +23,7 @@ export default function PolicyPanel() {
       <div>
         <label className="label text-xs">使えるネットワーク（1行に1つ。空なら制限なし）</label>
         <textarea className="input font-mono text-sm" rows={4} placeholder={'203.0.113.7  # 本社\n198.51.100.0/24  # 支社'} value={p.allowed_cidrs} onChange={e => setP({ ...p, allowed_cidrs: e.target.value })} data-testid="allowed-cidrs" />
-        <p className="mt-1 text-xs text-gray-500">設定すると、それ以外のアドレスからはログインも利用もできません。ご自身のアドレスが含まれていないと保存できません。</p>
+        <p className="mt-1 text-xs text-gray-500">設定すると、それ以外のアドレスからはログインも利用もできません（APIトークンの道 /api/token/ には掛かりません。接続元はトークンごとに各自がプロフィールで決めます）。ご自身のアドレスが含まれていないと保存できません。</p>
       </div>
       <div>
         <label className="label text-xs">信頼するアドレス（ホワイトリスト。1行に1つ）</label>
