@@ -10,6 +10,7 @@ import BankAccountSection from '@/components/profile/BankAccountSection';
 import HomeAddressSection from '@/components/profile/HomeAddressSection';
 import YearEndSection from '@/components/profile/YearEndSection';
 import PushSettingsSection from '@/components/profile/PushSettingsSection';
+import ApiTokenSection from '@/components/profile/ApiTokenSection';
 
 type Passkey = {
   id: string;
@@ -396,6 +397,7 @@ export default function ProfilePage() {
       <PasskeySection />
       <TwoFactorSection />
       <SecuritySection />
+      <ApiTokenSection />
 
       <GroupTitle>通知とアプリ</GroupTitle>
       <PushSettingsSection />
