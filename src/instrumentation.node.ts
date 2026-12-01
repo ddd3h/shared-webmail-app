@@ -174,12 +174,8 @@ if (!g.__autoflowStarted) {
 // location, shared drafts are still saved and merged, but people do not see each other's typing live).
 if (!g.__collabStarted) {
   g.__collabStarted = true;
-  Promise.all([import('node:path'), import('@/lib/collab/embedded')]).then(([path, { startEmbeddedCollab }]) => {
-    // In a standalone build the server cwd is <root>/.next/standalone, whose
-    // minimal node_modules lacks y-websocket — resolve back to the project root.
-    const cwd = process.cwd();
-    const standaloneSuffix = path.join('.next', 'standalone');
-    const projectRoot = cwd.endsWith(standaloneSuffix) ? path.resolve(cwd, '..', '..') : cwd;
-    startEmbeddedCollab(projectRoot);
+  // The standalone build's minimal node_modules lacks y-websocket; it is resolved from the project root (APP_ROOT).
+  Promise.all([import('@/lib/app-root'), import('@/lib/collab/embedded')]).then(([{ APP_ROOT }, { startEmbeddedCollab }]) => {
+    startEmbeddedCollab(APP_ROOT);
   }).catch(e => console.error('[collab] failed to start:', e));
 }
