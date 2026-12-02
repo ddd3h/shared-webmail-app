@@ -62,6 +62,17 @@ describe('SharedMeta (I2)', () => {
   });
 });
 
+describe('attRev', () => {
+  it('starts at 0, counts up, and reaches the other side', () => {
+    const a = new Y.Doc(); const b = new Y.Doc();
+    expect(metaOf(a).attRev).toBe(0);
+    expect(metaOf(a).bumpAttRev()).toBe(1);
+    expect(metaOf(a).bumpAttRev()).toBe(2);
+    sync(a, b);
+    expect(metaOf(b).attRev).toBe(2);
+  });
+});
+
 describe('order independence (I3): the creator’s signature wins whatever arrives first', () => {
   // A opened and seeded; B opens minutes later with own signature 'B' and the creator's 'A'.
   const orders: [string, (a: Y.Doc, b: Y.Doc) => void][] = [

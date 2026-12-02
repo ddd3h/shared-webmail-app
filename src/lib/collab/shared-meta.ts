@@ -6,6 +6,8 @@ import type * as Y from 'yjs';
  * Rules:
  *  - I1 What is shown is the shared value when there is one. A viewer's own signature never replaces it (see resolveSignature).
  *  - I2 The shared signature is written by a seed only while nothing is stored; after that only a person's choice writes it.
+ *  - I3 What is stored, and so what everyone shows, is the same whatever order the saved state, the room's state and the seed arrive in.
+ *    (Yjs merges are order-free. Two seeds at the very same moment are settled by Yjs; seeding only after the room has synced keeps that rare.)
  */
 export class SharedMeta {
   constructor(private readonly map: Y.Map<unknown>) {}
@@ -33,6 +35,18 @@ export class SharedMeta {
 
   setSigVisible(visible: boolean): void {
     this.map.set('sigVisible', visible);
+  }
+
+  /** Counts attachment changes: the list itself comes from the server, collaborators refetch when this number changes. */
+  get attRev(): number {
+    return Number(this.map.get('attRev')) || 0;
+  }
+
+  /** Returns the new revision. */
+  bumpAttRev(): number {
+    const next = this.attRev + 1;
+    this.map.set('attRev', next);
+    return next;
   }
 
   /** Calls `cb` on every change (local or remote). Returns the function that stops it. */

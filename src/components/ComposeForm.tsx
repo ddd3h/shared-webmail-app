@@ -7,6 +7,7 @@ import { useDraft, type DraftData } from '@/hooks/useDraft';
 import { useSharedSignature } from '@/hooks/useSharedSignature';
 import { useYjsSaver } from '@/hooks/useYjsSaver';
 import { pickCollabSeed } from '@/lib/collab/draft-seed';
+import { SharedMeta } from '@/lib/collab/shared-meta';
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from '@/lib/attachment-limits';
 import DraftStatusBar from './DraftStatus';
 import EmailChipInput from './EmailChipInput';
@@ -190,7 +191,6 @@ export default function ComposeForm({
     return () => { cancelled = true; };
   }, [collab, resolvedDraftId, mode, threadId, selectedMailbox]);
 
-
   // Fetch mailboxes and signature on mount
   useEffect(() => {
     fetch('/api/mailboxes?mine=1')
@@ -241,6 +241,8 @@ export default function ComposeForm({
   const loadedDraftRef = useRef<string | null>(null);
   // true once the saved draft (and its saved Yjs state) has been read, or when there is none to read
   const [draftReady, setDraftReady] = useState(!resolvedDraftId);
+  // the saved draft could not be read: we do not know whose signature it starts with, so ours is not put in its place
+  const [draftLoadFailed, setDraftLoadFailed] = useState(false);
   // The editor appears once From is known (plain or shared editor) and, when an existing draft was opened, once it has been read.
   // Latched: a draft id that turns up later (the shared reply's draft) must not take the editor away while someone is typing.
   const [booted, setBooted] = useState(false);
@@ -256,7 +258,7 @@ export default function ComposeForm({
   const collabSeed = pickCollabSeed({ shared: sharedEditor, carry: carryRef.current, legacy: legacySeedRef.current, initialBody, hasDraftId: !!draft.draftId });
   // the signature of the person who made a shared draft: what it starts with, whoever opens it
   const [creatorSig, setCreatorSig] = useState<string | null>(null);
-  const { signature, sigVisible, setOwnSignature, choose: syncSignature } = useSharedSignature({ ydoc, provider: yjsProvider, creatorSig, draftReady });
+  const { signature, sigVisible, setOwnSignature, choose: syncSignature } = useSharedSignature({ ydoc, provider: yjsProvider, creatorSig, draftReady, canSeed: !draftLoadFailed });
   const selectedSigUser = useMemo(
     () => replyUsers.find(u => u.signature === signature) ?? null,
     [replyUsers, signature],
@@ -302,7 +304,7 @@ export default function ComposeForm({
         if (Array.isArray(d.attachments)) setSavedAtts(d.attachments);
         if (d.updated_at) draft.initServerTimestamp(d.updated_at);
 
-        if (typeof d.creator_signature === 'string' && d.creator_signature) setCreatorSig(d.creator_signature);
+        if (typeof d.creator_signature === 'string') setCreatorSig(d.creator_signature); // '' = the creator has none; null = unknown
         yjsStateRef.current = d.yjs_state_b64 || null;
         if (d.html_body && !d.yjs_state_b64) {
           setEditorBody(d.html_body);
@@ -312,7 +314,7 @@ export default function ComposeForm({
         if (ydocRef.current) applyYjsState((await loadYjsLibs()).Y, ydocRef.current);
         setDraftReady(true);
       })
-      .catch(() => { loadedDraftRef.current = null; setDraftReady(true); });
+      .catch(() => { loadedDraftRef.current = null; setDraftLoadFailed(true); setDraftReady(true); });
   }, [resolvedDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The shared doc: made as soon as a shared mailbox is chosen (and thrown away when From leaves it).
@@ -341,6 +343,7 @@ export default function ComposeForm({
       alive = false;
       aw?.destroy();
       doc?.destroy();
+      saver.setDoc(null);
       setYdoc(null);
       setAwareness(null);
     };
@@ -377,10 +380,10 @@ export default function ComposeForm({
   // client sees the same rows and ids.
   useEffect(() => {
     if (!ydoc || !draft.draftId) return;
-    const meta = ydoc.getMap('meta');
+    const meta = new SharedMeta(ydoc.getMap('meta'));
     const draftId = draft.draftId;
     const apply = () => {
-      const rev = Number(meta.get('attRev')) || 0;
+      const rev = meta.attRev;
       if (rev === attRevRef.current) return; // our own bump, already applied
       attRevRef.current = rev;
       fetch(`/api/drafts/${draftId}/attachments`)
@@ -388,8 +391,7 @@ export default function ComposeForm({
         .then(j => { if (j && Array.isArray(j.attachments)) setSavedAtts(j.attachments); })
         .catch(() => {});
     };
-    meta.observe(apply);
-    return () => meta.unobserve(apply);
+    return meta.observe(apply);
   }, [ydoc, draft.draftId]);
 
   function draftPayload(overrides: { to?: string[]; cc?: string[]; bcc?: string[]; subject?: string } = {}): DraftData {
@@ -421,10 +423,7 @@ export default function ComposeForm({
   // list itself isn't in the Y.Doc — only this counter, which triggers a refetch.
   function bumpAttachmentRev() {
     if (!ydoc) return;
-    const meta = ydoc.getMap('meta');
-    const next = (Number(meta.get('attRev')) || 0) + 1;
-    attRevRef.current = next;
-    meta.set('attRev', next);
+    attRevRef.current = new SharedMeta(ydoc.getMap('meta')).bumpAttRev();
   }
 
   const ATTACH_ERRORS: Record<string, string> = {
