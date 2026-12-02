@@ -1,4 +1,4 @@
-import { API_TOKEN_KINDS, type ApiTokenKind } from '@/lib/api-token-kinds';
+import { API_TOKEN_KINDS, API_TOKEN_KIND_LIST, type ApiTokenKind } from '@/lib/api-token-kinds';
 
 // What the API document page (/profile/api-docs) shows. Kept as data so a test can check it against the routes that exist
 // (tests/unit/api-docs.test.ts). To document a new kind of token, add it to API_TOKEN_KINDS and add its endpoints here.
@@ -75,3 +75,35 @@ export const API_DOC_ERRORS: DocError[] = [
 ];
 
 export const docKindLabel = (k: ApiTokenKind) => API_TOKEN_KINDS[k].label;
+
+/**
+ * The same document as Markdown, for handing to an AI (copied or saved from the page). `origin` is this site's address.
+ * The token itself is never in it: the examples use $TOKEN.
+ */
+export function buildApiDocsMarkdown(origin: string): string {
+  const host = origin.replace(/\/+$/, '');
+  const out: string[] = [];
+  out.push('# APIドキュメント（APIトークン）', '');
+  out.push(`ベースURL: ${host}`, '');
+  out.push('自分の代わりに、決まった種類の操作だけを行うためのAPIです。');
+  out.push('', '## 認証', '');
+  out.push('- トークン（`swa_…`）は、人がプロフィールの「APIトークン」で発行します。トークンは環境変数 `TOKEN` などで渡し、会話や文書に書き写さないでください。');
+  out.push('- `Authorization: Bearer $TOKEN` を付けて、`/api/token/<種類>/…` を呼びます。');
+  out.push('- トークンで呼べるのは、その種類の `/api/token/<種類>/` だけです。Cookie は使いません。');
+  out.push('- 最後に使ってから7日たつと失効します。失効したら、人に作り直してもらってください。');
+  out.push('- 1分に呼べるのは、トークンごとに60回までです。', '');
+  out.push('```bash', `curl -H "Authorization: Bearer $TOKEN" ${host}/api/token/expenses`, '```');
+  for (const k of API_TOKEN_KIND_LIST) {
+    out.push('', `## ${k.label}（/api/token/${k.kind}）`, '', `${k.description}。ルールは画面と同じです。返金・振込・経理の操作はできません。`);
+    for (const e of API_DOC_ENDPOINTS[k.kind]) {
+      out.push('', `### ${e.method} /api/token/${k.kind}${e.path}`, '', e.summary);
+      if (e.input) out.push('', `- 送るもの: ${e.input}`);
+      out.push(`- 返ってくるもの: \`${e.output}\``);
+      if (e.example) out.push('', '```bash', e.example.replace(/\$HOST/g, host), '```');
+    }
+  }
+  out.push('', '## エラー', '', '失敗したときは、状態コードと `{ "error": "…" }` が返ります。', '');
+  out.push('| 状態 | error | 意味 |', '|---|---|---|');
+  for (const r of API_DOC_ERRORS) out.push(`| ${r.status} | ${r.error} | ${r.meaning.replace(/\|/g, '\\|')} |`);
+  return out.join('\n') + '\n';
+}

@@ -1,4 +1,5 @@
 import { createHash } from 'crypto';
+import fs from 'fs';
 import { request as pwRequest, type APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { AUTH, BASE_URL, PASSWORD, USERS } from './helpers/constants';
@@ -241,6 +242,13 @@ test.describe('APIトークン', () => {
       await expect(page).toHaveURL(/\/profile\/api-docs$/);
       await expect(page.getByRole('heading', { name: 'APIドキュメント' })).toBeVisible();
       await expect(page.getByText('/api/token/expenses/:id/review')).toBeVisible();
+      // handed to an AI: a Markdown file with this site's address and no token
+      const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Markdown で保存' }).click()]);
+      expect(file.suggestedFilename()).toBe('api-docs.md');
+      const md = fs.readFileSync((await file.path())!, 'utf8');
+      expect(md).toContain(`ベースURL: ${BASE_URL}`);
+      expect(md).toContain('### POST /api/token/expenses/:id/review');
+      expect(md).not.toMatch(/swa_[a-z]+_[A-Za-z0-9]{10,}/);
       await page.getByRole('link', { name: '← プロフィールに戻る' }).click();
       await expect(page).toHaveURL(/\/profile$/);
     } finally {
