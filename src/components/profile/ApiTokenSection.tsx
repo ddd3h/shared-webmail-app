@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import FoldCard from '@/components/mobile/FoldCard';
 import { API_TOKEN_KINDS, API_TOKEN_KIND_LIST, type ApiTokenKind } from '@/lib/api-token-kinds';
 
@@ -62,7 +63,12 @@ export default function ApiTokenSection() {
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
 
   return (
-    <FoldCard title="APIトークン" className="card p-5" bodyClass="space-y-4">
+    <FoldCard title="APIトークン" className="card p-5" bodyClass="space-y-4" action={
+      <Link href="/profile/api-docs" aria-label="APIドキュメントを開く" title="APIドキュメント"
+        className="flex h-6 w-6 items-center justify-center rounded-full border border-gray-300 text-xs font-bold text-gray-500 hover:border-blue-400 hover:text-blue-600">
+        i
+      </Link>
+    }>
       <p className="text-xs text-gray-500">
         AIエージェントやスクリプトから、決まった種類の操作だけを本人として行うための鍵です。種類ごとに専用のAPIしか呼べません。1週間使わないと、自動で失効します。
       </p>
