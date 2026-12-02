@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Metadata } from 'next';
 import { API_TOKEN_KIND_LIST } from '@/lib/api-token-kinds';
 import { API_DOC_ENDPOINTS, API_DOC_ERRORS } from '@/lib/api-docs';
+import ApiDocsActions from '@/components/profile/ApiDocsActions';
 
 export const metadata: Metadata = { title: 'APIドキュメント' };
 
@@ -24,6 +25,8 @@ export default function ApiDocsPage() {
           AIエージェントやスクリプトから、自分の代わりに決まった種類の操作だけを行うためのAPIです。プロフィールの「APIトークン」で発行した鍵を使います。
         </p>
       </div>
+
+      <ApiDocsActions />
 
       <section className="card space-y-3 p-5">
         <h2 className="font-semibold text-gray-900">はじめかた</h2>

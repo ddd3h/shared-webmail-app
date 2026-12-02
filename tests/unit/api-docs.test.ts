@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { API_DOC_ENDPOINTS, API_DOC_ERRORS } from '@/lib/api-docs';
+import { API_DOC_ENDPOINTS, API_DOC_ERRORS, buildApiDocsMarkdown } from '@/lib/api-docs';
 import { API_TOKEN_KIND_LIST } from '@/lib/api-token-kinds';
 
 const ROOT = path.join(process.cwd(), 'src/app/api/token');
@@ -40,3 +40,20 @@ describe('API document data', () => {
     for (const r of API_DOC_ERRORS) { expect(r.status).toBeGreaterThanOrEqual(400); expect(r.meaning.length).toBeGreaterThan(0); }
   });
 });
+
+describe('buildApiDocsMarkdown (the document handed to an AI)', () => {
+  const md = buildApiDocsMarkdown('https://mail.example.com/');
+  it('has the site address (no double slash), every endpoint and every error', () => {
+    expect(md).toContain('ベースURL: https://mail.example.com\n');
+    expect(md).not.toContain('example.com//');
+    for (const k of API_TOKEN_KIND_LIST) for (const e of API_DOC_ENDPOINTS[k.kind]) expect(md).toContain(`### ${e.method} /api/token/${k.kind}${e.path}`);
+    for (const r of API_DOC_ERRORS) expect(md).toContain(`| ${r.status} | ${r.error} |`);
+  });
+  it('puts the address into the examples, and never holds a token', () => {
+    expect(md).toContain('https://mail.example.com/api/token/expenses');
+    expect(md).not.toContain('$HOST');
+    expect(md).toContain('$TOKEN');
+    expect(md).not.toMatch(/swa_[a-z]+_[A-Za-z0-9]{10,}/);
+  });
+});
+
