@@ -243,6 +243,8 @@ export default function ComposeForm({
   const [draftReady, setDraftReady] = useState(!resolvedDraftId);
   // the saved draft could not be read: we do not know whose signature it starts with, so ours is not put in its place
   const [draftLoadFailed, setDraftLoadFailed] = useState(false);
+  // this browser's own saved copy of the shared doc has been merged in (or could not be read in 3 seconds)
+  const [localSynced, setLocalSynced] = useState(false);
   // The editor appears once From is known (plain or shared editor) and, when an existing draft was opened, once it has been read.
   // Latched: a draft id that turns up later (the shared reply's draft) must not take the editor away while someone is typing.
   const [booted, setBooted] = useState(false);
@@ -258,7 +260,7 @@ export default function ComposeForm({
   const collabSeed = pickCollabSeed({ shared: sharedEditor, carry: carryRef.current, legacy: legacySeedRef.current, initialBody, hasDraftId: !!draft.draftId });
   // the signature of the person who made a shared draft: what it starts with, whoever opens it
   const [creatorSig, setCreatorSig] = useState<string | null>(null);
-  const { signature, sigVisible, setOwnSignature, choose: syncSignature } = useSharedSignature({ ydoc, provider: yjsProvider, creatorSig, draftReady, canSeed: !draftLoadFailed });
+  const { signature, sigVisible, setOwnSignature, choose: syncSignature } = useSharedSignature({ ydoc, provider: yjsProvider, creatorSig, draftReady, canSeed: !draftLoadFailed, localReady: localSynced });
   const selectedSigUser = useMemo(
     () => replyUsers.find(u => u.signature === signature) ?? null,
     [replyUsers, signature],
@@ -357,6 +359,7 @@ export default function ComposeForm({
     let alive = true;
     let provider: import('y-websocket').WebsocketProvider | null = null;
     let persistence: import('y-indexeddb').IndexeddbPersistence | null = null;
+    let localTimer: ReturnType<typeof setTimeout> | null = null;
     loadYjsLibs().then(({ WebsocketProvider, IndexeddbPersistence }) => {
       if (!alive) return;
       try {
@@ -365,12 +368,17 @@ export default function ComposeForm({
         return;
       }
       persistence = new IndexeddbPersistence(roomId, ydoc);
+      const ready = () => { if (alive) setLocalSynced(true); };
+      persistence.whenSynced.then(ready, ready);
+      localTimer = setTimeout(ready, 3000); // storage that never answers must not hold the signature back
       setYjsProvider(provider);
     }).catch(() => {});
     return () => {
       alive = false;
       provider?.destroy();
       persistence?.destroy();
+      if (localTimer) clearTimeout(localTimer);
+      setLocalSynced(false);
       setYjsProvider(null);
     };
   }, [ydoc, awareness, draft.draftId]);

@@ -15,7 +15,7 @@ function fakeProvider(synced: boolean) {
   };
 }
 const metaOf = (d: Y.Doc) => new SharedMeta(d.getMap('meta'));
-type Props = { ydoc: Y.Doc | null; provider: ReturnType<typeof fakeProvider> | null; creatorSig: string | null; draftReady: boolean; canSeed: boolean };
+type Props = { ydoc: Y.Doc | null; provider: ReturnType<typeof fakeProvider> | null; creatorSig: string | null; draftReady: boolean; canSeed: boolean; localReady?: boolean };
 const base: Props = { ydoc: null, provider: null, creatorSig: null, draftReady: true, canSeed: true };
 
 afterEach(() => vi.useRealTimers());
@@ -89,6 +89,25 @@ describe('useSharedSignature', () => {
     rerender({ ...base, ydoc: null, provider: null, creatorSig: 'A' });
     expect(result.current.signature).toBe('P');
     expect(result.current.sigVisible).toBe(false);
+  });
+
+  it('this browser’s saved copy is not merged yet: no seed until it is', () => {
+    const doc = new Y.Doc();
+    const { rerender } = renderHook((props: Props) => useSharedSignature(props), { initialProps: { ...base, ydoc: doc, provider: fakeProvider(true), creatorSig: 'A', localReady: false } as Props });
+    expect(metaOf(doc).signature).toBeUndefined();
+    rerender({ ...base, ydoc: doc, provider: fakeProvider(true), creatorSig: 'A', localReady: true });
+    expect(metaOf(doc).signature).toBe('A');
+  });
+
+  it('the doc goes away: not one render shows our own signature instead', () => {
+    const doc = new Y.Doc();
+    const seen: string[] = [];
+    const { result, rerender } = renderHook((props: Props) => { const r = useSharedSignature(props); seen.push(r.signature); return r; }, { initialProps: { ...base, ydoc: doc, provider: fakeProvider(true), creatorSig: 'A' } as Props });
+    act(() => result.current.setOwnSignature('B'));
+    act(() => result.current.choose('P', true));
+    seen.length = 0;
+    rerender({ ...base, ydoc: null, provider: null, creatorSig: 'A' });
+    expect(new Set(seen)).toEqual(new Set(['P']));
   });
 
   it('not shared: our own signature, or the one picked', () => {
