@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import type { RichEditorHandle, CollabUser } from './RichEditor';
 import { useDraft, type DraftData } from '@/hooks/useDraft';
 import { useSharedSignature } from '@/hooks/useSharedSignature';
+import { useYjsSaver } from '@/hooks/useYjsSaver';
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from '@/lib/attachment-limits';
 import DraftStatusBar from './DraftStatus';
 import EmailChipInput from './EmailChipInput';
@@ -263,12 +264,8 @@ export default function ComposeForm({
   ydocRef.current = ydoc;
   const yjsStateRef = useRef<string | null>(null);
   const appliedDocRef = useRef<unknown>(null);
-  // a change made here that the server does not have yet, and the function that saves it soon (see the save effect)
-  const yjsUnsavedRef = useRef(false);
-  const scheduleYjsSaveRef = useRef<(() => void) | null>(null);
-  // how far the server's copy of the current doc is known to reach (a Yjs state vector): a save sends only what is newer,
-  // so a pasted picture is not sent again with every keystroke
-  const savedSVRef = useRef<{ draftId: string | null; sv: Uint8Array } | null>(null);
+  // saves the shared doc a moment after a change made here (see YjsSaver)
+  const saver = useYjsSaver({ ydoc, draftId: draft.draftId, getY: () => YLib });
 
   // Apply the saved Yjs state to a doc, once per doc. (A merge: whatever is already in the doc stays.)
   function applyYjsState(Y: typeof import('yjs'), doc: YDoc | null) {
@@ -277,7 +274,7 @@ export default function ComposeForm({
     const binary = Uint8Array.from(atob(yjsStateRef.current), c => c.charCodeAt(0));
     Y.applyUpdate(doc, binary);
     // the server has at least this much: later saves send only what came after it
-    if (!savedSVRef.current) savedSVRef.current = { draftId: loadedDraftRef.current, sv: Y.encodeStateVectorFromUpdate(binary) };
+    saver.noteServerHas(loadedDraftRef.current, binary);
   }
 
   useEffect(() => {
@@ -328,14 +325,13 @@ export default function ComposeForm({
       if (!alive) return;
       doc = new Y.Doc();
       aw = new Awareness(doc);
-      savedSVRef.current = null;
+      saver.setDoc(doc);
       ydocRef.current = doc; // a draft read that finishes before the next render applies its saved state here too
       applyYjsState(Y, doc);
       // every change made here (typing, the signature, ...) is to be saved; changes that arrive from elsewhere were saved by their author
       doc.on('update', (_u: Uint8Array, _origin: unknown, _d: YDoc, tr: { local: boolean }) => {
         if (!tr.local) return;
-        yjsUnsavedRef.current = true;
-        scheduleYjsSaveRef.current?.();
+        saver.markUnsaved();
       });
       setYdoc(doc);
       setAwareness(aw);
@@ -374,57 +370,6 @@ export default function ComposeForm({
       setYjsProvider(null);
     };
   }, [ydoc, awareness, draft.draftId]);
-
-  // Save the shared body to the server a moment after it is changed here, and when the composer closes or the page goes away.
-  // The server merges what it gets into what it has, so a save never drops what someone else wrote.
-  useEffect(() => {
-    if (!ydoc || !draft.draftId) return;
-    const draftId = draft.draftId;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    let firstUnsavedAt = 0;
-    const flush = (leaving = false) => {
-      if (timer) clearTimeout(timer);
-      timer = null;
-      firstUnsavedAt = 0;
-      if (!yjsUnsavedRef.current || !YLib) return;
-      yjsUnsavedRef.current = false;
-      const Y = YLib;
-      const sv = Y.encodeStateVector(ydoc);
-      const base = savedSVRef.current?.draftId === draftId ? savedSVRef.current.sv : null;
-      // only what the server does not have yet (it merges it into what it has)
-      const state = base ? Y.encodeStateAsUpdate(ydoc, base) : Y.encodeStateAsUpdate(ydoc);
-      const done = () => { if (ydocRef.current === ydoc) savedSVRef.current = { draftId, sv }; };
-      const url = `/api/drafts/${draftId}/yjs`;
-      // a page that is going away: the browser sends a beacon even after the page is gone (a normal request would be cut off)
-      if (leaving && navigator.sendBeacon?.(url, new Blob([state.buffer as ArrayBuffer], { type: 'application/octet-stream' }))) { done(); return; }
-      fetch(url, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: state.buffer as ArrayBuffer,
-        keepalive: leaving && state.byteLength < 60_000,
-      }).then(r => { if (r.ok) done(); else yjsUnsavedRef.current = true; }).catch(() => { yjsUnsavedRef.current = true; });
-    };
-    // 2 seconds after the last change, and at least every 10 seconds while someone keeps typing
-    const schedule = () => {
-      const now = Date.now();
-      if (!firstUnsavedAt) firstUnsavedAt = now;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => flush(), now - firstUnsavedAt > 8_000 ? 0 : 2_000);
-    };
-    scheduleYjsSaveRef.current = schedule;
-    if (yjsUnsavedRef.current) schedule(); // typed before the draft had an id
-    // leaving: the tab is hidden (switched away, closed, the phone locked) or the page is unloaded
-    const onHide = () => flush(true);
-    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(true); };
-    window.addEventListener('pagehide', onHide);
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      scheduleYjsSaveRef.current = null;
-      window.removeEventListener('pagehide', onHide);
-      document.removeEventListener('visibilitychange', onVisibility);
-      flush();
-    };
-  }, [ydoc, draft.draftId]);
 
   // Refetch the attachment list when a collaborator adds or removes one. Only the
   // revision counter travels through Yjs; the list comes from the server so every
