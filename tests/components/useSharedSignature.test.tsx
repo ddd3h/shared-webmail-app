@@ -84,7 +84,7 @@ describe('useSharedSignature', () => {
 
   it('the shared doc goes away: the signature and its visibility stay as they were', () => {
     const doc = new Y.Doc();
-    const { result, rerender } = renderHook((props: Props) => useSharedSignature(props), { initialProps: { ...base, ydoc: doc, provider: fakeProvider(true), creatorSig: 'A' } });
+    const { result, rerender } = renderHook((props: Props) => useSharedSignature(props), { initialProps: { ...base, ydoc: doc, provider: fakeProvider(true), creatorSig: 'A' } as Props });
     act(() => result.current.choose('P', false));
     rerender({ ...base, ydoc: null, provider: null, creatorSig: 'A' });
     expect(result.current.signature).toBe('P');
