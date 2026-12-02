@@ -4,6 +4,7 @@ import DOMPurify from 'dompurify';
 import dynamic from 'next/dynamic';
 import type { RichEditorHandle, CollabUser } from './RichEditor';
 import { useDraft, type DraftData } from '@/hooks/useDraft';
+import { useSharedSignature } from '@/hooks/useSharedSignature';
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from '@/lib/attachment-limits';
 import DraftStatusBar from './DraftStatus';
 import EmailChipInput from './EmailChipInput';
@@ -121,8 +122,6 @@ export default function ComposeForm({
   const [attachError, setAttachError] = useState('');
   const [uploading, setUploading] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [sigVisible, setSigVisible] = useState(true);
-  const [signature, setSignature] = useState('');
   const [showSigPicker, setShowSigPicker] = useState(false);
   const sigPickerRef = useRef<HTMLDivElement>(null);
   const [showQuote, setShowQuote] = useState(false);
@@ -189,10 +188,6 @@ export default function ComposeForm({
     return () => { cancelled = true; };
   }, [collab, resolvedDraftId, mode, threadId, selectedMailbox]);
 
-  const selectedSigUser = useMemo(
-    () => replyUsers.find(u => u.signature === signature) ?? null,
-    [replyUsers, signature],
-  );
 
   // Fetch mailboxes and signature on mount
   useEffect(() => {
@@ -209,7 +204,7 @@ export default function ComposeForm({
       .then(r => r.json())
       .then(d => {
         const sig = d.signature ?? (d.name ? `${d.name}${d.email ? '\n' + d.email : ''}` : '');
-        if (sig) setSignature(sig);
+        if (sig) setOwnSignature(sig);
         if (d.name) setDisplayName(d.name); // collaboration cursor label
       })
       .catch(() => {});
@@ -259,6 +254,11 @@ export default function ComposeForm({
   const collabSeed = sharedEditor ? (carryRef.current ?? legacySeedRef.current ?? (!draft.draftId && initialBody ? initialBody : null)) : null;
   // the signature of the person who made a shared draft: what it starts with, whoever opens it
   const [creatorSig, setCreatorSig] = useState<string | null>(null);
+  const { signature, sigVisible, setOwnSignature, choose: syncSignature } = useSharedSignature({ ydoc, provider: yjsProvider, creatorSig, draftReady });
+  const selectedSigUser = useMemo(
+    () => replyUsers.find(u => u.signature === signature) ?? null,
+    [replyUsers, signature],
+  );
   const ydocRef = useRef<typeof ydoc>(null);
   ydocRef.current = ydoc;
   const yjsStateRef = useRef<string | null>(null);
@@ -426,21 +426,6 @@ export default function ComposeForm({
     };
   }, [ydoc, draft.draftId]);
 
-  // Sync signature selection + visibility across collaborators via Yjs meta map.
-  useEffect(() => {
-    if (!ydoc) return;
-    const meta = ydoc.getMap('meta');
-    const apply = () => {
-      const s = meta.get('signature');
-      const v = meta.get('sigVisible');
-      if (typeof s === 'string') setSignature(s);
-      if (typeof v === 'boolean') setSigVisible(v);
-    };
-    apply();
-    meta.observe(apply);
-    return () => meta.unobserve(apply);
-  }, [ydoc]);
-
   // Refetch the attachment list when a collaborator adds or removes one. Only the
   // revision counter travels through Yjs; the list comes from the server so every
   // client sees the same rows and ids.
@@ -460,32 +445,6 @@ export default function ComposeForm({
     meta.observe(apply);
     return () => meta.unobserve(apply);
   }, [ydoc, draft.draftId]);
-
-  // Seed the shared signature once, with the signature of the person who made the draft (shown as its author),
-  // so everyone sees the same one instead of their own personal default. A later change is shared through the same key.
-  // Only after what is already saved has arrived (the saved draft and the room's state), so nothing already chosen is overwritten.
-  useEffect(() => {
-    const initial = creatorSig ?? signature;
-    if (!ydoc || !initial || !draftReady || !yjsProvider) return;
-    const meta = ydoc.getMap('meta');
-    const seed = () => { if (meta.get('signature') === undefined) meta.set('signature', initial); };
-    if (yjsProvider.synced) { seed(); return; }
-    const t = setTimeout(seed, 3000); // collaboration server unreachable: use our own
-    const onSync = () => { clearTimeout(t); seed(); };
-    yjsProvider.once('sync', onSync);
-    return () => { clearTimeout(t); yjsProvider.off('sync', onSync); };
-  }, [ydoc, yjsProvider, signature, creatorSig, draftReady]);
-
-  // Update signature locally AND broadcast to collaborators (shared drafts).
-  function syncSignature(sig: string | null, visible: boolean) {
-    if (sig !== null) setSignature(sig);
-    setSigVisible(visible);
-    if (ydoc) {
-      const meta = ydoc.getMap('meta');
-      if (sig !== null) meta.set('signature', sig);
-      meta.set('sigVisible', visible);
-    }
-  }
 
   function draftPayload(overrides: { to?: string[]; cc?: string[]; bcc?: string[]; subject?: string } = {}): DraftData {
     const resolvedTo = overrides.to ?? toChips;
