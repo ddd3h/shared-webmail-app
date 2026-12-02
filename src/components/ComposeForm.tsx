@@ -6,6 +6,7 @@ import type { RichEditorHandle, CollabUser } from './RichEditor';
 import { useDraft, type DraftData } from '@/hooks/useDraft';
 import { useSharedSignature } from '@/hooks/useSharedSignature';
 import { useYjsSaver } from '@/hooks/useYjsSaver';
+import { pickCollabSeed } from '@/lib/collab/draft-seed';
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from '@/lib/attachment-limits';
 import DraftStatusBar from './DraftStatus';
 import EmailChipInput from './EmailChipInput';
@@ -252,7 +253,7 @@ export default function ComposeForm({
   const editorReady = booted && (!sharedEditor || (!!ydoc && !!awareness));
   // what a new shared doc starts with: the text carried over from the plain editor (From changed), an old draft's HTML body,
   // or the body a new message starts with (a forwarded message) while there is no draft (no room) yet
-  const collabSeed = sharedEditor ? (carryRef.current ?? legacySeedRef.current ?? (!draft.draftId && initialBody ? initialBody : null)) : null;
+  const collabSeed = pickCollabSeed({ shared: sharedEditor, carry: carryRef.current, legacy: legacySeedRef.current, initialBody, hasDraftId: !!draft.draftId });
   // the signature of the person who made a shared draft: what it starts with, whoever opens it
   const [creatorSig, setCreatorSig] = useState<string | null>(null);
   const { signature, sigVisible, setOwnSignature, choose: syncSignature } = useSharedSignature({ ydoc, provider: yjsProvider, creatorSig, draftReady });

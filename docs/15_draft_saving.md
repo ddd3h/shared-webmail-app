@@ -88,10 +88,26 @@ draftId = null, status = 'idle'
 
 | 状態 | 保存される内容 |
 |---|---|
-| `inCollab = false` | to/cc/bcc/subject/html_body/text_body/mailbox_id |
-| `inCollab = true` | to/cc/bcc/subject/mailbox_id のみ（本文除外） |
+| 共有の編集（`sharedEditor = false`） | to/cc/bcc/subject/html_body/text_body/mailbox_id |
+| 共有の編集（`sharedEditor = true`） | to/cc/bcc/subject/mailbox_id のみ（本文は `draftPayload` で除く） |
 
-コラボがアクティブになった瞬間、デバウンス待ち中の `pendingRef` からも本文フィールドを削除する（`stripBodyFromPending()`）。
+共有の編集のときの本文は、Yjs の状態として `PUT /api/drafts/[id]/yjs` で別に保存する。サーバーは受け取った状態を保存済みの状態にマージする（順序によらず、2回送っても同じ）。
+
+### 構成（`src/lib/collab/` と `src/hooks/`）
+
+React に依存しない部分を、決まりごと（不変条件）を持つ関数・クラスに分けてある。`ComposeForm.tsx` は、これらを呼ぶだけ。
+
+| ファイル | 役目 |
+|---|---|
+| `lib/collab/shared-meta.ts` | `SharedMeta`: 全員に同じに見せる設定（署名、署名の表示、添付の版）を `meta` マップに読み書きする。`resolveSignature` / `resolveSigVisible` は、何を表示するかを決める純粋関数 |
+| `hooks/useSharedSignature.ts` | 署名の表示と選択。署名を書く経路は「共有の状態」と「人の選択」だけ。自分の署名（マウント時に取得）は予備と seed で、上書きはしない |
+| `lib/collab/yjs-saver.ts` | `YjsSaver`: 変更の2秒後（打ち続けても8秒を超えたら即）に差分だけ保存。ページを離れるときは beacon |
+| `hooks/useYjsSaver.ts` | `YjsSaver` を画面につなぐ（`pagehide`・タブを隠したときの保存） |
+| `lib/collab/draft-seed.ts` | `pickCollabSeed`: 新しい共有の文書が何で始まるか（引き継いだ本文 → 古い下書きの HTML → 転送の本文） |
+
+署名の決まりごと:
+- 表示する署名は、共有の状態にあればそれ。なければ、下書きを作った人の署名（それも無ければ自分の）。
+- 共有の署名は、未設定のときだけ seed が書く。そのあとに書くのは、人が署名を選んだときだけ。
 
 参加者の印（「〇〇 が編集中」）は、Yjs の awareness から作る（`src/lib/collab-users.ts`）。awareness の `change` は、だれかのカーソルが動くたびに届く。つまり1文字打つたびに届く。参加者が変わったとき（人・名前・色）だけ親の ComposeForm に渡すので、打っても作成画面全体は描き直さない。共有メールの返信で14文字を IME で打ったとき、描き直しは 28 回から 0 回に減った。
 
