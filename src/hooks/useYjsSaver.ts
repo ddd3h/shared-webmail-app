@@ -3,6 +3,9 @@ import { useEffect, useRef } from 'react';
 import type * as Y from 'yjs';
 import { YjsSaver } from '@/lib/collab/yjs-saver';
 
+/** The bytes of exactly this view (a view into a bigger buffer would send the rest of it too). */
+const exact = (b: Uint8Array): ArrayBuffer => (b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer) as ArrayBuffer;
+
 /**
  * Keeps one YjsSaver for the screen and ties it to the page: it saves when the draft has an id, and when the tab is hidden or the page goes away.
  * The caller tells it about the doc (`setDoc`), changes made here (`markUnsaved`) and what the server already has (`noteServerHas`).
@@ -16,11 +19,11 @@ export function useYjsSaver(a: { ydoc: Y.Doc | null; draftId: string | null | un
       put: (id, body, keepalive) => fetch(`/api/drafts/${id}/yjs`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/octet-stream' },
-        body: body.buffer as ArrayBuffer,
+        body: exact(body),
         keepalive,
       }).then(r => r.ok),
       // the browser sends a beacon even after the page is gone (a normal request would be cut off)
-      beacon: (id, body) => !!navigator.sendBeacon?.(`/api/drafts/${id}/yjs`, new Blob([body.buffer as ArrayBuffer], { type: 'application/octet-stream' })),
+      beacon: (id, body) => !!navigator.sendBeacon?.(`/api/drafts/${id}/yjs`, new Blob([exact(body)], { type: 'application/octet-stream' })),
       now: () => Date.now(),
       setTimer: (fn, ms) => setTimeout(fn, ms),
       clearTimer: t => clearTimeout(t as ReturnType<typeof setTimeout>),
@@ -30,7 +33,7 @@ export function useYjsSaver(a: { ydoc: Y.Doc | null; draftId: string | null | un
 
   useEffect(() => {
     if (!ydoc || !draftId) return;
-    saver.attach(draftId);
+    saver.attach(draftId, ydoc);
     // leaving: the tab is hidden (switched away, closed, the phone locked) or the page is unloaded
     const onHide = () => saver.flush(true);
     const onVisibility = () => { if (document.visibilityState === 'hidden') saver.flush(true); };

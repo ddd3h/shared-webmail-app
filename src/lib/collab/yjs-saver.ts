@@ -26,18 +26,21 @@ const KEEPALIVE_MAX_BYTES = 60_000;
  * - A change made before the draft has an id waits (`unsaved`) and is saved as soon as `attach` gives it one.
  */
 export class YjsSaver {
+  /** The doc the screen has now (changes are marked on it). */
   private doc: YNS.Doc | null = null;
-  private draftId: string | null = null;
-  private unsaved = false;
+  /** The doc and draft that saving is switched on for (set by attach). A save always goes to this pair, so edits never go to another draft. */
+  private target: { doc: YNS.Doc; draftId: string } | null = null;
+  private unsaved = new WeakSet<YNS.Doc>();
   private saved: { draftId: string | null; sv: Uint8Array } | null = null;
   private timer: unknown = null;
-  private firstUnsavedAt = 0;
+  private firstUnsavedAt: number | null = null;
 
   constructor(private readonly deps: SaverDeps) {}
 
-  get hasUnsaved(): boolean { return this.unsaved; }
+  /** Whether the current doc has changes the server does not have. */
+  get hasUnsaved(): boolean { return !!this.doc && this.unsaved.has(this.doc); }
 
-  /** A new doc: what the server had for the old one means nothing here. */
+  /** A new doc: what the server had for the old one means nothing here. Changes of the old doc stay owed to it (see detach). */
   setDoc(doc: YNS.Doc | null): void {
     this.doc = doc;
     this.saved = null;
@@ -51,45 +54,47 @@ export class YjsSaver {
 
   /** A change made here (not one that arrived from elsewhere: its author saves it). */
   markUnsaved(): void {
-    this.unsaved = true;
+    if (!this.doc) return;
+    this.unsaved.add(this.doc);
     this.schedule();
   }
 
-  /** The draft has an id: save what was typed before, and from now on save changes. */
-  attach(draftId: string): void {
-    this.draftId = draftId;
-    if (this.unsaved) this.schedule();
+  /** The doc has a draft id: save what was typed before, and from now on save changes. */
+  attach(draftId: string, doc: YNS.Doc): void {
+    this.target = { doc, draftId };
+    if (this.unsaved.has(doc)) this.schedule();
   }
 
-  /** The draft or the screen goes away: save what is left. */
+  /** The doc or draft this was attached to goes away: save what is left of it, to the draft it belongs to. */
   detach(): void {
     this.flush(false);
-    this.draftId = null;
+    this.target = null;
   }
 
   /** `leaving`: the page is going away, so use a way of sending that survives it. */
   flush(leaving: boolean): void {
     this.cancelTimer();
-    this.firstUnsavedAt = 0;
-    const doc = this.doc;
-    const draftId = this.draftId;
+    this.firstUnsavedAt = null;
+    const target = this.target;
     const Y = this.deps.getY();
-    if (!doc || !draftId || !this.unsaved || !Y) return;
-    this.unsaved = false;
+    if (!target || !Y || !this.unsaved.has(target.doc)) return;
+    const { doc, draftId } = target;
+    this.unsaved.delete(doc);
     const sv = Y.encodeStateVector(doc);
     const base = this.saved?.draftId === draftId ? this.saved.sv : null;
     const state = base ? Y.encodeStateAsUpdate(doc, base) : Y.encodeStateAsUpdate(doc);
     const done = () => { if (this.doc === doc) this.saved = { draftId, sv }; };
     if (leaving && this.deps.beacon(draftId, state)) { done(); return; }
+    const failed = () => { this.unsaved.add(doc); };
     this.deps.put(draftId, state, leaving && state.byteLength < KEEPALIVE_MAX_BYTES)
-      .then(ok => { if (ok) done(); else this.unsaved = true; })
-      .catch(() => { this.unsaved = true; });
+      .then(ok => { if (ok) done(); else failed(); })
+      .catch(failed);
   }
 
   private schedule(): void {
-    if (!this.doc || !this.draftId) return; // nothing to save to yet; attach() picks it up
+    if (!this.target) return; // nothing to save to yet; attach() picks it up
     const now = this.deps.now();
-    if (!this.firstUnsavedAt) this.firstUnsavedAt = now;
+    if (this.firstUnsavedAt === null) this.firstUnsavedAt = now;
     this.cancelTimer();
     this.timer = this.deps.setTimer(() => this.flush(false), now - this.firstUnsavedAt > SAVE_AFTER_BUSY_MS ? 0 : SAVE_AFTER_IDLE_MS);
   }
