@@ -232,6 +232,29 @@ test.describe('APIトークン', () => {
       await ctx.close();
     }
   });
+  test('プロフィールの i マークから、APIドキュメントに行ける。ログインしていないと見られない', async ({ browser }) => {
+    const ctx = await browser.newContext({ storageState: AUTH.sato, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
+    try {
+      const page = await ctx.newPage();
+      await page.goto('/profile');
+      await page.getByRole('link', { name: 'APIドキュメントを開く' }).click();
+      await expect(page).toHaveURL(/\/profile\/api-docs$/);
+      await expect(page.getByRole('heading', { name: 'APIドキュメント' })).toBeVisible();
+      await expect(page.getByText('/api/token/expenses/:id/review')).toBeVisible();
+      await page.getByRole('link', { name: '← プロフィールに戻る' }).click();
+      await expect(page).toHaveURL(/\/profile$/);
+    } finally {
+      await ctx.close();
+    }
+    // no session: sent to the login page, nothing of the document in the answer
+    const anon = await pwRequest.newContext({ baseURL: BASE_URL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': fakeIp() } });
+    made.push(anon);
+    const res = await anon.get('/profile/api-docs', { maxRedirects: 0 });
+    expect([301, 302, 303, 307, 308]).toContain(res.status());
+    expect(res.headers()['location']).toContain('/login');
+    expect(await res.text()).not.toContain('APIドキュメント');
+  });
+
   test.describe('アカウントを取り戻す操作で、トークンも取り消される', () => {
     /** guest, logged in just now from its own address (the saved login may have been ended by an earlier test) */
     async function guestToken() {
