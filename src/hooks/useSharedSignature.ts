@@ -19,9 +19,10 @@ const read = (m: SharedMeta): SharedValues => ({ signature: m.signature, sigVisi
  *
  * `creatorSig`: the signature of the person who made the draft; '' = known to have none, null = not known.
  * `canSeed`: false while what is saved could not be read (so we do not put our own signature where the creator's belongs).
+ * `localReady`: this browser's own saved copy of the doc has been merged in (false while it is still being read).
  */
-export function useSharedSignature(a: { ydoc: Y.Doc | null; provider: Provider | null; creatorSig: string | null; draftReady: boolean; canSeed: boolean }) {
-  const { ydoc, provider, creatorSig, draftReady, canSeed } = a;
+export function useSharedSignature(a: { ydoc: Y.Doc | null; provider: Provider | null; creatorSig: string | null; draftReady: boolean; canSeed: boolean; localReady?: boolean }) {
+  const { ydoc, provider, creatorSig, draftReady, canSeed, localReady = true } = a;
   const [own, setOwnSignature] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
   const [localVisible, setLocalVisible] = useState(true);
@@ -51,14 +52,14 @@ export function useSharedSignature(a: { ydoc: Y.Doc | null; provider: Provider |
   // seed once what is saved has arrived (the saved draft and the room's state): the creator's signature, else the one picked, else ours
   const seedValue = creatorSig ?? picked ?? own;
   useEffect(() => {
-    if (!meta || !seedValue || !draftReady || !canSeed || !provider) return;
+    if (!meta || !seedValue || !draftReady || !canSeed || !localReady || !provider) return;
     if (provider.synced) { meta.seedSignature(seedValue); return; }
     const done = () => { clearTimeout(t); provider.off('sync', onSync); };
     const t = setTimeout(() => { done(); meta.seedSignature(seedValue); }, 3000); // collaboration server unreachable
     const onSync = (synced: boolean) => { if (!synced) return; done(); meta.seedSignature(seedValue); };
     provider.on('sync', onSync);
     return done;
-  }, [meta, provider, seedValue, draftReady, canSeed]);
+  }, [meta, provider, seedValue, draftReady, canSeed, localReady]);
 
   const choose = useCallback((sig: string | null, visible: boolean) => {
     if (meta) {
@@ -70,9 +71,11 @@ export function useSharedSignature(a: { ydoc: Y.Doc | null; provider: Provider |
     }
   }, [meta]);
 
+  // in the render where the doc has just gone, the carried-over values are not in `picked` yet
+  const carried = !meta ? lastShared.current : null;
   return {
-    signature: resolveSignature({ shared, creator: creatorSig, own, picked }),
-    sigVisible: resolveSigVisible({ shared, local: localVisible }),
+    signature: resolveSignature({ shared, creator: creatorSig, own, picked: carried?.signature ?? picked }),
+    sigVisible: resolveSigVisible({ shared, local: carried?.sigVisible ?? localVisible }),
     setOwnSignature,
     choose,
   };
