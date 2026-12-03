@@ -24,7 +24,7 @@ test.describe('設定（API）', () => {
     expect(res.status()).toBe(200);
     const { items } = await res.json();
     expect(items.map((i: { worker_type: string }) => i.worker_type)).toEqual(['executive', 'regular', 'part', 'dispatch', 'employee', 'contractor', 'quasi_contractor']);
-    for (const i of items) expect(i).toMatchObject({ closing_day: 0, pay_month_offset: 1, pay_day: i.worker_type === 'contractor' || i.worker_type === 'quasi_contractor' ? 0 : 25, pay_day_shift: 'before', report_deadline_days: 5, expense_deadline_days: 5, custom: false });
+    for (const i of items) expect(i).toMatchObject({ closing_day: 0, pay_month_offset: 1, pay_day: i.worker_type === 'contractor' || i.worker_type === 'quasi_contractor' ? 0 : 25, pay_day_shift: 'before', report_deadline_days: 10, expense_deadline_days: 5, custom: false });
     expect(items.find((i: { worker_type: string }) => i.worker_type === 'contractor').summary).toBe('末日締め・翌月末日払い');
     expect(items[0].label).toBe('役員');
   });
@@ -57,7 +57,7 @@ test.describe('設定（API）', () => {
     const sato = await as('sato');
     const mine = await (await sato.get('/api/work/schedule?month=2026-10')).json();
     expect(mine).toMatchObject({ worker_type: 'employee', summary: '末日締め・翌月25日払い' });
-    expect(mine.period).toMatchObject({ month: '2026-10', start: '2026-10-01', closing_date: '2026-10-31', report_deadline: '2026-11-05', expense_deadline: '2026-11-05', pay_date: '2026-11-25' });
+    expect(mine.period).toMatchObject({ month: '2026-10', start: '2026-10-01', closing_date: '2026-10-31', report_deadline: '2026-11-10', expense_deadline: '2026-11-05', pay_date: '2026-11-25' });
     expect((await sato.get(`/api/work/schedule?userId=${USERS.suzuki.id}`)).status()).toBe(403);
     expect((await sato.get('/api/work/schedule?month=2026-13')).status()).toBe(400);
     const theirs = await (await (await as('keiri')).get(`/api/work/schedule?userId=${USERS.suzuki.id}&month=2026-10`)).json();
@@ -96,11 +96,11 @@ test.describe('経費・業務報告・給与への反映', () => {
   test('業務報告書: 期限を過ぎて出すと次の期になる（業務委託は翌月末日払い）', async ({ as }) => {
     const mk = (report_date: string, created: string) => db.work_reports.create({ data: { user_id: USERS.suzuki.id, report_date: new Date(`${report_date}T00:00:00Z`), title: `r-${created}`, content: 'x', created_at: noon(created) } });
     const a = await mk('2026-10-20', '2026-11-04');
-    const b = await mk('2026-10-21', '2026-11-07');
+    const b = await mk('2026-10-21', '2026-11-12');
     const { items } = await (await (await as('suzuki')).get('/api/work/reports?month=2026-10')).json();
     const by = Object.fromEntries(items.map((i: { id: string; pay_plan: unknown }) => [i.id, i.pay_plan]));
-    expect(by[a.id]).toEqual({ period: '2026-10', closing_date: '2026-10-31', deadline: '2026-11-05', pay_date: '2026-11-30', late: false });
-    expect(by[b.id]).toEqual({ period: '2026-11', closing_date: '2026-11-30', deadline: '2026-12-05', pay_date: '2026-12-31', late: true });
+    expect(by[a.id]).toEqual({ period: '2026-10', closing_date: '2026-10-31', deadline: '2026-11-10', pay_date: '2026-11-30', late: false });
+    expect(by[b.id]).toEqual({ period: '2026-11', closing_date: '2026-11-30', deadline: '2026-12-10', pay_date: '2026-12-31', late: true });
     // 経理担当 sees each person's own schedule
     const all = await (await (await as('keiri')).get('/api/work/reports?month=2026-10')).json();
     expect(all.items).toHaveLength(2);
@@ -156,7 +156,7 @@ test.describe('設定画面', () => {
     await card.getByRole('button', { name: '保存' }).click();
     await expect(page.getByText('正社員の締め日・振込日を保存しました')).toBeVisible();
     await expect(card).toContainText('設定済み');
-    expect(await db.pay_schedules.findUnique({ where: { worker_type: 'regular' } })).toMatchObject({ closing_day: 15, pay_month_offset: 0, pay_day: 20, pay_day_shift: 'none', expense_deadline_days: 3, report_deadline_days: 5 });
+    expect(await db.pay_schedules.findUnique({ where: { worker_type: 'regular' } })).toMatchObject({ closing_day: 15, pay_month_offset: 0, pay_day: 20, pay_day_shift: 'none', expense_deadline_days: 3, report_deadline_days: 10 });
     // 業務報告書の期限は、業務委託・準業務委託の行だけにある
     await expect(card.getByLabel(/業務報告書の提出期限/)).toHaveCount(0);
     await expect(page.getByRole('region', { name: '業務委託の締め日・振込日', exact: true }).getByLabel(/業務報告書の提出期限/)).toBeVisible();

@@ -1,7 +1,7 @@
 // オートフローを実際に動かす側: データを集めて（plan.ts）、まだ送っていないものを記録してから DM で送る。
 // 同じ宛先・同じ段階を二度送らないのは autoflow_notices の unique（送る前に1行作って「送った」ことにする）。
 import { prisma } from '@/lib/db';
-import { sendDirectMessage } from '@/lib/mattermost-dm';
+import { mmText, sendDirectMessage } from '@/lib/mattermost-dm';
 import { loadSchedules } from '@/lib/pay-schedule-server';
 import { loadMonthlyItems } from '@/lib/transfer-monthly';
 import { approversOf } from '@/lib/org-server';
@@ -17,6 +17,27 @@ const dayOf = (d: Date) => d.toISOString().slice(0, 10); // a @db.Date is stored
 
 const isUnique = (e: unknown) => (e as { code?: string })?.code === 'P2002';
 const anyEnabled = (c: AutoflowConfig) => c.report.enabled || c.expense.enabled || c.payment.enabled || c.fixed_pay.enabled;
+
+type Failure = { n: PreviewItem; why: 'undelivered' | 'error' };
+const ALERT_LIST_MAX = 10;
+
+/**
+ * Mattermost に届かなかった通知（Mattermost の設定がない・本人のアカウントが見つからない・API のエラー・記録の失敗）があれば、
+ * システム管理者へ知らせる。アプリ内の通知は Mattermost が止まっていても残る。ここで失敗しても、実行は止めない。
+ */
+async function alertAdmins(failed: Failure[], result: RunResult) {
+  if (failed.length === 0) return;
+  try {
+    const admins = await prisma.users.findMany({ where: { role: 'admin', locked_at: null }, select: { id: true, email: true } });
+    const lines = failed.slice(0, ALERT_LIST_MAX).map(f => `・${mmText(f.n.user_name || f.n.user.email, 40)} ・ ${mmText(f.n.title, 60)}${f.why === 'error' ? '（記録のエラー）' : ''}`);
+    const rest = failed.length - lines.length;
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
+    const text = `🚨 **オートフローの通知が ${failed.length} 件、届きませんでした**\n\n${result.today} に送る予定の ${result.planned} 件のうちです。\n${lines.join('\n')}${rest > 0 ? `\n…ほか${rest}件` : ''}\n\nMattermost の設定、または本人のアカウント（メールアドレスの一致）を確かめてください。送信履歴: ${appUrl}/autoflow`;
+    await Promise.all(admins.map(a => sendDirectMessage(a.id, a.email, text, 'autoflow_failed')));
+  } catch (e) {
+    console.error('[autoflow] failed to alert admins:', e);
+  }
+}
 
 /** 今日の通知を決めるのに要るデータを、有効な流れの分だけ読む。 */
 export async function loadPlanInput(today: string, config: AutoflowConfig): Promise<PlanInput> {
@@ -109,7 +130,8 @@ export async function runAutoflow(opts: { now?: Date; dry?: boolean; config?: Au
     const result: RunResult = { today, planned: items.length, sent: 0, skipped: items.filter(i => i.already_sent).length, delivered: 0, items, drafts };
     if (opts.dry) return result;
 
-    // 1通ずつ順に送る（Mattermost に一斉に投げない）
+    // 1通ずつ順に送る（Mattermost に一斉に投げない）。届かなかったものは、最後に管理者へまとめて知らせる
+    const failed: Failure[] = [];
     for (const n of items) {
       if (n.already_sent) continue;
       try {
@@ -117,11 +139,14 @@ export async function runAutoflow(opts: { now?: Date; dry?: boolean; config?: Au
         const ok = await sendDirectMessage(n.user.id, n.user.email, n.text, n.type);
         result.sent++;
         if (ok) { result.delivered++; await prisma.autoflow_notices.update({ where: { id: row.id }, data: { delivered: true } }); }
+        else failed.push({ n, why: 'undelivered' });
       } catch (e) {
         if (isUnique(e)) { result.skipped++; continue; } // 別の実行が先に送った
         console.error('[autoflow] notice failed:', e);
+        failed.push({ n, why: 'error' });
       }
     }
+    await alertAdmins(failed, result);
     return result;
   } finally {
     if (!opts.dry) running = false;
