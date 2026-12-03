@@ -1490,7 +1490,7 @@ model org_memberships {
 model autoflow_notices {
   id          String   @id @default(cuid())
   rule        String   // 'report' | 'expense' | 'payment'
-  stage       String   // report: eve | closing | final / expense, payment: before | on
+  stage       String   // report: eve | closing | mid1 | mid2 | final / expense, payment: before | on
   subject_key String   // 何についての通知か。例 'report:2026-10' 'expense:2026-10' 'payday:2026-11-25'
   user_id     String   // 受け取る人
   title       String   // 送った文面の1行目（履歴で見せる）

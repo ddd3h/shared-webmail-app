@@ -6,7 +6,7 @@ import { planNotices, type PlanInput, type ReportWorker } from '@/lib/autoflow/p
 import { DEFAULT_CONFIG } from '@/lib/autoflow/config';
 import { DEFAULT_SCHEDULES } from '@/lib/pay-schedule';
 
-// 末日締め・提出期限は締め日の5日後（既定）。10月分: 締め日 10/31、提出期限 11/05
+// 末日締め・提出期限は締め日の10日後（既定）。10月分: 締め日 10/31、提出期限 11/10。期限までの2回は 11/03 と 11/07
 const on = (over: Partial<PlanInput['config']> = {}) => ({ ...DEFAULT_CONFIG, report: { enabled: true }, expense: { enabled: true, days_before: 3 }, payment: { enabled: true, days_before: 3 }, ...over });
 const worker = (over: Partial<ReportWorker> = {}): ReportWorker => ({ id: 'w1', email: 'w1@example.com', name: '山田', worker_type: 'quasi_contractor', joined: '2026-01-01', report_dates: [], ...over });
 const input = (over: Partial<PlanInput> = {}): PlanInput => ({
@@ -30,14 +30,38 @@ describe('オートフロー: 業務報告書', () => {
     expect(n.text).toContain('報酬は支払われません');
   });
 
-  it('提出期限日にまだなら、再通知する', () => {
-    const [n] = planNotices(input({ today: '2026-11-05' }));
+  it('締め日と提出期限の間に、あと○日の通知を2回送る（3等分した位置）', () => {
+    const [a] = planNotices(input({ today: '2026-11-03' }));
+    expect(a).toMatchObject({ stage: 'mid1', subject_key: 'report:2026-10' });
+    expect(a.text).toContain('あと7日');
+    const [b] = planNotices(input({ today: '2026-11-07' }));
+    expect(b).toMatchObject({ stage: 'mid2' });
+    expect(b.text).toContain('あと3日');
+  });
+
+  it('提出期限日にまだなら、最後の通知を送る', () => {
+    const [n] = planNotices(input({ today: '2026-11-10' }));
     expect(n).toMatchObject({ stage: 'final', subject_key: 'report:2026-10' });
-    expect(n.text).toContain('再通知');
+    expect(n.text).toContain('最後の通知');
+  });
+
+  it('未提出のままなら、期限までに合わせて5回送る', () => {
+    const days = ['2026-10-30', '2026-10-31', '2026-11-03', '2026-11-07', '2026-11-10'];
+    expect(days.flatMap(today => planNotices(input({ today })).map(n => n.stage))).toEqual(['eve', 'closing', 'mid1', 'mid2', 'final']);
   });
 
   it('それ以外の日は何も送らない', () => {
-    for (const today of ['2026-10-29', '2026-11-01', '2026-11-04', '2026-11-06']) expect(planNotices(input({ today }))).toHaveLength(0);
+    for (const today of ['2026-10-29', '2026-11-01', '2026-11-02', '2026-11-04', '2026-11-06', '2026-11-08', '2026-11-09', '2026-11-11']) expect(planNotices(input({ today })), today).toHaveLength(0);
+  });
+
+  it('期限が短いと、重なる回を省く（同じ日に2通にならない）', () => {
+    const at = (d: number) => ({ ...DEFAULT_SCHEDULES, quasi_contractor: { ...DEFAULT_SCHEDULES.quasi_contractor, report_deadline_days: d } });
+    const stages = (d: number) => Array.from({ length: d + 3 }, (_, k) => `2026-10-${String(30 + k).padStart(2, '0')}`.replace('2026-10-32', '2026-11-01').replace('2026-10-33', '2026-11-02').replace('2026-10-34', '2026-11-03').replace('2026-10-35', '2026-11-04').replace('2026-10-36', '2026-11-05'))
+      .flatMap(today => planNotices(input({ schedules: at(d), today })).map(n => n.stage));
+    expect(stages(5)).toEqual(['eve', 'closing', 'mid1', 'mid2', 'final']); // 11/02, 11/03, 11/05
+    expect(stages(2)).toEqual(['eve', 'closing', 'mid1', 'final']);          // 11/01, 11/02
+    expect(stages(1)).toEqual(['eve', 'closing', 'final']);
+    expect(stages(0)).toEqual(['eve', 'closing']);
   });
 
   it('その期間の報告書が1件でもあれば送らない。期間の外の日付なら数えない', () => {

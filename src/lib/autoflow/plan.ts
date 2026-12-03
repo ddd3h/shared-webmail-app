@@ -8,7 +8,7 @@ import type { AutoflowConfig } from './config';
 export type Recipient = { id: string; email: string };
 export type Notice = {
   rule: 'report' | 'expense' | 'payment';
-  stage: 'eve' | 'closing' | 'final' | 'before' | 'on';
+  stage: 'eve' | 'closing' | 'mid1' | 'mid2' | 'final' | 'before' | 'on';
   subject_key: string;       // 同じ宛先・同じ段階・同じ題材は二度送らない（autoflow_notices の unique）
   user: Recipient;
   type: string;              // 通知の種類（アプリ内の通知一覧で「申請・給与」に入る前置きにする）
@@ -42,7 +42,23 @@ const firstLine = (text: string) => text.split('\n')[0].replace(/\*\*/g, '').tri
 const notice = (n: Omit<Notice, 'title'>): Notice => ({ ...n, title: firstLine(n.text) });
 
 // ── 業務報告書 ───────────────────────────────────────────────────────────────
-// 前日（催促）・締め日（支払われない旨）・提出期限日（それでも未提出の再通知）。「出した」＝その期間の中の日付で1件でも報告書がある。
+// 最大5回: 締め日の前日（催促）・締め日（支払われない旨）・締め日と提出期限の間を3等分した2日（あと○日）・提出期限日（最後）。
+// 日付が重なる回は省く（同じ日に2通は送らない）。「出した」＝その期間の中の日付で1件でも報告書がある。
+const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+
+/** 提出期限が締め日の何日後でも、その日に送る段階（なければ null）。 */
+export function reportStageOn(today: string, closing: string, deadline: string): Notice['stage'] | null {
+  if (today === addDays(closing, -1)) return 'eve';
+  if (today === closing) return 'closing';
+  const span = daysBetween(closing, deadline);
+  if (span <= 0) return null;
+  if (today === deadline) return 'final';
+  const m1 = Math.round(span / 3), m2 = Math.round((2 * span) / 3);
+  if (today === addDays(closing, m1) && m1 > 0 && m1 < span) return 'mid1';
+  if (today === addDays(closing, m2) && m2 > m1 && m2 < span) return 'mid2';
+  return null;
+}
+
 function reportNotices(i: PlanInput): Notice[] {
   const out: Notice[] = [];
   for (const w of i.reportWorkers) {
@@ -52,7 +68,7 @@ function reportNotices(i: PlanInput): Notice[] {
     for (const period of [addMonths(here, -1), here, addMonths(here, 1)]) {
       const closing = closingDate(period, s);
       const deadline = reportDeadline(period, s);
-      const stage = i.today === addDays(closing, -1) ? 'eve' : i.today === closing ? 'closing' : i.today === deadline && deadline > closing ? 'final' : null;
+      const stage = reportStageOn(i.today, closing, deadline);
       if (!stage) continue;
       if (w.joined > closing) continue; // その期間が終わってから入った人には関係ない
       const start = periodStart(period, s);
@@ -63,9 +79,11 @@ function reportNotices(i: PlanInput): Notice[] {
       const dates = `締め日 ${shortDate(closing)}・提出期限 ${shortDate(deadline)}`;
       const text = stage === 'eve'
         ? `⏰ **業務報告書の締め日は明日です**\n\n${label}（${range}）の業務報告書が、まだ提出されていません。\n${dates}\n\n提出する: ${i.appUrl}/work`
+        : stage === 'mid1' || stage === 'mid2'
+          ? `⏳ **業務報告書の提出期限まで、あと${daysBetween(i.today, deadline)}日です**\n\n${label}（${range}）の業務報告書が、締め日を過ぎてもまだ提出されていません。\n${dates}\n期限（${shortDate(deadline)}）を過ぎると次の期間の分として扱われ、お支払いも遅れます。提出がない場合、${label}の報酬は支払われません。\n\n今すぐ提出する: ${i.appUrl}/work`
         : stage === 'closing'
           ? `⚠️ **本日が締め日です。業務報告書が未提出です**\n\n${label}（${range}）の業務報告書が、まだ提出されていません。\n締め日までに提出がない場合、${label}の報酬は支払われません。提出期限（${shortDate(deadline)}）を過ぎると次の期間の分として扱われ、お支払いも遅れます。\n\n今すぐ提出する: ${i.appUrl}/work`
-          : `🚨 **業務報告書の提出期限です（再通知）**\n\n${label}（${range}）の業務報告書が、締め日を過ぎてもまだ提出されていません。\n本日が提出期限です。提出がない場合、${label}の報酬は支払われません。\n\n今すぐ提出する: ${i.appUrl}/work`;
+          : `🚨 **業務報告書の提出期限です（最後の通知）**\n\n${label}（${range}）の業務報告書が、締め日を過ぎてもまだ提出されていません。\n本日が提出期限です。提出がない場合、${label}の報酬は支払われません。\n\n今すぐ提出する: ${i.appUrl}/work`;
       out.push(notice({ rule: 'report', stage, subject_key: `report:${period}`, user: { id: w.id, email: w.email }, type: 'work_report_reminder', text }));
     }
   }

@@ -119,6 +119,24 @@ describe('オートフローの実行', () => {
     expect(db.autoflow_notices.update).not.toHaveBeenCalled();
   });
 
+  it('届かなかった通知があれば、最後にシステム管理者へまとめて知らせる（管理者への DM が届かなくても止まらない）', async () => {
+    store.set('AUTOFLOW_CONFIG', ON);
+    const base = db.users.findMany.getMockImplementation();
+    db.users.findMany.mockImplementation(async (a: any) => a?.where?.role === 'admin' ? [{ id: 'adm', email: 'adm@example.com' }] : base(a));
+    (sendDirectMessage as any).mockResolvedValue(false);
+    const r = await runAutoflow({ now: NOW });
+    expect(r).toMatchObject({ sent: 1, delivered: 0 });
+    expect(sendDirectMessage).toHaveBeenCalledTimes(2);
+    expect(sendDirectMessage).toHaveBeenLastCalledWith('adm', 'adm@example.com', expect.stringContaining('1 件、届きませんでした'), 'autoflow_failed');
+    expect((sendDirectMessage as any).mock.calls[1][2]).toContain('山田');
+  });
+
+  it('全部届いたら、管理者には知らせない', async () => {
+    store.set('AUTOFLOW_CONFIG', ON);
+    await runAutoflow({ now: NOW });
+    expect(sendDirectMessage).toHaveBeenCalledTimes(1);
+  });
+
   it('すでに送ったものは送らない（何度実行しても二重に届かない）', async () => {
     store.set('AUTOFLOW_CONFIG', ON);
     db.autoflow_notices.findMany.mockResolvedValue([{ rule: 'report', stage: 'eve', subject_key: 'report:2026-10', user_id: 'w1' }]);
