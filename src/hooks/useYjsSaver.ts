@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 import type * as Y from 'yjs';
 import { YjsSaver } from '@/lib/collab/yjs-saver';
+import { noteDraftEvent } from '@/lib/editor-jump-ring';
 
 /** The bytes of exactly this view (a view into a bigger buffer would send the rest of it too). */
 const exact = (b: Uint8Array): ArrayBuffer => (b.byteOffset === 0 && b.byteLength === b.buffer.byteLength ? b.buffer : b.slice().buffer) as ArrayBuffer;
@@ -16,12 +17,15 @@ export function useYjsSaver(a: { ydoc: Y.Doc | null; draftId: string | null | un
   if (!ref.current) {
     ref.current = new YjsSaver({
       getY,
-      put: (id, body, keepalive) => fetch(`/api/drafts/${id}/yjs`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/octet-stream' },
-        body: exact(body),
-        keepalive,
-      }).then(r => r.ok),
+      put: (id, body, keepalive) => {
+        noteDraftEvent('ys'); // the caret-jump recorder shows saves in its timeline
+        return fetch(`/api/drafts/${id}/yjs`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: exact(body),
+          keepalive,
+        }).then(r => { noteDraftEvent(r.ok ? 'yo' : 'ye'); return r.ok; }, e => { noteDraftEvent('ye'); throw e; });
+      },
       // the browser sends a beacon even after the page is gone (a normal request would be cut off)
       beacon: (id, body) => !!navigator.sendBeacon?.(`/api/drafts/${id}/yjs`, new Blob([exact(body)], { type: 'application/octet-stream' })),
       now: () => Date.now(),

@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { noteDraftEvent } from '@/lib/editor-jump-ring';
 
 export type DraftData = {
   mailbox_id?: string;
@@ -66,6 +67,8 @@ export function useDraft(initialDraftId?: string, isShared?: boolean) {
 
   const performSave = useCallback(async (data: DraftData): Promise<string | null> => {
     if (mountedRef.current) setStatus('saving');
+    noteDraftEvent('ds'); // the caret-jump recorder shows saves in its timeline
+    let ok = false;
     try {
       let id = draftIdRef.current;
       if (id) {
@@ -90,6 +93,7 @@ export function useDraft(initialDraftId?: string, isShared?: boolean) {
         if (!res.ok) { if (mountedRef.current) setStatus('error'); return id; }
         const json = await res.json();
         serverUpdatedAtRef.current = json.updated_at;
+        ok = true;
         if (mountedRef.current) { setStatus('saved'); setSavedAt(new Date()); setConflict(null); }
       } else {
         const res = await fetch('/api/drafts', {
@@ -102,12 +106,16 @@ export function useDraft(initialDraftId?: string, isShared?: boolean) {
         id = json.id;
         draftIdRef.current = id ?? null;
         if (json.updated_at) serverUpdatedAtRef.current = json.updated_at;
+        ok = true;
+        if (id) noteDraftEvent('id');
         if (mountedRef.current) { setDraftId(id ?? null); setStatus('saved'); setSavedAt(new Date()); }
       }
       return id || null;
     } catch {
       if (mountedRef.current) setStatus('error');
       return draftIdRef.current;
+    } finally {
+      noteDraftEvent(ok ? 'do' : 'de');
     }
   }, [isShared]);
 

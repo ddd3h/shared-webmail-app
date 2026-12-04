@@ -6,6 +6,7 @@ import type { RichEditorHandle, CollabUser } from './RichEditor';
 import { useDraft, type DraftData } from '@/hooks/useDraft';
 import { useSharedSignature } from '@/hooks/useSharedSignature';
 import { useYjsSaver } from '@/hooks/useYjsSaver';
+import { noteDraftEvent } from '@/lib/editor-jump-ring';
 import { pickCollabSeed } from '@/lib/collab/draft-seed';
 import { SharedMeta } from '@/lib/collab/shared-meta';
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from '@/lib/attachment-limits';
@@ -367,9 +368,12 @@ export default function ComposeForm({
       } catch {
         return;
       }
+      // the caret-jump recorder shows these in its timeline (lib/editor-jump-ring.ts)
+      noteDraftEvent('join');
+      provider.on('sync', (synced: boolean) => { if (synced) noteDraftEvent('sync'); });
       persistence = new IndexeddbPersistence(roomId, ydoc);
       const ready = () => { if (alive) setLocalSynced(true); };
-      persistence.whenSynced.then(ready, ready);
+      persistence.whenSynced.then(() => { noteDraftEvent('idb'); ready(); }, ready);
       localTimer = setTimeout(ready, 3000); // storage that never answers must not hold the signature back
       setYjsProvider(provider);
     }).catch(() => {});

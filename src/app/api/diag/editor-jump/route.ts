@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { getSession, requireAuth } from '@/lib/auth';
 import { checkRateLimit } from '@/lib/rate-limit';
-import { JUMP_EVENT_KINDS, JUMP_TAGS, isMetaName, isSafeDetail, pathPattern } from '@/lib/editor-jump';
+import { JUMP_EVENT_KINDS, JUMP_KINDS, JUMP_TAGS, isMetaName, isSafeDetail, pathPattern } from '@/lib/editor-jump';
 
-// POST /api/diag/editor-jump: the editor saw the caret jump to the start of the body while typing (lib/editor-jump-watch.ts).
+// POST /api/diag/editor-jump: the editor saw the caret jump back to the start of the body or of a line (lib/editor-jump-watch.ts).
 // The report goes to the server log as one line starting with "[editor-jump]" (pm2's out log). Nothing typed is in it,
 // and every detail is checked again here (isSafeDetail), so a bug in the page cannot put text into the log.
 
@@ -16,10 +16,11 @@ const int = z.number().int().min(-10_000_000).max(10_000_000);
 const event = z.tuple([int, z.enum(JUMP_EVENT_KINDS), z.string().max(320), int, int, int])
   .refine(([, kind, detail]) => isSafeDetail(kind, detail), { message: 'unsafe detail' });
 const schema = z.object({
-  v: z.literal(1),
+  v: z.union([z.literal(1), z.literal(2)]), // 1: pages opened before line jumps were recorded (no jump.kind)
   shared: z.boolean(),
   path: z.string().max(300),
   jump: z.object({
+    kind: z.enum(JUMP_KINDS).optional(),
     from: int, to: int, start: int, size: int,
     docChanged: z.boolean(),
     metas: z.array(z.string().refine(isMetaName)).max(20),
@@ -52,6 +53,7 @@ export async function POST(req: NextRequest) {
     at: new Date().toISOString(),
     user: session.userId,
     ua: req.headers.get('user-agent')?.slice(0, 200) ?? null,
+    v: r.v,
     shared: r.shared,
     path: pathPattern(r.path),
     jump: r.jump,

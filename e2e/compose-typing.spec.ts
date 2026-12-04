@@ -207,7 +207,7 @@ test('共有メールの返信: もう1人が開くと編集中の印が2人分�
 });
 
 // The recorder of the caret jumping to the start of the body (lib/editor-jump-watch.ts): one report, and nothing typed in it.
-test('共有メールの返信: 打っている途中にカーソルが先頭へ行くと、記録が1回だけ送られ、打った文字は入っていない', async ({ browser }) => {
+test('共有メールの返信: 打っている途中にカーソルが先頭へ行くと（キーもクリックもなく）、記録が1回だけ送られ、打った文字は入っていない', async ({ browser }) => {
   const a = await openReply(browser, 'sato');
   const reports: string[] = [];
   a.page.on('request', r => { if (r.url().includes('/api/diag/editor-jump')) reports.push(r.postData() ?? ''); });
@@ -216,18 +216,71 @@ test('共有メールの返信: 打っている途中にカーソルが先頭へ
   await ime(a.page, '一行目の本文です。');
   await a.page.keyboard.press('Enter');
   await ime(a.page, '二行目を打っています。');
-  await a.page.keyboard.press('Control+Home'); // to the start of the body, the way the reported jump ends
-  await ime(a.page, '先頭');
+  await a.page.waitForTimeout(1200); // no key in the last second: nothing here asked for the move
+  // the caret goes to the start of the body by itself (as in the reports), not by a key or a click
+  await editorOf(a.page).evaluate(el => { getSelection()!.collapse(el.querySelector('p')!.firstChild!, 0); });
   expect((await answered).status()).toBe(200);
   await a.page.waitForTimeout(2000);
   expect(reports).toHaveLength(1);
   const r = JSON.parse(reports[0]);
-  expect(r).toMatchObject({ v: 1, shared: true, path: '/threads/:id', jump: { to: 1, start: 1 } });
-  expect(r.jump.tags).toEqual(expect.arrayContaining(['typing', 'nav']));
-  expect(r.events.map((e: unknown[]) => e[1])).toEqual(expect.arrayContaining(['kd', 'cu', 'tr', 'jump']));
-  for (const typed of ['一行目', '二行目', '先頭', '本文']) expect(reports[0]).not.toContain(typed);
+  expect(r).toMatchObject({ v: 2, shared: true, path: '/threads/:id', jump: { kind: 'doc', to: 1, start: 1 } });
+  expect(r.events.map((e: unknown[]) => e[1])).toEqual(expect.arrayContaining(['kd', 'cu', 'tr', 'jump', 'mu', 'sv']));
+  for (const typed of ['一行目', '二行目', '本文']) expect(reports[0]).not.toContain(typed);
   await a.ctx.close();
 });
+
+test('共有メールの返信: Ctrl+Home で先頭へ行ったのは、わざと動かしたので記録しない', async ({ browser }) => {
+  const a = await openReply(browser, 'sato');
+  const reports: string[] = [];
+  a.page.on('request', r => { if (r.url().includes('/api/diag/editor-jump')) reports.push(r.postData() ?? ''); });
+  await editorOf(a.page).click();
+  await ime(a.page, '一行目の本文です。');
+  await a.page.keyboard.press('Control+Home');
+  await ime(a.page, '先頭');
+  await a.page.waitForTimeout(2500);
+  expect(reports).toHaveLength(0);
+  await a.ctx.close();
+});
+
+// 「下書きの保存中に打っていると、カーソルが行の頭へ戻る」: 保存の応答を遅らせ、その間も手を止めずに打ち続ける。
+// 打った文字はすべてその順に入り、カーソルは最後まで文末にあり、飛びの記録も送られないこと。
+for (const kind of ['個人の新規', '共有の新規', '共有の返信'] as const) {
+  test(`${kind}: 保存の応答が遅い間も打ち続けて、文字は順に入り、カーソルは飛ばない`, async ({ browser }) => {
+    const { ctx, page } = await openPage(browser, 'sato');
+    const reports: string[] = [];
+    page.on('request', r => { if (r.url().includes('/api/diag/editor-jump')) reports.push(r.postData() ?? ''); });
+    let saves = 0;
+    await page.route(/\/api\/drafts(\/[^/]+)?(\/yjs)?$/, async route => {
+      const m = route.request().method();
+      if (m === 'POST' || m === 'PUT') { saves++; await new Promise(r => setTimeout(r, 2500)); }
+      await route.continue().catch(() => {});
+    });
+    if (kind === '共有の返信') {
+      await page.goto(`/threads/${threadId}`);
+      await page.getByText('返信を入力…').click();
+    } else {
+      await page.goto('/threads?compose=someone@example.com');
+    }
+    await editorOf(page).waitFor();
+    if (kind !== '共有の返信') await page.locator(`select:has(option[value="${kind === '個人の新規' ? PERSONAL : MAILBOX_ID}"])`).selectOption(kind === '個人の新規' ? PERSONAL : MAILBOX_ID);
+    await editorOf(page).click();
+    const lines = ['保存の応答を待っている間も打ち続けます', '二行目もそのまま続けて打っていきます', '三行目で最後まで打ち切ります'];
+    // 1字ずつ確定しながら打つ。行の途中で1.1秒だけ手を止めると保存が始まり（応答は2.5秒後）、その間も続きを打つ
+    for (const [i, line] of lines.entries()) {
+      const half = Math.floor(line.length / 2);
+      for (const ch of line.slice(0, half)) await ime(page, ch, 15);
+      await page.waitForTimeout(1100);
+      for (const ch of line.slice(half)) await ime(page, ch, 15);
+      if (i < lines.length - 1) await page.keyboard.press('Enter');
+    }
+    await ime(page, '終');
+    expect(saves).toBeGreaterThan(0); // 打っている間に保存が走った
+    await expect.poll(() => paras(page), { timeout: 8000 }).toEqual([lines[0], lines[1], lines[2] + '終']);
+    await page.waitForTimeout(3000);
+    expect(reports).toHaveLength(0);
+    await ctx.close();
+  });
+}
 
 // Production today: the collaboration server cannot be reached. Each browser edits on its own, and the body only travels through the saved draft.
 test.describe('共同編集サーバーにつながらないとき（本文は保存された下書きで受け渡す）', () => {

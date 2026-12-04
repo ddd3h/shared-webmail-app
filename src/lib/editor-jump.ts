@@ -6,20 +6,33 @@
 // event kinds, input types (insertCompositionText...), lengths, positions and times. The server checks this again (isSafeDetail).
 
 /** kd keydown · cs/cu/ce composition start/update/end · bi beforeinput · md mousedown · ts touchstart · fo/bl focus/blur ·
- *  sc the page's selection moved (position in the doc) · tr a transaction (old and new caret) · cr/de editor made/destroyed · jump the jump itself */
-export const JUMP_EVENT_KINDS = ['kd', 'cs', 'cu', 'ce', 'bi', 'md', 'ts', 'fo', 'bl', 'sc', 'tr', 'cr', 'de', 'jump'] as const;
+ *  sc the page's selection moved (position in the doc) · tr a transaction (old and new caret) · cr/de editor made/destroyed · jump the jump itself ·
+ *  mu the editor's DOM changed (kinds, tag and attribute names only; a = records, b = 1 when a node not made by the editor was added) ·
+ *  sv the draft was saved or joined its room (see SAVE_EVENTS) */
+export const JUMP_EVENT_KINDS = ['kd', 'cs', 'cu', 'ce', 'bi', 'md', 'ts', 'fo', 'bl', 'sc', 'tr', 'cr', 'de', 'jump', 'mu', 'sv'] as const;
 export type JumpEventKind = (typeof JUMP_EVENT_KINDS)[number];
 /** [ms from the jump, kind, detail, a, b, which editor on the page] */
 export type JumpEvent = [number, JumpEventKind, string, number, number, number];
 
-export const JUMP_TAGS = ['typing', 'nav', 'pointer', 'remote', 'undo', 'range'] as const;
+/** typing · nav · pointer · remote · undo · range: see docs/15 · foreign: the doc changed with no input and no meta (the editor read a DOM change it
+ *  did not make) · deleted: the text the caret was in was removed by a change that was not typed here */
+export const JUMP_TAGS = ['typing', 'nav', 'pointer', 'remote', 'undo', 'range', 'foreign', 'deleted'] as const;
 export type JumpTag = (typeof JUMP_TAGS)[number];
 
+/** Where the caret went: the start of the body, or the start of a line (a paragraph, or just after a line break). Soft-wrapped lines are not seen. */
+export const JUMP_KINDS = ['doc', 'line'] as const;
+export type JumpKind = (typeof JUMP_KINDS)[number];
+
+/** ys/yo/ye shared save sent/ok/failed · ds/do/de draft (JSON) save sent/ok/failed · id the draft got its id · join the shared room was joined ·
+ *  sync the room's first sync · idb this browser's copy was read */
+export const SAVE_EVENTS = ['ys', 'yo', 'ye', 'ds', 'do', 'de', 'id', 'join', 'sync', 'idb'] as const;
+export type SaveEvent = (typeof SAVE_EVENTS)[number];
+
 export type JumpReport = {
-  v: 1;
+  v: 2;
   shared: boolean;
   path: string;
-  jump: { from: number; to: number; start: number; size: number; docChanged: boolean; metas: string[]; composing: boolean; focused: boolean; tags: JumpTag[] };
+  jump: { kind: JumpKind; from: number; to: number; start: number; size: number; docChanged: boolean; metas: string[]; composing: boolean; focused: boolean; tags: JumpTag[] };
   events: JumpEvent[];
 };
 
@@ -64,6 +77,8 @@ export function isSafeDetail(kind: JumpEventKind, detail: string): boolean {
     }
     case 'bi': return /^[a-zA-Z]{0,40}$/.test(detail); // an inputType: insertText, insertCompositionText, deleteContentBackward...
     case 'tr': return /^[DS]{0,2}\|[A-Za-z0-9$_,-]{0,300}$/.test(detail); // D doc changed, S selection set | the names of the metas
+    case 'mu': return /^[A-Za-z0-9#@+.:,_-]{0,200}$/.test(detail); // c text changed, +TAG.class added, -TAG removed, @attr changed
+    case 'sv': return (SAVE_EVENTS as readonly string[]).includes(detail);
     default: return detail === '';
   }
 }
@@ -82,6 +97,59 @@ export function isJumpToStart(p: { oldFrom: number; newFrom: number; start: numb
   const back = p.oldFrom - p.newFrom;
   if (p.newFrom <= p.start + 1 && back >= 3) return true;
   return p.newFrom <= p.start + 12 && back >= 15;
+}
+
+/** What one transaction did to the caret, as the recorder sees it (all positions in the doc of the moment named). */
+export type CaretMove = {
+  /** Where the selection began before the transaction. */
+  oldFrom: number;
+  /** oldFrom carried through the transaction's changes (assoc -1: text inserted right at the caret stays after it). */
+  mapped: number;
+  /** The text right around oldFrom was removed by the transaction (both sides: the caret was inside what was replaced). */
+  deletedAcross: boolean;
+  /** Where the caret is after it: its start, or the moving end of a range that ends far on. */
+  newPos: number;
+  /** The first place a caret can be in the doc. */
+  start: number;
+  /** newPos is the start of a paragraph or just after a line break. */
+  atLineStart: boolean;
+  docChanged: boolean;
+  /** A change that came from another person (or this person's other window) through the shared doc. */
+  remote: boolean;
+  /** The doc change carried no meta at all. */
+  noMeta: boolean;
+  /** A key, beforeinput or composition here within the last second. */
+  recentInput: boolean;
+  /** A click/tap or a caret key (arrows, Home/End, Cmd/Ctrl shortcuts) within the last 0.8 s. */
+  intent: boolean;
+  focused: boolean;
+};
+
+export type JumpVerdict = { kind: JumpKind; extraTags: JumpTag[] } | null;
+
+/**
+ * Is this transaction a caret jump worth a report? Pure, so the rules can be checked on their own (tests/unit/editor-jump.test.ts).
+ *
+ * J1 Moved on purpose: a move with no doc change right after a click/tap or a caret key is the person's own, never a jump.
+ * J2 Own typing never counts: the distance is measured from oldFrom carried through the change (`mapped`), so inserting, Enter, Backspace,
+ *    deleting to the line start, IME conversion and typing over a selection all leave the caret at (or after) where the old one maps to.
+ * J3 Swept away: when the change was not typed here (remote, or no input in the last second, or the editor not focused) and it removed the
+ *    text around the caret, mapping says nothing (it puts the caret at the edge of what was removed); then the distance is from where the
+ *    caret was, and the report carries `deleted`.
+ * J4 The caret must have gone back at least 3 places, to the start of the body (`doc`, the shapes of isJumpToStart) or of a line (`line`).
+ * J5 `foreign`: the doc changed, with no meta and no input in the last second: the editor read a DOM change it did not make (an extension?).
+ */
+export function classifyJump(m: CaretMove): JumpVerdict {
+  if (!m.docChanged && m.intent) return null; // J1
+  const external = m.docChanged && (m.remote || !m.recentInput || !m.focused);
+  const swept = external && m.deletedAcross; // J3
+  const from = swept ? m.oldFrom : m.mapped; // J2
+  const extraTags: JumpTag[] = [];
+  if (swept) extraTags.push('deleted');
+  if (m.docChanged && m.noMeta && !m.recentInput) extraTags.push('foreign'); // J5
+  if (isJumpToStart({ oldFrom: from, newFrom: m.newPos, start: m.start })) return { kind: 'doc', extraTags };
+  if (m.atLineStart && m.newPos > m.start + 1 && from - m.newPos >= 3) return { kind: 'line', extraTags }; // J4
+  return null;
 }
 
 /** The page the editor was on, with record ids taken out: "/threads/:id". */
