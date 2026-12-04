@@ -41,6 +41,22 @@ describe('POST /api/diag/editor-jump', () => {
     expect(logged.events).toHaveLength(5);
   });
 
+  it('v2 の報告（行の頭への飛び・DOM の変化・保存の印）も書く。v1 の報告も、開いたままのページのために受け取る', async () => {
+    const r2 = {
+      ...report(), v: 2,
+      jump: { ...report().jump, kind: 'line', tags: ['foreign', 'deleted'] },
+      events: [...report().events, [-30, 'mu', 'c,+SPAN.grammarly-btn:x', 2, 1, 1], [-20, 'sv', 'ys', 0, 0, 0], [-10, 'sv', 'yo', 0, 0, 0]],
+    };
+    expect((await POST(req(r2))).status).toBe(200);
+    const logged = JSON.parse(String(info.mock.calls[0][0]).slice('[editor-jump] '.length));
+    expect(logged).toMatchObject({ v: 2, jump: { kind: 'line', tags: ['foreign', 'deleted'] } });
+    expect((await POST(req(report()))).status).toBe(200);
+    for (const bad of [[-5, 'mu', 'c 翻訳された文', 0, 0, 1], [-5, 'sv', 'saving', 0, 0, 0]]) {
+      expect((await POST(req({ ...r2, events: [...r2.events, bad] }))).status).toBe(400);
+    }
+    expect((await POST(req({ ...r2, jump: { ...r2.jump, kind: 'word' } }))).status).toBe(400);
+  });
+
   it('ログインしていなければ通さない', async () => {
     (getSession as ReturnType<typeof vi.fn>).mockResolvedValue(null);
     await expect(POST(req(report()))).rejects.toMatchObject({ status: 401 });

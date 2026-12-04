@@ -1,41 +1,32 @@
-// Watches the mail editor for the caret jumping to the start of the body, and reports it with what came just before and after
-// (see lib/editor-jump.ts for what a report holds and why no typed text is in it).
+// Watches the mail editor for the caret jumping back to the start of the body or of a line, and reports it with what came just before and
+// after (see lib/editor-jump.ts for what a report holds, why no typed text is in it, and classifyJump for what counts as a jump).
 //
 // It only looks: the plugin never changes a transaction or the selection, and handles no event (every handler returns false).
-// Per keystroke it pushes a few small entries into a ring buffer; nothing is serialized until a jump is seen.
-// At most one report per 30 seconds and five per page load, and a failed send is ignored.
+// Per keystroke it pushes a few small entries into the page's ring buffer (lib/editor-jump-ring.ts); nothing is serialized until a jump is seen.
+// At most one report per 30 seconds and five per page load (moves made on purpose are dropped before they count), and a failed send is ignored.
 import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, Selection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import { ySyncPluginKey } from '@tiptap/y-tiptap';
-import { isJumpToStart, isMetaName, isNavLabel, keyLabel, pathPattern, type JumpEvent, type JumpEventKind, type JumpReport, type JumpTag } from '@/lib/editor-jump';
+import { classifyJump, isMetaName, isNavLabel, keyLabel, pathPattern, type JumpEvent, type JumpEventKind, type JumpKind, type JumpReport, type JumpTag } from '@/lib/editor-jump';
+import { clearRing, lastSeq, now, push, ring, type Entry } from '@/lib/editor-jump-ring';
 
 export const JUMP_REPORT_URL = '/api/diag/editor-jump';
-const RING = 200;          // entries kept (a fast typist makes about 6 per keystroke)
 const BEFORE_MS = 6000;    // what came before the jump that goes into the report
 const AFTER_MS = 1500;     // the report waits this long, to show what came after (did the caret come back?)
 const MAX_EVENTS = 300;
 const GAP_MS = 30_000;
 const PAGE_MAX = 5;
+const INPUT_MS = 1000;     // a key, beforeinput or composition this recent: the change was typed here
+const INTENT_MS = 800;     // a click/tap or caret key this recent: a move with no doc change was made on purpose
 
-type Entry = { n: number; t: number; k: JumpEventKind; d: string; a: number; b: number; e: number };
-
-// One buffer for the page: when the editor is rebuilt, the old one's last moments and the new one's first stay in one timeline.
-const ring: Entry[] = [];
 let sentOnPage = 0;
 let lastSentAt = -Infinity;
 let serial = 0;
-let seq = 0; // the order of entries (two can share a millisecond)
-const now = () => Date.now();
-
-function push(k: JumpEventKind, editor: number, d = '', a = 0, b = 0) {
-  ring.push({ n: ++seq, t: now(), k, d, a, b, e: editor });
-  if (ring.length > RING) ring.splice(0, ring.length - RING);
-}
 
 /** For tests: forget everything (the buffer and the per-page limits). */
 export function resetJumpWatch() {
-  ring.length = 0;
+  clearRing();
   sentOnPage = 0;
   lastSentAt = -Infinity;
 }
@@ -44,6 +35,34 @@ export function postJumpReport(report: JumpReport) {
   try {
     void fetch(JUMP_REPORT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(report), keepalive: true }).catch(() => {});
   } catch { /* never let a report get in the way of typing */ }
+}
+
+const recent = (ms: number, kinds: JumpEventKind[], at = now()) => ring.filter(x => at - x.t <= ms && kinds.includes(x.k));
+const hadInput = () => recent(INPUT_MS, ['kd', 'bi', 'cs', 'cu', 'ce']).length > 0;
+const hadIntent = () => recent(INTENT_MS, ['md', 'ts']).length > 0 || recent(INTENT_MS, ['kd']).some(x => isNavLabel(x.d));
+
+// A DOM change, as names only: "c" text changed, "+P" / "+SPAN.cls" / "+#t" added (no "+" record for the editor's own nodes is marked
+// foreign), "-P" removed, "@style" attribute. Never text or attribute values.
+const CLASS = /^[A-Za-z0-9_-]{1,30}$/;
+function mutationSummary(records: MutationRecord[]): { detail: string; foreign: boolean } {
+  const tokens = new Set<string>();
+  let foreign = false;
+  const name = (n: Node) => (n.nodeType === 3 ? '#t' : n.nodeName.slice(0, 20).replace(/[^A-Za-z0-9-]/g, ''));
+  for (const r of records) {
+    if (r.type === 'characterData') tokens.add('c');
+    else if (r.type === 'attributes' && r.attributeName) tokens.add(`@${r.attributeName.slice(0, 30).replace(/[^A-Za-z0-9_-]/g, '')}`);
+    else if (r.type === 'childList') {
+      r.addedNodes.forEach(n => {
+        const own = !!(n as unknown as { pmViewDesc?: unknown }).pmViewDesc;
+        if (!own && n.nodeType === 1) foreign = true;
+        const cls = n.nodeType === 1 ? (n as Element).classList?.[0] : undefined;
+        tokens.add(`+${name(n)}${cls && CLASS.test(cls) ? `.${cls}` : ''}${own ? '' : ':x'}`);
+      });
+      r.removedNodes.forEach(n => tokens.add(`-${name(n)}`));
+    }
+    if (tokens.size >= 8) break;
+  }
+  return { detail: [...tokens].slice(0, 8).join(',').slice(0, 200), foreign };
 }
 
 function metaNames(tr: Transaction): string[] {
@@ -81,20 +100,28 @@ class Watcher {
     const start = Selection.atStart(after.doc).from;
     const oldFrom = before.selection.from;
     // a range that ends far on (Shift+click, a selection dragged up) is a selection, not a jump: then where it ends counts
-    const newFrom = after.selection.empty ? after.selection.from : after.selection.head;
-    if (isJumpToStart({ oldFrom, newFrom, start })) this.onJump({ oldFrom, newFrom, start, size: after.doc.content.size, docChanged: tr.docChanged, metas, range: !before.selection.empty });
+    const newPos = after.selection.empty ? after.selection.from : after.selection.head;
+    const mapped = tr.mapping.mapResult(oldFrom, -1);
+    const $new = after.doc.resolve(newPos);
+    const atLineStart = $new.parent.isTextblock && ($new.parentOffset === 0 || $new.nodeBefore?.type.name === 'hardBreak');
+    const verdict = classifyJump({
+      oldFrom, mapped: mapped.pos, deletedAcross: tr.docChanged && mapped.deletedAcross, newPos, start, atLineStart,
+      docChanged: tr.docChanged, remote: metas.includes('remote'), noMeta: metas.length === 0,
+      recentInput: hadInput(), intent: hadIntent(), focused: !!this.view?.hasFocus(),
+    });
+    if (verdict) this.onJump({ kind: verdict.kind, extraTags: verdict.extraTags, oldFrom, newFrom: newPos, start, size: after.doc.content.size, docChanged: tr.docChanged, metas, range: !before.selection.empty });
   }
 
-  private onJump(j: { oldFrom: number; newFrom: number; start: number; size: number; docChanged: boolean; metas: string[]; range: boolean }) {
+  private onJump(j: { kind: JumpKind; extraTags: JumpTag[]; oldFrom: number; newFrom: number; start: number; size: number; docChanged: boolean; metas: string[]; range: boolean }) {
     const at = now();
     if (this.collecting || sentOnPage >= PAGE_MAX || at - lastSentAt < GAP_MS) return;
     sentOnPage++;
     lastSentAt = at;
-    const mark = seq; // everything up to the jump's own transaction
+    const mark = lastSeq(); // everything up to the jump's own transaction
     const before = ring.filter(x => at - x.t <= BEFORE_MS);
     const jump: JumpReport['jump'] = {
-      from: j.oldFrom, to: j.newFrom, start: j.start, size: j.size, docChanged: j.docChanged, metas: j.metas,
-      composing: !!this.view?.composing, focused: !!this.view?.hasFocus(), tags: [...tagsFor(before, at, j.metas), ...(j.range ? ['range' as const] : [])],
+      kind: j.kind, from: j.oldFrom, to: j.newFrom, start: j.start, size: j.size, docChanged: j.docChanged, metas: j.metas,
+      composing: !!this.view?.composing, focused: !!this.view?.hasFocus(), tags: [...tagsFor(before, at, j.metas), ...(j.range ? ['range' as const] : []), ...j.extraTags],
     };
     this.flush = () => {
       this.collecting = null;
@@ -104,7 +131,7 @@ class Watcher {
       const kept = after.slice(0, MAX_EVENTS / 2);
       const events: JumpEvent[] = [...before.slice(-(MAX_EVENTS - kept.length - 1)).map(row), [0, 'jump', '', j.oldFrom, j.newFrom, this.id], ...kept.map(row)];
       const path = typeof location !== 'undefined' ? pathPattern(location.pathname) : '';
-      try { this.send({ v: 1, shared: this.shared, path, jump, events }); } catch { /* ignore */ }
+      try { this.send({ v: 2, shared: this.shared, path, jump, events }); } catch { /* ignore */ }
     };
     this.collecting = setTimeout(() => this.flush?.(), AFTER_MS);
   }
@@ -120,8 +147,16 @@ class Watcher {
       push('sc', this.id, '', pos, view.composing ? 1 : 0);
     };
     view.dom.ownerDocument.addEventListener('selectionchange', onSelection);
+    // what changes the editor's DOM, in the order it happens: the editor's own writes come right after a transaction ("tr"),
+    // a change made by something else comes first and is then read back as a transaction with no meta
+    const MO = view.dom.ownerDocument.defaultView?.MutationObserver;
+    const observer = MO ? new MO(records => {
+      try { const m = mutationSummary(records); push('mu', this.id, m.detail, records.length, m.foreign ? 1 : 0); } catch { /* ignore */ }
+    }) : null;
+    observer?.observe(view.dom, { childList: true, subtree: true, characterData: true, attributes: true });
     return {
       destroy: () => {
+        observer?.disconnect();
         view.dom.ownerDocument.removeEventListener('selectionchange', onSelection);
         push('de', this.id);
         if (this.collecting) { clearTimeout(this.collecting); this.flush?.(); }

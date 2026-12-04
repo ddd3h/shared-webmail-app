@@ -51,15 +51,93 @@ describe('JumpWatch', () => {
     expect(json).not.toContain('お世話');
   });
 
-  it('矢印キーで先頭へ行ったときも報告はするが、nav の印が付く', () => {
+  it('矢印キーやクリックで先頭・行頭へ行ったのは、わざと動かしたので報告しない', () => {
     const send = vi.fn();
     const editor = make(send);
     caretTo(editor, 30);
     key(editor, 'ArrowUp', { metaKey: true });
     caretTo(editor, 1);
+    caretTo(editor, 40);
+    editor.view.dom.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    caretTo(editor, 28); // 2つ目の段落の頭
+    vi.advanceTimersByTime(5000);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('わざと動かした分は、ページで5回までの数に入らない', () => {
+    const send = vi.fn();
+    const editor = make(send);
+    for (let i = 0; i < 8; i++) {
+      caretTo(editor, 30);
+      editor.view.dom.dispatchEvent(new Event('touchstart', { bubbles: true }));
+      caretTo(editor, 1);
+      vi.advanceTimersByTime(31_000);
+    }
+    caretTo(editor, 30);
+    caretTo(editor, 1); // 入力も操作もない飛び
     vi.advanceTimersByTime(1500);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0].jump.tags).toContain('nav');
+  });
+
+  it('同じ段落の途中から、その段落の頭へ飛んだら kind=line で報告する', () => {
+    const send = vi.fn();
+    const editor = make(send);
+    const second = TEXT.length + 3; // 2つ目の段落の頭
+    caretTo(editor, second + 15);
+    key(editor, 'k');
+    typeAt(editor, 'あいう');
+    caretTo(editor, second);
+    vi.advanceTimersByTime(1500);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0]).toMatchObject({ v: 2, jump: { kind: 'line', to: second } });
+  });
+
+  it('自分で打つ操作（文字・Enter・範囲の打ち替え・行頭まで消す・段落をまとめる）では報告しない', () => {
+    const send = vi.fn();
+    const editor = make(send);
+    const second = TEXT.length + 3;
+    caretTo(editor, second + 10);
+    typeAt(editor, 'あいうえお');
+    editor.commands.splitBlock(); // Enter
+    typeAt(editor, 'かきくけこ');
+    editor.commands.splitBlock();
+    const lineStart = editor.state.selection.from;
+    typeAt(editor, 'さしすせそたちつてと');
+    editor.view.dispatch(editor.state.tr.delete(lineStart, editor.state.selection.from)); // Cmd+Backspace
+    typeAt(editor, 'なにぬねの');
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, lineStart, lineStart + 5)));
+    typeAt(editor, 'は'); // 選んだ範囲を打ち替える
+    editor.commands.joinBackward(); // 行頭で Backspace（前の段落とまとまる）
+    caretTo(editor, lineStart + 1);
+    editor.commands.joinBackward();
+    vi.advanceTimersByTime(5000);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('エディタが作っていない DOM の変更を読み込んで行頭へ動いたら、foreign の印と DOM の変化（mu）が付く', async () => {
+    vi.useRealTimers();
+    // jsdom has no layout: the editor's scroll to the caret asks a Range for its boxes
+    const R = Range.prototype as unknown as { getClientRects?: () => unknown; getBoundingClientRect?: () => unknown };
+    R.getClientRects ??= () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] });
+    R.getBoundingClientRect ??= () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 });
+    const send = vi.fn();
+    const editor = make(send);
+    const second = TEXT.length + 3;
+    caretTo(editor, second + 15);
+    // 拡張機能などが、2つ目の段落の文字を書き換えて、選択を段落の頭へ置いた
+    const p = editor.view.dom.querySelectorAll('p')[1];
+    const textNode = p.firstChild as Text;
+    textNode.nodeValue = 'Hello, this is the translated sentence here.';
+    const sel = document.getSelection()!;
+    sel.collapse(textNode, 0);
+    await new Promise(r => setTimeout(r, 50));
+    (editor.view as unknown as { domObserver: { flush(): void } }).domObserver.flush();
+    await new Promise(r => setTimeout(r, 1700));
+    expect(send).toHaveBeenCalledTimes(1);
+    const r: JumpReport = send.mock.calls[0][0];
+    expect(r.jump.tags).toContain('foreign');
+    expect(r.events.some(e => e[1] === 'mu' && e[2].includes('c'))).toBe(true);
+    expect(JSON.stringify(r)).not.toContain('translated');
   });
 
   it('30秒のうちの2回目は送らない（ページで5回まで）', () => {
