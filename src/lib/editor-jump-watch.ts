@@ -86,6 +86,8 @@ function tagsFor(before: Entry[], jumpAt: number, metas: string[]): JumpTag[] {
 class Watcher {
   readonly id = ++serial;
   view: EditorView | null = null;
+  /** A mouse button or finger is down (from mousedown/touchstart in the editor until it is let go anywhere on the page). */
+  pointerDown = false;
   private collecting: ReturnType<typeof setTimeout> | null = null;
   private flush: (() => void) | null = null;
 
@@ -107,7 +109,9 @@ class Watcher {
     const verdict = classifyJump({
       oldFrom, mapped: mapped.pos, deletedAcross: tr.docChanged && mapped.deletedAcross, newPos, start, atLineStart,
       docChanged: tr.docChanged, remote: metas.includes('remote'), noMeta: metas.length === 0,
-      recentInput: hadInput(), intent: hadIntent(), focused: !!this.view?.hasFocus(),
+      // on purpose: a click/tap or caret key just now, a finger or button still down (a drag lasts longer than 0.8 s),
+      // or a selection the editor made from the pointer (its "pointer" meta)
+      recentInput: hadInput(), intent: hadIntent() || this.pointerDown || metas.includes('pointer'), focused: !!this.view?.hasFocus(),
     });
     if (verdict) this.onJump({ kind: verdict.kind, extraTags: verdict.extraTags, oldFrom, newFrom: newPos, start, size: after.doc.content.size, docChanged: tr.docChanged, metas, range: !before.selection.empty });
   }
@@ -151,12 +155,31 @@ class Watcher {
     // a change made by something else comes first and is then read back as a transaction with no meta
     const MO = view.dom.ownerDocument.defaultView?.MutationObserver;
     const observer = MO ? new MO(records => {
-      try { const m = mutationSummary(records); push('mu', this.id, m.detail, records.length, m.foreign ? 1 : 0); } catch { /* ignore */ }
+      try {
+        const m = mutationSummary(records);
+        // the same change again and again (each keystroke's text change) is one entry, so it cannot push the save marks out of the ring
+        // (each keystroke puts its transaction between two such changes: the same change among the last few entries is moved to the end)
+        let count = records.length, foreign = m.foreign ? 1 : 0;
+        for (let i = ring.length - 1; i >= Math.max(0, ring.length - 8); i--) {
+          const x = ring[i];
+          if (x.k === 'mu' && x.e === this.id && x.d === m.detail) { count += x.a; foreign |= x.b; ring.splice(i, 1); break; }
+        }
+        push('mu', this.id, m.detail, count, foreign);
+      } catch { /* ignore */ }
     }) : null;
     observer?.observe(view.dom, { childList: true, subtree: true, characterData: true, attributes: true });
+    const doc = view.dom.ownerDocument;
+    const down = () => { this.pointerDown = true; };
+    const up = () => { this.pointerDown = false; };
+    view.dom.addEventListener('mousedown', down, true);
+    view.dom.addEventListener('touchstart', down, true);
+    for (const t of ['mouseup', 'touchend', 'touchcancel', 'dragend']) doc.addEventListener(t, up, true);
     return {
       destroy: () => {
         observer?.disconnect();
+        view.dom.removeEventListener('mousedown', down, true);
+        view.dom.removeEventListener('touchstart', down, true);
+        for (const t of ['mouseup', 'touchend', 'touchcancel', 'dragend']) doc.removeEventListener(t, up, true);
         view.dom.ownerDocument.removeEventListener('selectionchange', onSelection);
         push('de', this.id);
         if (this.collecting) { clearTimeout(this.collecting); this.flush?.(); }

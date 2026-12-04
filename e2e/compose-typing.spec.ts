@@ -249,10 +249,20 @@ for (const kind of ['個人の新規', '共有の新規', '共有の返信'] as 
     const { ctx, page } = await openPage(browser, 'sato');
     const reports: string[] = [];
     page.on('request', r => { if (r.url().includes('/api/diag/editor-jump')) reports.push(r.postData() ?? ''); });
-    let saves = 0;
+    // 保存の応答は遅らせる（JSON の保存は 2.5 秒、共有の保存 /yjs は 1.5 秒）。いつ始まり、いつ返ったかを残す
+    const log: { what: 'json' | 'yjs' | 'post'; start: number; end?: number }[] = [];
     await page.route(/\/api\/drafts(\/[^/]+)?(\/yjs)?$/, async route => {
-      const m = route.request().method();
-      if (m === 'POST' || m === 'PUT') { saves++; await new Promise(r => setTimeout(r, 2500)); }
+      const req = route.request();
+      const m = req.method();
+      if (m === 'POST' || m === 'PUT') {
+        const yjs = req.url().endsWith('/yjs');
+        const e: (typeof log)[number] = { what: yjs ? 'yjs' : m === 'POST' ? 'post' : 'json', start: Date.now() };
+        log.push(e);
+        await new Promise(r => setTimeout(r, yjs ? 1500 : 2500));
+        await route.continue().catch(() => {});
+        e.end = Date.now();
+        return;
+      }
       await route.continue().catch(() => {});
     });
     if (kind === '共有の返信') {
@@ -264,18 +274,24 @@ for (const kind of ['個人の新規', '共有の新規', '共有の返信'] as 
     await editorOf(page).waitFor();
     if (kind !== '共有の返信') await page.locator(`select:has(option[value="${kind === '個人の新規' ? PERSONAL : MAILBOX_ID}"])`).selectOption(kind === '個人の新規' ? PERSONAL : MAILBOX_ID);
     await editorOf(page).click();
-    const lines = ['保存の応答を待っている間も打ち続けます', '二行目もそのまま続けて打っていきます', '三行目で最後まで打ち切ります'];
-    // 1字ずつ確定しながら打つ。行の途中で1.1秒だけ手を止めると保存が始まり（応答は2.5秒後）、その間も続きを打つ
+    const lines = ['保存の応答を待っている間も打ち続けます', '二行目もそのまま続けて打っていきます', '三行目も手を止めずに続けていきます', '四行目で最後まで打ち切ります'];
+    // 1字ずつ確定しながら打つ。各行の途中で手を止めると JSON の保存が始まる（新規は、ここで下書きに id が付く）。
+    // 2・3行目は 2.2 秒止める: 共有なら /yjs の保存も始まる（新規の共有は、id が付いて部屋に入ってから）。どの応答が返るまでの間も、続きを打ち続ける
+    // （手を止めずに打ち続けると、JSON の保存は始まらない: useDraft は最後の入力から 1 秒待つだけで、上限がない）
     for (const [i, line] of lines.entries()) {
       const half = Math.floor(line.length / 2);
       for (const ch of line.slice(0, half)) await ime(page, ch, 15);
-      await page.waitForTimeout(1100);
+      await page.waitForTimeout(i === 1 || i === 2 ? 2200 : 1100);
       for (const ch of line.slice(half)) await ime(page, ch, 15);
       if (i < lines.length - 1) await page.keyboard.press('Enter');
     }
     await ime(page, '終');
-    expect(saves).toBeGreaterThan(0); // 打っている間に保存が走った
-    await expect.poll(() => paras(page), { timeout: 8000 }).toEqual([lines[0], lines[1], lines[2] + '終']);
+    const typedUntil = Date.now();
+    // 打っている間に、保存の応答が返ってきた（JSON の保存。共有なら /yjs も）
+    expect(log.some(e => e.what !== 'yjs' && e.end && e.end < typedUntil)).toBe(true);
+    if (kind !== '個人の新規') expect(log.some(e => e.what === 'yjs' && e.end && e.end < typedUntil), JSON.stringify(log)).toBe(true);
+    if (kind === '共有の新規') expect(log.some(e => e.what === 'post' && e.end && e.end < typedUntil)).toBe(true); // 下書きに id が付き、部屋に入った後も打っている
+    await expect.poll(() => paras(page), { timeout: 8000 }).toEqual([...lines.slice(0, -1), lines[lines.length - 1] + '終']);
     await page.waitForTimeout(3000);
     expect(reports).toHaveLength(0);
     await ctx.close();

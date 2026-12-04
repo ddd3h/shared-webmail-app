@@ -85,6 +85,15 @@ describe('共有の下書き: ほかの人の変更と、自分のカーソル',
     expect(sendB).not.toHaveBeenCalled();
   });
 
+  it('段落の終わりで打っているときに、その段落をまるごと書き換えられても報告する', () => {
+    const { a, b, sendB } = pair();
+    caretTo(b, P2_START + P2.length); // 打っている人は、ふつう行の終わりにいる
+    a.view.dispatch(a.state.tr.insertText('まったく別の文になりました。', P2_START, P2_START + P2.length));
+    vi.advanceTimersByTime(1500);
+    if (b.state.selection.from < P2_START + 10) expect(sendB).toHaveBeenCalledTimes(1); // 行の頭へ行ったなら記録がある
+    else expect(sendB).not.toHaveBeenCalled(); // 新しい文の後ろにいるなら、飛んでいない
+  });
+
   it('自分のいる段落を、ほかの人がまるごと書き換えたら報告する（remote・deleted）', () => {
     const { a, b, sendB } = pair();
     caretTo(b, P2_START + 15);

@@ -64,6 +64,41 @@ describe('JumpWatch', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('押したままのドラッグ（0.8秒より長い）で先頭まで選んでも、わざと動かしたので報告しない', () => {
+    const send = vi.fn();
+    const editor = make(send);
+    caretTo(editor, 40);
+    editor.view.dom.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    vi.advanceTimersByTime(1000);
+    for (const pos of [30, 20, 10, 1]) { caretTo(editor, pos); vi.advanceTimersByTime(20); }
+    document.dispatchEvent(new Event('touchend', { bubbles: true }));
+    vi.advanceTimersByTime(5000);
+    expect(send).not.toHaveBeenCalled();
+    caretTo(editor, 40);
+    caretTo(editor, 1); // 指を離したあとの、入力も操作もない飛びは報告する
+    vi.advanceTimersByTime(1500);
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it('pointer の印が付いた選択の移動（エディタがクリックから作ったもの）は報告しない', () => {
+    const send = vi.fn();
+    const editor = make(send);
+    caretTo(editor, 40);
+    editor.view.dispatch(editor.state.tr.setSelection(TextSelection.create(editor.state.doc, 1)).setMeta('pointer', true));
+    vi.advanceTimersByTime(5000);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('同じ DOM の変化が続いても、記録は1つにまとめる（保存の印が押し出されない）', async () => {
+    vi.useRealTimers();
+    const editor = make(vi.fn());
+    const { ring } = await import('@/lib/editor-jump-ring');
+    caretTo(editor, 10);
+    for (let i = 0; i < 30; i++) { typeAt(editor, 'あ'); await new Promise(r => setTimeout(r, 0)); }
+    const mus = ring.filter(e => e.k === 'mu');
+    expect(mus.length).toBeLessThan(5);
+  });
+
   it('わざと動かした分は、ページで5回までの数に入らない', () => {
     const send = vi.fn();
     const editor = make(send);
@@ -71,6 +106,7 @@ describe('JumpWatch', () => {
       caretTo(editor, 30);
       editor.view.dom.dispatchEvent(new Event('touchstart', { bubbles: true }));
       caretTo(editor, 1);
+      document.dispatchEvent(new Event('touchend', { bubbles: true }));
       vi.advanceTimersByTime(31_000);
     }
     caretTo(editor, 30);
