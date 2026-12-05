@@ -51,3 +51,39 @@ describe('useDraft', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('useDraft 自動保存', () => {
+  it('手を止めずに打ち続けても、5秒ごとに保存する', async () => {
+    const { result } = renderHook(() => useDraft('d1'));
+    for (let i = 0; i < 24; i++) { act(() => result.current.scheduleSave({ subject: `あ${i}` })); await vi.advanceTimersByTimeAsync(400); }
+    const puts = calls.filter(c => c.method === 'PUT');
+    expect(puts.length).toBeGreaterThanOrEqual(1);
+    expect(puts.length).toBeLessThanOrEqual(2);
+    expect(puts[0].body.subject).toMatch(/^あ/);
+  });
+
+  it('打ってから保存が始まるまでは dirty、終わると saved', async () => {
+    const { result } = renderHook(() => useDraft('d1'));
+    act(() => result.current.scheduleSave({ subject: 'あ' }));
+    expect(result.current.status).toBe('dirty');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
+    expect(result.current.status).toBe('saved');
+  });
+
+  it('保存に失敗したら、内容を持ったまま5秒後に再試行する', async () => {
+    let fail = true;
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: any = {}) => {
+      calls.push({ url, method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : null });
+      if (fail) return { ok: false, status: 500, json: async () => ({}) };
+      return { ok: true, status: 200, json: async () => ({ id: 'd1', updated_at: 'x' }) };
+    }));
+    const { result } = renderHook(() => useDraft('d1'));
+    act(() => result.current.scheduleSave({ subject: 'あ' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
+    expect(result.current.status).toBe('error');
+    fail = false;
+    await act(async () => { await vi.advanceTimersByTimeAsync(5100); });
+    expect(calls.filter(c => c.method === 'PUT')).toHaveLength(2);
+    expect(result.current.status).toBe('saved');
+  });
+});

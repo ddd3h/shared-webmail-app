@@ -8,6 +8,7 @@ export default function DraftStatusBar({ status, savedAt }: { status: DraftStatu
 
   return (
     <span className="text-xs flex items-center gap-1">
+      {status === 'dirty' && <span className="text-gray-400">未保存の変更あり</span>}
       {status === 'saving' && (
         <span className="text-gray-400 flex items-center gap-1">
           <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24">
@@ -26,7 +27,7 @@ export default function DraftStatusBar({ status, savedAt }: { status: DraftStatu
         </span>
       )}
       {status === 'error' && (
-        <span className="text-red-500">下書き保存失敗</span>
+        <span className="text-red-500">下書き保存失敗（自動で再試行します）</span>
       )}
     </span>
   );

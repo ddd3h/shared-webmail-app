@@ -14,7 +14,8 @@ export type DraftData = {
   is_shared?: boolean;
 };
 
-export type DraftStatus = 'idle' | 'saving' | 'saved' | 'error' | 'conflict';
+/** dirty: typed since the last save (shown until the save starts, like Google Docs' "saving soon") */
+export type DraftStatus = 'idle' | 'dirty' | 'saving' | 'saved' | 'error' | 'conflict';
 
 export type DraftConflict = {
   serverUpdatedAt: string;
@@ -22,6 +23,8 @@ export type DraftConflict = {
 };
 
 const DEBOUNCE_MS = 1000;
+/** Unbroken typing still saves this often (the debounce alone would wait for a pause), and a failed save is tried again after the same time. */
+export const MAX_WAIT_MS = 5000;
 
 export function useDraft(initialDraftId?: string, isShared?: boolean) {
   const [draftId, setDraftId] = useState<string | null>(initialDraftId || null);
@@ -36,6 +39,8 @@ export function useDraft(initialDraftId?: string, isShared?: boolean) {
   const mountedRef = useRef(true);
   const serverUpdatedAtRef = useRef<string | null>(null);
   const lastTypedAtRef = useRef<number>(0);
+  const firstDirtyAtRef = useRef<number>(0); // when the oldest unsaved edit was made (0: none)
+  const lastOkRef = useRef(true);
   // Newest data asked for while a save was in flight (only the latest matters).
   const queuedRef = useRef<DraftData | null>(null);
   const saveNowRef = useRef<(d: DraftData) => Promise<string | null>>(async () => null);
@@ -115,6 +120,7 @@ export function useDraft(initialDraftId?: string, isShared?: boolean) {
       if (mountedRef.current) setStatus('error');
       return draftIdRef.current;
     } finally {
+      lastOkRef.current = ok;
       noteDraftEvent(ok ? 'do' : 'de');
     }
   }, [isShared]);
@@ -157,17 +163,32 @@ export function useDraft(initialDraftId?: string, isShared?: boolean) {
   }, [saveNow]);
 
   const scheduleSave = useCallback((data: DraftData) => {
-    lastTypedAtRef.current = Date.now();
+    const t = Date.now();
+    lastTypedAtRef.current = t;
+    if (!firstDirtyAtRef.current) firstDirtyAtRef.current = t;
     pendingRef.current = data;
-    if (mountedRef.current) setStatus('idle');
+    if (mountedRef.current) setStatus(s => (s === 'conflict' ? s : 'dirty'));
     if (timerRef.current) clearTimeout(timerRef.current);
+    // wait for a pause, but never longer than MAX_WAIT_MS since the first unsaved edit
+    const wait = Math.max(0, Math.min(DEBOUNCE_MS, firstDirtyAtRef.current + MAX_WAIT_MS - t));
     timerRef.current = setTimeout(() => {
-      if (mountedRef.current && pendingRef.current) {
-        saveNow(pendingRef.current);
-        pendingRef.current = null;
-      }
-    }, DEBOUNCE_MS);
-  }, [saveNow]);
+      timerRef.current = null;
+      const d = pendingRef.current;
+      if (!mountedRef.current || !d) return;
+      pendingRef.current = null;
+      firstDirtyAtRef.current = 0;
+      void saveNowRef.current(d).then(() => {
+        // a failed save keeps the text and tries again (offline, a server restart), unless something newer is already waiting
+        if (!lastOkRef.current && mountedRef.current && !pendingRef.current && !timerRef.current) {
+          pendingRef.current = d;
+          firstDirtyAtRef.current = Date.now();
+          timerRef.current = setTimeout(() => scheduleRef.current(d), MAX_WAIT_MS);
+        }
+      });
+    }, wait);
+  }, []);
+  const scheduleRef = useRef<(d: DraftData) => void>(() => {});
+  scheduleRef.current = scheduleSave;
 
   const stripBodyFromPending = useCallback(() => {
     if (pendingRef.current) {
@@ -182,6 +203,7 @@ export function useDraft(initialDraftId?: string, isShared?: boolean) {
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = null;
     pendingRef.current = null;
+    firstDirtyAtRef.current = 0;
     queuedRef.current = null;
     if (savingPromiseRef.current) await savingPromiseRef.current.catch(() => {});
     const id = draftIdRef.current;
