@@ -60,9 +60,22 @@ jobs:
           tar -czf release.tar.gz -C .next/standalone .
           ls -lh release.tar.gz
 
+      # GitHub 側で main の履歴が書き換わると、サーバーの main は fast-forward できない。そのときは
+      # public/（管理画面で替えた PWA アイコン）だけ退避してから、作業ツリーをこの commit に合わせる。
       - name: Move the server's work tree to this commit
         run: |
-          ssh prod "cd '${{ secrets.APP_DIR }}' && git fetch -q origin main && git merge --ff-only ${{ github.sha }} && mkdir -p releases"
+          ssh prod "set -e
+            cd '${{ secrets.APP_DIR }}'
+            git fetch -q origin main
+            if ! git merge --ff-only '${{ github.sha }}'; then
+              echo '::warning::Server main cannot fast-forward (history was rewritten on GitHub); resetting to ${{ github.sha }} and keeping public/'
+              rm -rf .public.deploy-keep
+              cp -a public .public.deploy-keep
+              git reset --hard '${{ github.sha }}'
+              rm -rf public
+              mv .public.deploy-keep public
+            fi
+            mkdir -p releases"
 
       - name: Send
         run: scp release.tar.gz "prod:${{ secrets.APP_DIR }}/releases/.incoming-${{ github.sha }}.tar.gz"

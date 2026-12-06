@@ -146,7 +146,7 @@ npm run start
 
 1. サーバーの `.env` から `NEXT_PUBLIC_*` の行だけを読みます。画面に埋め込む値は、サーバーの `.env` の1か所で決まります。管理画面で変えた値も、次のデプロイで画面に届きます。
 2. GitHub のマシン（Ubuntu 24.04、Node 22。サーバーと同じ組み合わせ）で `npm run build` を実行します。
-3. `.next/standalone` を tar にしてサーバーへ送ります。サーバーの作業ツリーは、`git merge --ff-only` でその commit に合わせます。
+3. `.next/standalone` を tar にしてサーバーへ送ります。サーバーの作業ツリーは、`git merge --ff-only` でその commit に合わせます。GitHub 側で履歴が書き換わっていて fast-forward できないときは、`public/`（管理画面で替えたアイコン）だけ退避し、残りを作業ツリーごとその commit に合わせます。
 4. サーバーで `bash scripts/deploy.sh --release <sha>` を実行します。順番は次のとおりです。
    1. `prisma migrate deploy` を実行します。失敗したら、ここで止まります。
    2. 送られた版を `releases/<sha>/` に展開し、サーバーの `public/`（管理画面で替えたアイコンを含む）を上書きします。
