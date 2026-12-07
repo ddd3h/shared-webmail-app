@@ -46,6 +46,17 @@ describe('preview token', () => {
     expect(verifyMattermostPreviewToken(`${body}.${signature.slice(0, -1)}A`, NOW)).toBeNull();
   });
 
+  it('base64urlの最後の予備ビットだけを変えた別表記も通さない', () => {
+    const token = createMattermostPreviewToken('t1', { now: NOW })!;
+    const [body, signature] = token.split('.');
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    const last = alphabet.indexOf(signature[signature.length - 1]);
+    const alternate = alphabet[(last & 0b111100) | ((last + 1) & 0b11)];
+    const variant = `${body}.${signature.slice(0, -1)}${alternate}`;
+    expect(variant).not.toBe(token);
+    expect(verifyMattermostPreviewToken(variant, NOW + 1000)).toBeNull();
+  });
+
   it('別の鍵で作った・署名が壊れている・形式が違うものは通らない', () => {
     const token = createMattermostPreviewToken('t1', { now: NOW })!;
     expect(verifyMattermostPreviewToken(token, NOW + 1000)).not.toBeNull();

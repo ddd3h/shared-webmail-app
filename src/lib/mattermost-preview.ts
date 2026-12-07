@@ -84,7 +84,11 @@ export function verifyMattermostPreviewToken(token: string, now = Date.now()): M
   } catch {
     return null;
   }
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  // Require the canonical base64url spelling as well: base64url has spare bits in the last character, so a
+  // non-canonical variant could decode to the same signature bytes and make one token look like several.
+  if (given.length !== expected.length || given.toString('base64url') !== signature || !timingSafeEqual(given, expected)) {
+    return null;
+  }
 
   let payload: unknown;
   try {
