@@ -10,13 +10,14 @@ import { originProblem } from '@/lib/origin-check';
 import { loadSecurityPolicy } from '@/lib/security-settings';
 import { recordSecurityEvent } from '@/lib/security-events';
 import { BOT_KIND_LABEL, botAllowList, botBlockForcedOff, botKind } from '@/lib/bot-guard';
+import { isMattermostBotUserAgent } from '@/lib/mattermost-preview-ua';
 import { isLockedDown, noteShutOut } from '@/lib/lockdown';
 import { judgeAuthenticated, judgeUnauthenticated, type Verdict } from '@/lib/sweep-guard';
 import { checkRateLimit, isOverLimit } from '@/lib/rate-limit';
 import { isTokenPath, kindFromPath } from '@/lib/api-token';
 import { checkApiToken, tokenFailureResponse, touchApiToken } from '@/lib/api-token-server';
 
-const PUBLIC_PATHS = ['/login', '/reset-password', '/api/auth/login', '/api/auth/mfa/', '/api/auth/logout', '/api/auth/resume', '/api/cron/', '/api/passkeys/auth-options', '/api/passkeys/auth'];
+const PUBLIC_PATHS = ['/login', '/reset-password', '/api/auth/login', '/api/auth/mfa/', '/api/auth/logout', '/api/auth/resume', '/api/cron/', '/api/passkeys/auth-options', '/api/passkeys/auth', '/share/mattermost/'];
 const isStatic = (p: string) =>
   p.startsWith('/_next') || p.startsWith('/manifest') || p.startsWith('/sw.js') ||
   p.startsWith('/icon') || // icon-192.png, icon-512.png, icon-badge.png — must be fetchable unauthenticated (push notifications fetch these in the background, without a session cookie)
@@ -76,6 +77,9 @@ const botNoted = new Map<string, number>();
 /** Robots (AI crawlers, scripts, headless browsers) are refused; the note is made at most once a minute per address and kind. */
 async function botRules(req: NextRequest, ip: string): Promise<NextResponse | null> {
   if (req.nextUrl.pathname.startsWith('/api/cron/')) return null; // the scheduler is a script, and has its own secret
+  // Mattermost's own link-preview crawler is a legitimate server. It may read public pages (and only the signed preview
+  // route gives it anything); blocking it would also auto-block the chat server and stop every later preview.
+  if (isMattermostBotUserAgent(req.headers.get('user-agent'))) return null;
   if (botBlockForcedOff()) return null;
   const kind = botKind(req.headers.get('user-agent'), botAllowList());
   if (!kind) return null;

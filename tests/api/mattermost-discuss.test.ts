@@ -32,7 +32,11 @@ describe('POST /api/threads/:id/mattermost/discuss', () => {
   it('使えるチャンネルなら、そのチャンネルに投稿する', async () => {
     (usableChannel as any).mockResolvedValue({ id: 'r1', channel_id: 'picked-ch', name: 'x', visibility: 'public' });
     expect((await call({ channel_ref_id: 'r1' })).status).toBe(200);
-    expect(JSON.parse((fetchMock.mock.calls[0] as any)[1].body).channel_id).toBe('picked-ch');
+    const body = JSON.parse((fetchMock.mock.calls[0] as any)[1].body);
+    expect(body.channel_id).toBe('picked-ch');
+    // the link Mattermost unfurls is the signed preview URL, not the login-protected thread URL
+    expect(body.message).toContain('/share/mattermost/');
+    expect(body.message).not.toContain('/threads/t1');
   });
   it('指定がなければ、メールボックスの既定のチャンネルに投稿する（今までどおり）', async () => {
     expect((await call({})).status).toBe(200);

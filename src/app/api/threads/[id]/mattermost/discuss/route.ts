@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { canViewThread } from '@/lib/rbac';
 import { mattermostConfig, usableChannel } from '@/lib/mattermost-channels';
+import { buildMattermostPreviewUrl } from '@/lib/mattermost-preview';
 
 // POST /api/threads/[id]/mattermost/discuss
 // Posts the thread summary to a Mattermost channel: one the admin registered and this person may use ({ channel_ref_id }),
@@ -41,14 +42,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const botToken = cfg.botToken;
 
   const firstMsg = thread.messages[0];
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001';
-  const threadUrl = `${appUrl}/threads/${thread.id}`;
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/+$/, '');
+  // Mattermost unfurls this signed URL (OGP). The ordinary /threads/:id URL stays behind the login.
+  const threadUrl = buildMattermostPreviewUrl(thread.id, appUrl);
 
   const text = [
+    // The link comes first: Mattermost previews the first URL in a post. A URL inside the subject or the snippet
+    // below must not take the preview away from this signed link.
+    `**スレッドを開く:** ${threadUrl}`,
     `### 📧 ${thread.subject}`,
     `**メールアカウント:** ${thread.mailbox.display_name}`,
     firstMsg ? `**送信者:** ${firstMsg.from_name ? `${firstMsg.from_name} <${firstMsg.from_email}>` : firstMsg.from_email}` : '',
-    `**スレッドを開く:** ${threadUrl}`,
     firstMsg?.text_body ? `\n---\n${firstMsg.text_body.slice(0, 500)}${firstMsg.text_body.length > 500 ? '…' : ''}` : ''
   ].filter(Boolean).join('\n');
 

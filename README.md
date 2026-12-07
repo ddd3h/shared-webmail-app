@@ -53,7 +53,7 @@
 | **メール** | IMAP同期（差分取得）/ SMTP送信 / スレッド自動統合 / 添付ファイル      |
 | **管理**  | 担当者割り当て / ステータス管理（未対応・対応中・完了） / アーカイブ         |
 | **権限**  | 管理者・一般ユーザーのRBAC / メールボックスごとの閲覧・返信・担当変更権限      |
-| **通知**  | Web Push通知（PWA・VAPID） / Mattermost転送          |
+| **通知**  | Web Push通知（PWA・VAPID） / Mattermost転送（リンクプレビューはMattermost限定） |
 | **認証**  | パスワード認証 / パスキー（Touch ID / Face ID / セキュリティキー） |
 | **AI**  | OpenRouter経由でのAI返信文生成・校正                      |
 | **その他** | 下書き自動保存 / Google連絡帳同期 / 監査ログ                  |
@@ -205,6 +205,7 @@ bash scripts/deploy.sh
 | `OPENROUTER_API_KEY`  |  —  | AI返信機能（管理画面でも設定可）             |
 | `VAPID_PUBLIC_KEY`    |  —  | Web Push通知（管理画面で自動生成可）        |
 | `MATTERMOST_BASE_URL` |  —  | Mattermost連携（管理画面でも設定可）       |
+| `MATTERMOST_PREVIEW_ALLOWED_IPS` | — | MattermostのOGPプレビューを許可する送信元IP（空なら無効） |
 | `CRON_SECRET`         |  —  | 定期同期エンドポイントの認証トークン            |
 
 全変数の一覧は [`.env.example`](./.env.example) を参照してください。

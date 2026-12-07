@@ -788,6 +788,19 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                 <label className="label">デフォルトチャンネルID</label>
                 <input className="input" value={getVal('MATTERMOST_DEFAULT_CHANNEL_ID')} onChange={e => setVal('MATTERMOST_DEFAULT_CHANNEL_ID', e.target.value)} />
               </div>
+              <div>
+                <label className="label">リンクプレビュー（OGP）を許可する接続元IP</label>
+                <input
+                  className="input font-mono text-xs"
+                  value={getVal('MATTERMOST_PREVIEW_ALLOWED_IPS')}
+                  onChange={e => setVal('MATTERMOST_PREVIEW_ALLOWED_IPS', e.target.value)}
+                  placeholder="例: 192.168.10.20, 10.0.0.0/24"
+                />
+                <p className="text-xs text-gray-400 mt-1">
+                  Mattermostサーバーがこのアプリにリンクプレビューを取りに来るときの送信元IP（カンマ区切り、/16より狭いCIDR可）。
+                  空のときはOGPを出しません。Mattermost側の「リンクプレビュー」も有効にしてください。
+                </p>
+              </div>
             </div>
           </FoldCard>
 

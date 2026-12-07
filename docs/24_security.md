@@ -105,11 +105,44 @@
 - **管理画面の「アクセスの条件」でオン／オフ**できます（既定はオン・推奨）。環境変数 `BOT_BLOCK=off` で、画面の設定に関わらず全体を止められます。
 - 例外（監視ツールなど）は `BOT_ALLOW_UA="UptimeRobot,..."`（User-Agent に含まれる文字。カンマ区切り）。
 - **`/api/cron/`（定期処理）は対象外**です（スクリプトから、鍵つきで呼ぶため）。`/robots.txt` はロボットにも見せます（403だと「何も禁止されていない」と読む実装があるため）。
+- **Mattermostのリンクプレビュー用クローラ（`Mattermost-Bot/…`）は対象外**です。遮断するとMattermostサーバーごと自動ブロックされ、以後のプレビューが動かなくなるためです。これが読めるのは公開ページと、下の署名付きプレビューURLだけです。
 - 断ったことは「セキュリティイベント」に `bot_blocked` として残ります（同じアドレス・同じ種類は1分に1回）。そのアドレスも自動でブロックします（初回は60分、また来たら永久）。同じ回線の人が巻き込まれるので、自社の回線は「信頼するアドレス」に入れてください（ロボットの接続は403のままで、アドレスはブロックしません）。
 - お願いの仕組みも併用: `public/robots.txt`（全ロボットに全面禁止）、全ページの `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageai, noai`、`<meta name="robots">`。
 - **限界**: これは**名乗る相手にしか効きません**。User-Agent を偽装するスクリプトや、普通のChromeを自動操作するものは、この遮断だけでは止まりません。そちらは、これまでの仕組み（ログインした接続元のアドレスにセッションを固定・パスワード＋2段階認証・リクエストの上限・探索（スイーピング）の検知）で守ります。
 
 - `/api/token/` は、本人が発行したAPIトークンで呼ぶ専用の道です。ここではロボットの判定をしません。アドレスを新たにブロックすることもしません（ブロック一覧は効きます）。管理画面の「許可するネットワーク」も掛かりません（トークンごとに接続元を決められます）。詳しくは [36. APIトークン](36_api_tokens.md)。
+
+### Mattermostのリンクプレビュー（OGP）
+
+Mattermostにメールのスレッドを共有したときだけOGPカードを出し、Slack・Teams・SNS・検索エンジンなど**ほかの場所では出さない**ための仕組みです。
+
+- **通常のスレッドURL（`/threads/:id`）は今までどおりログイン必須**で、OGPタグを返しません。Mattermostが普通のURLを取りに来ても、ログイン画面（または401）になり、件名などは出ません。
+- 共有ボタン（「Mattermostで議論」）が投稿するのは、**署名付きの専用URL** `/share/mattermost/<token>` です。このURLだけがOGPを返します。
+- カードに載せるのは**件名・メールアカウント名・送信者名**だけです。**本文・添付ファイル・宛先・CC/BCCは載せません**。個人メールボックスのスレッドは、トークンがあってもプレビューしません（チームメールのみ）。
+- **3つをすべて満たしたときだけ**OGPを返します。
+  1. **正しい署名のトークン**（HMAC-SHA256。スレッドIDと有効期限を含む。既定30日、`MATTERMOST_PREVIEW_TTL_DAYS` で1〜365日）
+  2. **MattermostのクローラのUser-Agent**（`Mattermost-Bot/1.1` など。`src/lib/mattermost-preview-ua.ts`）
+  3. **許可した送信元IP**（`MATTERMOST_PREVIEW_ALLOWED_IPS`。管理画面の「Mattermost」→「リンクプレビュー（OGP）を許可する接続元IP」でも設定可）
+- **許可IPが空なら、すべてのプレビューを拒否**します（設定忘れで公開側に倒れない）。CIDRは `/16` より狭いものだけを使います（`/8` や `0.0.0.0/0` は無視）。MattermostサーバーのIPが変わったら設定も更新してください。
+- 署名鍵は `MATTERMOST_PREVIEW_SECRET`、未設定なら `SESSION_SECRET` から用途別に派生します。`SESSION_SECRET` を変えると、既存のプレビューURLは無効になります（Mattermostに投稿済みのカード自体は残ります）。
+- ブラウザでプレビューURLを開いた場合は、**302で通常のスレッドURLへ戻します**（ログインが必要）。ブラウザ以外（curlなど）には404を返し、OGPもリダイレクト先も渡しません。
+- プレビューURLはIP単位で1分120回までに制限しています。許可IP外・不正トークンは404で、アプリの拒否ログにはトークンを出しません（nginxなど前段のアクセスログにはURLが残るため、ログの閲覧権限に注意してください）。
+- **限界**: チャンネルの人がプレビューURLをコピーして別のMattermostやツールへ貼ることはできます。ただし、ほかのツールはUser-Agentが違うためOGPを受け取れず、許可IP外からは404です。MattermostのUser-Agentは偽装できるので、最終的な境界は**許可IPとトークン**です。Mattermostのチャンネル参加者は、投稿された件名・送信者を元々見られます。トークンはスレッド単位で、チャンネルには結び付けられません（Mattermostのプレビュー取得リクエストにチャンネル情報が無いため）。
+
+**設定手順**
+
+1. Mattermostのシステムコンソールで「リンクプレビュー」を有効にする（Site Configuration → Posts → Enable Link Previews）。
+2. Mattermostサーバーから `NEXT_PUBLIC_APP_URL` へ到達できるようにする（社内DNS・ファイアウォール・リバースプロキシ。HTTPSの証明書もMattermostから信頼できること）。Cloudflareを使っている場合は、`/share/mattermost/*` をMattermostのIPまたは `Mattermost-Bot` に対してBot Fight Mode・チャレンジの対象外にする。
+3. Mattermostがこのアプリへ来るときの送信元IPを、管理画面のMattermost設定か `MATTERMOST_PREVIEW_ALLOWED_IPS` に入れる。分からないときは、一度Mattermostに共有してサーバーログの `[mattermost-preview] rejected address_not_allowed ip=…` を見る（nginxのアクセスログの `Mattermost-Bot` でもよい）。
+4. Mattermostでスレッドを共有し、カードが出ることを確認する。最初の取得に失敗したときは、設定後に少し待つか、もう一度投稿する（MattermostはURLごとにプレビューをキャッシュする）。
+
+**確認例**（Mattermostサーバー上で。`<token>` は投稿されたURLのもの）
+
+```bash
+curl -sS -A 'Mattermost-Bot/1.1' 'https://mail.example.com/share/mattermost/<token>' | grep 'og:'
+# 別のホスト・ブラウザからは og: が返らない（302または404）
+curl -sS -A 'Slackbot-LinkExpanding 1.0' -D - -o /dev/null 'https://mail.example.com/share/mattermost/<token>'
+```
 
 ### アプリ（PWA）は端末の鍵だけで判断する
 
@@ -196,6 +229,9 @@
 | `SECURITY_BLOCK_BOTS` | 設定キー（画面から変更）。`off` でロボットの遮断を無効化（既定はオン） |
 | `BOT_BLOCK` | `off` でロボットの遮断を、画面の設定に関わらず全体で無効化 |
 | `BOT_ALLOW_UA` | ロボット遮断の例外にする User-Agent の一部（カンマ区切り。監視ツールなど）。E2Eは `Playwright/,HeadlessChrome`（Playwright のAPIクライアントと、手で開くヘッドレスのブラウザ） |
+| `MATTERMOST_PREVIEW_ALLOWED_IPS` | MattermostのOGPプレビューを許可する送信元IP（カンマ区切り、`/16`より狭いCIDR可）。空ならプレビュー無効。管理画面からも設定可 |
+| `MATTERMOST_PREVIEW_TTL_DAYS` | OGPプレビューURLの有効期限（既定30日・1〜365日） |
+| `MATTERMOST_PREVIEW_SECRET` | プレビューURLの署名鍵（未設定なら`SESSION_SECRET`から用途別に派生） |
 | `SECURITY_CACHE_TTL_MS` | 設定・ブロック一覧をメモリに覚える時間（既定 10〜15秒） |
 
 ## 限界（知っておいてください）
@@ -206,7 +242,7 @@
 - 端末の識別はCookieです。Cookieを消すと「新しい端末」になります。
 
 ## テスト
-アプリのログイン維持は `e2e/remember-login.spec.ts`（実際のブラウザの WebCrypto で、鍵の作成・署名・自動の入り直し・盗難・リプレイ・別端末・期限・ログアウト・重要操作の制限）と `tests/unit/remember-login.test.ts`。ロボットの遮断は `e2e/bots.spec.ts` と `tests/unit/bot-guard.test.ts`。`e2e/security.spec.ts`（ログイン・総当たり・スイーピング・新しい端末・セッション・ロック・アクセス制限・Cookie使い回し・CSRF・ヘッダー・画面）、`tests/api/auth-login.test.ts`、`tests/unit/security-basics.test.ts`（TOTPはRFC 6238のテストベクトル付き）。信頼するアドレスは `tests/unit/trusted-ips.test.ts` と `e2e/security.spec.ts` の「アクセス元の制限（管理者）」。2段階認証は `e2e/mfa.spec.ts`（設定・コード誤り・使い回し・総当たり・回復コード・信頼ブラウザ・管理者リセット・画面）と `tests/api/mfa-login.test.ts`。
+アプリのログイン維持は `e2e/remember-login.spec.ts`（実際のブラウザの WebCrypto で、鍵の作成・署名・自動の入り直し・盗難・リプレイ・別端末・期限・ログアウト・重要操作の制限）と `tests/unit/remember-login.test.ts`。ロボットの遮断は `e2e/bots.spec.ts` と `tests/unit/bot-guard.test.ts`。MattermostのOGPプレビューは `tests/unit/mattermost-preview.test.ts` と `tests/api/mattermost-preview-route.test.ts`（署名・期限・改ざん・IP・User-Agent・本文を載せないこと）。`e2e/security.spec.ts`（ログイン・総当たり・スイーピング・新しい端末・セッション・ロック・アクセス制限・Cookie使い回し・CSRF・ヘッダー・画面）、`tests/api/auth-login.test.ts`、`tests/unit/security-basics.test.ts`（TOTPはRFC 6238のテストベクトル付き）。信頼するアドレスは `tests/unit/trusted-ips.test.ts` と `e2e/security.spec.ts` の「アクセス元の制限（管理者）」。2段階認証は `e2e/mfa.spec.ts`（設定・コード誤り・使い回し・総当たり・回復コード・信頼ブラウザ・管理者リセット・画面）と `tests/api/mfa-login.test.ts`。
 
 ## ゼロトラストの観点（毎回の確認・パスワードの入れ直し・セッション切れ→ログイン）
 

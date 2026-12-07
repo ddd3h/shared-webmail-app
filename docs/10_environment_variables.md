@@ -34,6 +34,9 @@
 | `MATTERMOST_BASE_URL` | △ | Mattermostサーバーベースurl（Bot連携用） | 未実装（stub） | いいえ |
 | `MATTERMOST_BOT_TOKEN` | △ | Mattermost Bot APIトークン（Bot連携用） | 未実装（stub） | ✅ |
 | `MATTERMOST_DEFAULT_CHANNEL_ID` | △ | Mattermost既定チャンネルID | 未実装（stub） | いいえ |
+| `MATTERMOST_PREVIEW_ALLOWED_IPS` | △ | Mattermostのリンクプレビュー（OGP）を返してよい送信元IP（カンマ区切り、`/16`より狭いCIDR可）。空ならプレビュー無効。管理画面のMattermost設定からも変更できる | `src/app/share/mattermost/[token]/route.ts` | いいえ |
+| `MATTERMOST_PREVIEW_TTL_DAYS` | - | プレビューURLの有効期限（日、既定30・1〜365） | `src/lib/mattermost-preview.ts` | いいえ |
+| `MATTERMOST_PREVIEW_SECRET` | - | プレビューURLの署名鍵。未設定なら`SESSION_SECRET`から用途別に派生。変更すると既存のプレビューURLは無効 | `src/lib/mattermost-preview.ts` | ✅ |
 | `NEXT_PUBLIC_APP_URL` | △ | アプリのベースURL（Push通知URLの生成等） | 要確認 | いいえ |
 | `CRON_SECRET` | △ | `/api/cron/sync` の認証トークン | `src/app/api/cron/sync/route.ts` | ✅ |
 | `EMBEDDING_PROVIDER` / `EMBEDDING_API_URL` / `EMBEDDING_API_KEY` / `EMBEDDING_MODEL` / `EMBEDDING_DIMENSIONS` / `EMBEDDING_CACHE_DIR` / `EMBEDDING_LOCAL_ONLY` / `EMBEDDING_MIN_SCORE` | △ | 意味検索（Embedding）。`EMBEDDING_PROVIDER=local`（サーバー内のモデル）か `EMBEDDING_API_URL`（外部サービス）のどちらも無ければ機能ごと無効（詳しくは [30_semantic_search.md](30_semantic_search.md)） | `src/lib/embedding.ts`, `src/lib/semantic-search.ts` | いいえ |
@@ -156,6 +159,24 @@ NEXT_PUBLIC_APP_URL="http://localhost:3000"
 
 ---
 
+### `MATTERMOST_PREVIEW_ALLOWED_IPS` / `MATTERMOST_PREVIEW_TTL_DAYS` / `MATTERMOST_PREVIEW_SECRET`
+
+```env
+# Mattermostサーバーがこのアプリへ来るときの送信元IP（カンマ区切り、/16より狭いCIDR可）
+MATTERMOST_PREVIEW_ALLOWED_IPS="192.168.10.20,10.0.0.0/24"
+# プレビューURLの有効期限（日、既定30・1〜365）
+MATTERMOST_PREVIEW_TTL_DAYS="30"
+# 未設定ならSESSION_SECRETから用途別に派生（変更すると既存のプレビューURLは無効）
+# MATTERMOST_PREVIEW_SECRET=""
+```
+
+- Mattermostの「Mattermostで議論」で投稿するスレッドリンクを、Mattermostのリンクプレビュー（OGP）用の署名付きURL（`/share/mattermost/<token>`）にする。
+- **`MATTERMOST_PREVIEW_ALLOWED_IPS` が空のときはOGPを返さない**（安全側）。管理画面の「Mattermost」→「リンクプレビュー（OGP）を許可する接続元IP」からも設定できる。
+- `MATTERMOST_PREVIEW_ALLOWED_IPS` は、アプリから見たMattermostサーバーの送信元IP。nginxの `X-Forwarded-For` を通した後の値で判定する（`TRUSTED_PROXY_COUNT` の設定に従う）。Mattermostのコンテナやクラウドの出口IPが変わる場合はCIDRで指定する。
+- 詳しい仕組み・脅威モデル・確認方法は [24_security.md](24_security.md) の「Mattermostのリンクプレビュー（OGP）」を参照。
+
+---
+
 ### `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
 
 ```env
@@ -201,6 +222,9 @@ VAPID_SUBJECT="mailto:admin@example.com"
 MATTERMOST_BASE_URL=""
 MATTERMOST_BOT_TOKEN=""
 MATTERMOST_DEFAULT_CHANNEL_ID=""
+MATTERMOST_PREVIEW_ALLOWED_IPS=""
+# MATTERMOST_PREVIEW_TTL_DAYS="30"
+# MATTERMOST_PREVIEW_SECRET=""
 NEXT_PUBLIC_APP_URL="http://localhost:3000"
 CRON_SECRET=""  # 本番環境では必ず設定
 GOOGLE_CLIENT_ID=""  # Google Contactsとの連携に必要
