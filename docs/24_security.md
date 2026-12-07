@@ -116,32 +116,35 @@
 
 Mattermostにメールのスレッドを共有したときだけOGPカードを出し、Slack・Teams・SNS・検索エンジンなど**ほかの場所では出さない**ための仕組みです。
 
-- **通常のスレッドURL（`/threads/:id`）は今までどおりログイン必須**で、OGPタグを返しません。Mattermostが普通のURLを取りに来ても、ログイン画面（または401）になり、件名などは出ません。
-- 共有ボタン（「Mattermostで議論」）が投稿するのは、**署名付きの専用URL** `/share/mattermost/<token>` です。このURLだけがOGPを返します。
+- **通常のスレッドURL（`/threads/:id`）は、人が開くと今までどおりログイン必須**です。ただし、Mattermostのクローラ（User-Agent）が許可IPから取りに来たときだけ、プロキシが内部のプレビュー用URLに書き換えてOGPを返します。ブラウザやほかのサービスにはOGPを返しません。
+- 「Mattermostで議論」ボタンは、**署名付きの専用URL** `/share/mattermost/<token>` を投稿します（有効期限つき）。ブラウザのURLをコピーしてMattermostに貼った場合も、通常の `/threads/:id` が同じようにプレビューされます。
 - カードに載せるのは**件名・メールアカウント名・送信者名**だけです。**本文・添付ファイル・宛先・CC/BCCは載せません**。個人メールボックスのスレッドは、トークンがあってもプレビューしません（チームメールのみ）。
-- **3つをすべて満たしたときだけ**OGPを返します。
-  1. **正しい署名のトークン**（HMAC-SHA256。スレッドIDと有効期限を含む。既定30日、`MATTERMOST_PREVIEW_TTL_DAYS` で1〜365日）
-  2. **MattermostのクローラのUser-Agent**（`Mattermost-Bot/1.1` など。`src/lib/mattermost-preview-ua.ts`）
-  3. **許可した送信元IP**（`MATTERMOST_PREVIEW_ALLOWED_IPS`。管理画面の「Mattermost」→「リンクプレビュー（OGP）を許可する接続元IP」でも設定可）
+- OGPを返す条件:
+  1. **MattermostのクローラのUser-Agent**（`Mattermost-Bot/1.1` など。`src/lib/mattermost-preview-ua.ts`）
+  2. **許可した送信元IP**（`MATTERMOST_PREVIEW_ALLOWED_IPS`。管理画面の「Mattermost」→「リンクプレビュー（OGP）を許可する接続元IP」でも設定可）
+  3. 署名付きURLの場合は、さらに**正しい署名と有効期限内であること**（HMAC-SHA256。既定30日、`MATTERMOST_PREVIEW_TTL_DAYS` で1〜365日）
 - **許可IPが空なら、すべてのプレビューを拒否**します（設定忘れで公開側に倒れない）。CIDRは `/16` より狭いものだけを使います（`/8` や `0.0.0.0/0` は無視）。MattermostサーバーのIPが変わったら設定も更新してください。
-- 署名鍵は `MATTERMOST_PREVIEW_SECRET`、未設定なら `SESSION_SECRET` から用途別に派生します。`SESSION_SECRET` を変えると、既存のプレビューURLは無効になります（Mattermostに投稿済みのカード自体は残ります）。
-- ブラウザでプレビューURLを開いた場合は、**302で通常のスレッドURLへ戻します**（ログインが必要）。ブラウザ以外（curlなど）には404を返し、OGPもリダイレクト先も渡しません。
-- プレビューURLはIP単位で1分120回までに制限しています。許可IP外・不正トークンは404で、アプリの拒否ログにはトークンを出しません（nginxなど前段のアクセスログにはURLが残るため、ログの閲覧権限に注意してください）。
-- **限界**: チャンネルの人がプレビューURLをコピーして別のMattermostやツールへ貼ることはできます。ただし、ほかのツールはUser-Agentが違うためOGPを受け取れず、許可IP外からは404です。MattermostのUser-Agentは偽装できるので、最終的な境界は**許可IPとトークン**です。Mattermostのチャンネル参加者は、投稿された件名・送信者を元々見られます。トークンはスレッド単位で、チャンネルには結び付けられません（Mattermostのプレビュー取得リクエストにチャンネル情報が無いため）。
+- 署名鍵は `MATTERMOST_PREVIEW_SECRET`、未設定なら `SESSION_SECRET` から用途別に派生します。`SESSION_SECRET` を変えると、既存の署名付きプレビューURLは無効になります（Mattermostに投稿済みのカード自体は残ります）。
+- ブラウザでプレビュー用のURLを開いた場合は、**302で通常のスレッドURLへ戻します**（ログインが必要）。ブラウザ以外（curlなど）には404を返し、OGPもリダイレクト先も渡しません。
+- プレビューはIP単位で1分120回までに制限しています。許可IP外・不正トークンは404で、アプリの拒否ログにはトークンを出しません（nginxなど前段のアクセスログにはURLが残るため、ログの閲覧権限に注意してください）。
+- **限界**: 通常のスレッドURLはトークンを持たないため、**許可IPとUser-Agent**が境界です。URLを知っている人が、許可IPのMattermostサーバーにそのURLを取りに来させた場合はプレビューされます（Mattermostのチャンネル参加者がURLを共有した場合など）。ほかのツールはUser-Agentが違うためOGPを受け取れず、許可IP外からは404です。MattermostのUser-Agentは偽装できるので、最終的な境界は**許可IP**です。Mattermostのチャンネル参加者は、投稿された件名・送信者を元々見られます。署名付きURLのトークンはスレッド単位で、チャンネルには結び付けられません（Mattermostのプレビュー取得リクエストにチャンネル情報が無いため）。
 
 **設定手順**
 
 1. Mattermostのシステムコンソールで「リンクプレビュー」を有効にする（Site Configuration → Posts → Enable Link Previews）。
-2. Mattermostサーバーから `NEXT_PUBLIC_APP_URL` へ到達できるようにする（社内DNS・ファイアウォール・リバースプロキシ。HTTPSの証明書もMattermostから信頼できること）。Cloudflareを使っている場合は、`/share/mattermost/*` をMattermostのIPまたは `Mattermost-Bot` に対してBot Fight Mode・チャレンジの対象外にする。
+2. Mattermostサーバーから `NEXT_PUBLIC_APP_URL` へ到達できるようにする（社内DNS・ファイアウォール・リバースプロキシ。HTTPSの証明書もMattermostから信頼できること）。Cloudflareを使っている場合は、`/threads/*` と `/share/mattermost/*` をMattermostのIPまたは `Mattermost-Bot` に対してBot Fight Mode・チャレンジの対象外にする。
 3. Mattermostがこのアプリへ来るときの送信元IPを、管理画面のMattermost設定か `MATTERMOST_PREVIEW_ALLOWED_IPS` に入れる。分からないときは、一度Mattermostに共有してサーバーログの `[mattermost-preview] rejected address_not_allowed ip=…` を見る（nginxのアクセスログの `Mattermost-Bot` でもよい）。
-4. Mattermostでスレッドを共有し、カードが出ることを確認する。最初の取得に失敗したときは、設定後に少し待つか、もう一度投稿する（MattermostはURLごとにプレビューをキャッシュする）。
+4. Mattermostでスレッドを共有し、カードが出ることを確認する。最初の取得に失敗したときは、設定後に少し待つか、もう一度投稿する。同じURLはMattermostが1時間ほどキャッシュするため、すぐ試し直すときはURLの末尾に `?v=2` のようなパラメータを付けると新しい取得になる。
 
-**確認例**（Mattermostサーバー上で。`<token>` は投稿されたURLのもの）
+**確認例**（Mattermostサーバー上で。`<id>` は通常のスレッドID、`<token>` は共有ボタンが投稿したURLのもの）
 
 ```bash
+# 通常のスレッドURLをコピーして貼った場合
+curl -sS -A 'Mattermost-Bot/1.1' 'https://mail.example.com/threads/<id>' | grep 'og:'
+# 署名付きURL（「Mattermostで議論」ボタン）
 curl -sS -A 'Mattermost-Bot/1.1' 'https://mail.example.com/share/mattermost/<token>' | grep 'og:'
 # 別のホスト・ブラウザからは og: が返らない（302または404）
-curl -sS -A 'Slackbot-LinkExpanding 1.0' -D - -o /dev/null 'https://mail.example.com/share/mattermost/<token>'
+curl -sS -A 'Slackbot-LinkExpanding 1.0' -D - -o /dev/null 'https://mail.example.com/threads/<id>'
 ```
 
 ### アプリ（PWA）は端末の鍵だけで判断する

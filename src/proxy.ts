@@ -10,7 +10,7 @@ import { originProblem } from '@/lib/origin-check';
 import { loadSecurityPolicy } from '@/lib/security-settings';
 import { recordSecurityEvent } from '@/lib/security-events';
 import { BOT_KIND_LABEL, botAllowList, botBlockForcedOff, botKind } from '@/lib/bot-guard';
-import { isMattermostBotUserAgent } from '@/lib/mattermost-preview-ua';
+import { isMattermostBotUserAgent, mattermostThreadIdFromPath } from '@/lib/mattermost-preview-ua';
 import { isLockedDown, noteShutOut } from '@/lib/lockdown';
 import { judgeAuthenticated, judgeUnauthenticated, type Verdict } from '@/lib/sweep-guard';
 import { checkRateLimit, isOverLimit } from '@/lib/rate-limit';
@@ -190,6 +190,16 @@ export async function proxy(req: NextRequest) {
   if (refused) return refused;
   const robot = await botRules(req, ip);
   if (robot) return robot;
+
+  // A normal /threads/<id> URL pasted into Mattermost: let its crawler read only the OG preview. The preview route
+  // checks the same User-Agent and allowed address again. Browsers, other crawlers and signed-out people keep the
+  // normal login-protected thread page (this rewrite never applies to them).
+  if (isMattermostBotUserAgent(req.headers.get('user-agent'))) {
+    const threadId = mattermostThreadIdFromPath(pathname);
+    if (threadId) {
+      return NextResponse.rewrite(new URL(`/share/mattermost/thread/${encodeURIComponent(threadId)}`, req.url));
+    }
+  }
 
   if (isPublic(pathname)) return NextResponse.next();
 

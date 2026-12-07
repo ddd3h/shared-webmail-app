@@ -13,6 +13,7 @@ import { getSetting } from '@/lib/settings';
 import { resetRateLimit } from '@/lib/rate-limit';
 import { createMattermostPreviewToken } from '@/lib/mattermost-preview';
 import { GET } from '@/app/share/mattermost/[token]/route';
+import { GET as THREAD_GET } from '@/app/share/mattermost/thread/[id]/route';
 
 const SECRET = 'route-preview-secret-0123456789abcdef';
 const APP = 'https://mail.example.com';
@@ -33,7 +34,7 @@ function resetLimits() {
 }
 
 function request(
-  token: string,
+  path: string,
   opts: { ua?: string; ip?: string; browser?: boolean; accept?: string; secFetchMode?: string } = {}
 ): NextRequest {
   const headers: Record<string, string> = {
@@ -47,11 +48,15 @@ function request(
     headers['sec-fetch-mode'] = opts.secFetchMode ?? 'navigate';
     headers.accept = opts.accept ?? 'text/html,application/xhtml+xml';
   }
-  return new NextRequest(`${APP}/share/mattermost/${token}`, { headers });
+  return new NextRequest(`${APP}${path}`, { headers });
 }
 
 function call(token: string, opts: Parameters<typeof request>[1] = {}) {
-  return GET(request(token, opts), { params: Promise.resolve({ token }) });
+  return GET(request(`/share/mattermost/${token}`, opts), { params: Promise.resolve({ token }) });
+}
+
+function threadCall(id = 't1', opts: Parameters<typeof request>[1] = {}) {
+  return THREAD_GET(request(`/share/mattermost/thread/${id}`, opts), { params: Promise.resolve({ id }) });
 }
 
 beforeEach(() => {
@@ -133,5 +138,35 @@ describe('GET /share/mattermost/:token', () => {
     (prisma.threads.findUnique as any).mockResolvedValue(null);
     const token = createMattermostPreviewToken('t1')!;
     expect((await call(token)).status).toBe(404);
+  });
+});
+
+describe('GET /share/mattermost/thread/:id（通常のスレッドURLをMattermostが取りに来たとき）', () => {
+  it('Mattermostから許可IPなら、tokenなしでもOGPを返す', async () => {
+    const res = await threadCall();
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('<meta property="og:title" content="&lt;b&gt;請求書&lt;/b&gt; &amp; &quot;至急&quot;" />');
+    expect(html).toContain(`${APP}/icon-512.png`);
+    expect(html).not.toContain('SECRET BODY');
+  });
+
+  it('ブラウザで開いたら通常のスレッドへ302する（OGPは出さない）', async () => {
+    const res = await threadCall('t1', { browser: true });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('/threads/t1');
+  });
+
+  it('Mattermostを名乗っても許可IPでなければ404', async () => {
+    expect((await threadCall('t1', { ip: OTHER_IP })).status).toBe(404);
+  });
+
+  it('個人メールボックス・不正なIDは404', async () => {
+    (prisma.threads.findUnique as any).mockResolvedValue({
+      ...thread,
+      mailbox: { type: 'personal', display_name: '個人' }
+    });
+    expect((await threadCall()).status).toBe(404);
+    expect((await threadCall('../admin')).status).toBe(404);
   });
 });

@@ -11,7 +11,7 @@ import {
   renderMattermostPreviewHtml,
   verifyMattermostPreviewToken
 } from '@/lib/mattermost-preview';
-import { isMattermostBotUserAgent, isMattermostPreviewPath } from '@/lib/mattermost-preview-ua';
+import { isMattermostBotUserAgent, isMattermostPreviewPath, mattermostThreadIdFromPath } from '@/lib/mattermost-preview-ua';
 
 const SECRET = 'test-preview-secret-0123456789abcdef';
 const OTHER_SECRET = 'other-preview-secret-0123456789abcdef';
@@ -188,5 +188,14 @@ describe('Mattermost only', () => {
     expect(isMattermostPreviewPath('/share/mattermost/')).toBe(true);
     expect(isMattermostPreviewPath('/threads/t1')).toBe(false);
     expect(isMattermostPreviewPath('/share/other/abc')).toBe(false);
+  });
+
+  it('通常の /threads/<id> だけをプレビューに書き換える', () => {
+    expect(mattermostThreadIdFromPath('/threads/t1')).toBe('t1');
+    expect(mattermostThreadIdFromPath('/threads/t1/')).toBe('t1');
+    expect(mattermostThreadIdFromPath('/threads/cmvkfay9n0yrvbiarbmvxxcns')).toBe('cmvkfay9n0yrvbiarbmvxxcns');
+    for (const path of ['/threads', '/threads/', '/threads/t1/extra', '/threads/../admin', '/share/mattermost/t1']) {
+      expect(mattermostThreadIdFromPath(path), path).toBeNull();
+    }
   });
 });

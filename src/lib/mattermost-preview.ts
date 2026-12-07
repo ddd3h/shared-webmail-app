@@ -1,9 +1,10 @@
-// Signed, short-lived links for Mattermost's link previews (OGP).
+// Signed, short-lived links for Mattermost's link previews (OGP), and the pure helpers around them.
 //
-// A normal thread URL stays behind the login. Only the URL made here is answered without a session, and only to
-// Mattermost's own link-preview crawler from an address the admin allowed (see the preview route). The token carries
-// the thread id and an expiry, signed with a key derived from SESSION_SECRET (or MATTERMOST_PREVIEW_SECRET).
-// The preview itself contains the subject, the mailbox and the sender — never the mail body or attachments.
+// A normal thread URL stays behind the login for people. Mattermost's own crawler is the one exception: the proxy
+// sends its /threads/<id> request to the preview route (which checks the crawler and the allowed address), and the
+// app's "Mattermostで議論" button posts a signed URL made here. The token carries the thread id and an expiry, signed
+// with a key derived from SESSION_SECRET (or MATTERMOST_PREVIEW_SECRET). The preview itself contains the subject,
+// the mailbox and the sender — never the mail body or attachments.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isValidRule, parseRules } from '@/lib/cidr';
 import { MATTERMOST_PREVIEW_PATH } from '@/lib/mattermost-preview-ua';

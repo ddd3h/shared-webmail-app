@@ -170,7 +170,7 @@ MATTERMOST_PREVIEW_TTL_DAYS="30"
 # MATTERMOST_PREVIEW_SECRET=""
 ```
 
-- Mattermostの「Mattermostで議論」で投稿するスレッドリンクを、Mattermostのリンクプレビュー（OGP）用の署名付きURL（`/share/mattermost/<token>`）にする。
+- Mattermostの「Mattermostで議論」で投稿するスレッドリンクを、Mattermostのリンクプレビュー（OGP）用の署名付きURL（`/share/mattermost/<token>`）にする。ブラウザのURLをコピーしてMattermostに貼った場合も、MattermostのUAと許可IPのときだけ通常の `/threads/:id` がOGPになる。
 - **`MATTERMOST_PREVIEW_ALLOWED_IPS` が空のときはOGPを返さない**（安全側）。管理画面の「Mattermost」→「リンクプレビュー（OGP）を許可する接続元IP」からも設定できる。
 - `MATTERMOST_PREVIEW_ALLOWED_IPS` は、アプリから見たMattermostサーバーの送信元IP。nginxの `X-Forwarded-For` を通した後の値で判定する（`TRUSTED_PROXY_COUNT` の設定に従う）。Mattermostのコンテナやクラウドの出口IPが変わる場合はCIDRで指定する。
 - 詳しい仕組み・脅威モデル・確認方法は [24_security.md](24_security.md) の「Mattermostのリンクプレビュー（OGP）」を参照。
