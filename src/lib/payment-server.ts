@@ -48,6 +48,8 @@ export async function serializeRequest(r: any, admin: boolean) {
     transfer_date: slot?.date ?? null, transfer_day: slot?.day ?? null, transfer_late: slot?.late ?? false,
     description: r.description,
     batch_id: r.batch_id ?? null,
+    recurring: !!r.auto_key?.startsWith('recurring:'), // made from a monthly plan (定期登録). The key stays even if the plan is deleted.
+    recurring_plan_id: r.recurring_plan_id ?? null,
     status: r.status,
     reviewer: r.reviewer?.name ?? null,
     reviewed_at: r.reviewed_at,

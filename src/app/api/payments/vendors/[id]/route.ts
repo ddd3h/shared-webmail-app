@@ -67,15 +67,19 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
   return NextResponse.json({ ok: true, verification_cleared: bankChanged && !!v.verified_at });
 }
 
-// DELETE /api/payments/vendors/:id - delete, or just switch off when requests already used it (admin only)
+// DELETE /api/payments/vendors/:id - delete, or just switch off when requests or recurring plans already used it (admin only)
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const actor = await adminOnly();
   if (!actor) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   if (!(await prisma.payment_vendors.findUnique({ where: { id } }))) return NextResponse.json({ error: 'not_found' }, { status: 404 });
-  const used = await prisma.payment_requests.count({ where: { vendor_id: id } });
-  if (used > 0) await prisma.payment_vendors.update({ where: { id }, data: { is_active: false } });
+  const [used, plans] = await Promise.all([
+    prisma.payment_requests.count({ where: { vendor_id: id } }),
+    prisma.recurring_payment_plans.count({ where: { vendor_id: id } }),
+  ]);
+  const inUse = used > 0 || plans > 0;
+  if (inUse) await prisma.payment_vendors.update({ where: { id }, data: { is_active: false } });
   else await prisma.payment_vendors.delete({ where: { id } });
-  await logAudit({ actorUserId: actor.id, actionType: 'payment_vendor_delete', targetType: 'payment_vendors', targetId: id, metadata: { deactivated: used > 0 } });
-  return NextResponse.json({ ok: true, deactivated: used > 0 });
+  await logAudit({ actorUserId: actor.id, actionType: 'payment_vendor_delete', targetType: 'payment_vendors', targetId: id, metadata: { deactivated: inUse } });
+  return NextResponse.json({ ok: true, deactivated: inUse });
 }

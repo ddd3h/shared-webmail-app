@@ -1,6 +1,6 @@
 # 34. オートフロー（申請・給与の自動通知）
 
-締め日・申請期限・振込日に合わせて、Mattermost の DM（とアプリ内の通知）を自動で送り、役員・社員・準業務委託の固定の月額から毎月の給与明細の下書きを作り、社会保険料・源泉所得税などの控除も自動で計算して入れる仕組み。画面は「申請・給与」→「オートフロー」（`/autoflow`）で、経理担当と管理者だけが開けます。
+締め日・申請期限・振込日に合わせて、Mattermost の DM（とアプリ内の通知）を自動で送り、役員・社員・準業務委託の固定の月額から毎月の給与明細の下書きを作り、社会保険料・源泉所得税などの控除も自動で計算して入れる仕組み。あわせて、本人が登録した定期の振込申請（[21_payments.md](21_payments.md)）を毎月作ります。画面は「申請・給与」→「オートフロー」（`/autoflow`）で、経理担当と管理者だけが開けます。
 
 **どの流れも、最初は OFF です。** 「プレビュー」で今日送る内容を確かめてから、ON にします。
 
@@ -45,6 +45,17 @@
 - **控除**: 「控除の自動計算」がOFFのとき（最初はOFF）は入りません。源泉所得税・社会保険料などは、できた下書きの明細で経理が入れてから、振込に進みます。ONのときは、次の「控除の自動計算」のとおり、下書きに控除の行が入ります。賞与の明細には、どちらの場合も控除は入りません。
 - freee への連携では、役員の賞与も「役員報酬」の勘定科目に入ります（区分で決まるため）。気になる場合は freee 側で付け替えてください。
 
+## 定期の振込申請
+
+本人が「振込申請 → 自分の申請」の「定期登録（毎月）」に登録した内容から、毎月の「承認待ち」の振込申請を作ります（`recurring_payment_plans`。詳しくは [21_payments.md](21_payments.md) の「定期登録」）。
+
+- **オートフローの流れの設定はありません。** 登録が有効なら、ほかの流れがすべてOFFでも、毎日の実行で作ります（`runDaily` は「流れがON、または有効な定期登録がある」日に動きます）。
+- 支払期日の25日前（`RECURRING_LEAD_DAYS`）から、その月の分を1件だけ作ります。作るのは `payment_requests`（承認待ち）で、`auto_key = recurring:<登録ID>:<YYYY-MM>`（unique）。作ったあとに申請者が取り下げた月は、`autoflow_notices` の印（`rule='recurring_payment'`, `stage='create'`）が残るので作り直しません。送信履歴には出ません。
+- 停止中の登録、期間外の登録、ロックされた人、無効になった取引先からは作りません。同じ月・同じ取引先・同じ件名で本人が手で申請しているときは、二重にしないよう作りません（プレビューに「作らない」と出ます）。
+- 作った申請は、申請者以外の管理者へ通常の「振込申請が届きました」のDMで知らせます（Mattermostの設定があるとき）。承認・振込は普通の申請と同じです。
+- 「プレビュー」で、今日作るはずの定期申請（作る／作成済み／作らない理由）を確かめられます。「確認した内容を今すぐ実行」で、その場で作ることもできます。
+- 登録の API は `GET / POST /api/payments/recurring`（自分の一覧・登録）と `PUT / DELETE /api/payments/recurring/:id`（自分の登録の変更・削除）。本人だけが使えます。
+
 ## 控除の自動計算
 
 「流れの設定」で「控除の自動計算」をONにすると、固定報酬の下書きに、社会保険料・雇用保険料・源泉所得税・住民税の行が入ります。**最初はOFFです。** ONにする前に、「控除」のタブで一人ひとりを登録し、「試算」で金額を確かめてください。
@@ -86,7 +97,7 @@
 
 ## 動き方
 
-- アプリの中で動く 1 日 1 回の処理（`src/instrumentation.node.ts`）。日本時間の 9 時以降の最初の 1 回で、`autoflow_runs` に今日の行が作れたときだけ動きます。9 時台を逃しても（デプロイなど）その日のうちに動きます。何も ON でない日は行を作りません。
+- アプリの中で動く 1 日 1 回の処理（`src/instrumentation.node.ts`）。日本時間の 9 時以降の最初の 1 回で、`autoflow_runs` に今日の行が作れたときだけ動きます。9 時台を逃しても（デプロイなど）その日のうちに動きます。流れが何も ON でなく、有効な定期の振込申請もない日は行を作りません。
 - 同じ宛先・同じ段階・同じ題材は二度送りません。送る前に `autoflow_notices` に 1 行作り（unique）、作れたものだけ送ります。何度「今すぐ送る」を押しても、二重には届きません。
 - Mattermost に届かなかった（連携していない・停止中）場合も、アプリ内の通知は残り、記録も残ります（履歴で「アプリ内のみ」と出ます）。翌日に再送はしません。
 - 1 通ずつ順に送ります。
@@ -120,8 +131,9 @@
 
 - `autoflow_notices`（`rule`, `stage`, `subject_key`, `user_id` が unique）／`autoflow_runs`（`run_date` が unique）。
 - `fixed_pay_plans`（固定の月額と通勤手当）／`pay_extras`（加算・賞与）／`payslips.auto_key`（自動で作った下書きの二重作成を止める鍵。`fixed:…` と `bonus:…`）／`payslips.auto_edited`（経理が明細を直した印）／`payroll_profiles`（控除の計算に要る、一人ひとりの登録）。
+- `recurring_payment_plans`（定期の振込申請の登録）／`payment_requests.auto_key`（`recurring:…`。同じ月に二度作らない）／`payment_requests.recurring_plan_id`（どの登録から作ったか。登録を削除しても申請は残る）。
 - 設定は `app_settings` の `AUTOFLOW_CONFIG`（JSON）。
 
 ## コード
 
-`src/lib/autoflow/`: `config.ts`（設定の形）、`plan.ts`（今日送る通知を決める純粋な関数）、`run.ts`（データを集めて送る・1日1回の枠取り）。固定報酬は `src/lib/fixed-pay.ts`（DBを使わない計算）、`fixed-pay-server.ts`（下書き・加算・賞与の作成、控除の再計算と試算）、`fixed-pay-input.ts`（APIの入力の形）。控除の計算は `src/lib/payroll/`: `tables.ts`（料率・等級表・税の式。毎年更新）、`insurance.ts`（保険料）、`withholding.ts`（源泉所得税）、`deductions.ts`（組み立てと警告）、`for-payslip.ts`（支給の行から控除を求める）、`input.ts`（APIの入力の形）。
+`src/lib/autoflow/`: `config.ts`（設定の形）、`plan.ts`（今日送る通知を決める純粋な関数）、`run.ts`（データを集めて送る・定期申請を作る・1日1回の枠取り）。固定報酬は `src/lib/fixed-pay.ts`（DBを使わない計算）、`fixed-pay-server.ts`（下書き・加算・賞与の作成、控除の再計算と試算）、`fixed-pay-input.ts`（APIの入力の形）。定期の振込申請は `src/lib/recurring-payment.ts`（支払期日・作成期間の計算）、`recurring-payment-server.ts`（毎月の申請の作成）、`recurring-payment-input.ts`（APIの入力の形）。控除の計算は `src/lib/payroll/`: `tables.ts`（料率・等級表・税の式。毎年更新）、`insurance.ts`（保険料）、`withholding.ts`（源泉所得税）、`deductions.ts`（組み立てと警告）、`for-payslip.ts`（支給の行から控除を求める）、`input.ts`（APIの入力の形）。

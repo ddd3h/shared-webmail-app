@@ -5,7 +5,12 @@ import { RULE_LABEL, STAGE_LABEL } from './labels';
 
 type Item = { rule: string; stage: string; user_id: string; user_name: string; title: string; text: string; already_sent: boolean };
 type Draft = { user_id: string; user_name: string; month: string; label: string; amount: number; status: 'new' | 'exists' | 'conflict' | 'skipped'; deductions?: number; warnings?: string[] };
-type Result = { dry: boolean; today: string; planned: number; sent: number; skipped: number; delivered: number; items: Item[]; drafts: Draft[] };
+type Recurring = { plan_id: string; user_id: string; user_name: string; vendor_name: string; title: string; amount: number; due_date: string; month: string; status: 'new' | 'exists' | 'conflict' | 'skipped' };
+type Result = { dry: boolean; today: string; planned: number; sent: number; skipped: number; delivered: number; items: Item[]; drafts: Draft[]; recurring: Recurring[] };
+
+const RECURRING_STATUS: Record<Recurring['status'], string> = {
+  new: '→ 作る', exists: '（作成済み）', conflict: '（作らない: 同じ内容の申請がすでにある）', skipped: '（作らない: 作ったあとに取り下げられた）',
+};
 
 // 「今日送るはずの通知」を、送らずに見る。確かめたら、その場で送ることもできる。
 export default function PreviewPanel({ onSent }: { onSent: () => void }) {
@@ -15,24 +20,32 @@ export default function PreviewPanel({ onSent }: { onSent: () => void }) {
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   async function run(dry: boolean) {
-    if (!dry && !confirm('いま送る予定の通知を、Mattermostに送ります（送信済みのものは送りません）。よろしいですか？')) return;
+    if (!dry && !confirm('今日の通知をMattermostに送り、定期の振込申請を作ります（送信済み・作成済みのものは除きます）。よろしいですか？')) return;
     setBusy(true); setMsg(null);
     const res = await fetch('/api/autoflow/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dry }) });
     setBusy(false);
     if (!res.ok) { setMsg({ type: 'error', text: '実行できませんでした' }); return; }
     const d: Result = await res.json();
     setResult(d);
-    if (!dry) { setMsg({ type: 'success', text: `${d.sent}件を送りました（Mattermostに届いたのは${d.delivered}件。届かなかった分はアプリ内の通知だけです）` }); onSent(); }
+    if (!dry) {
+      const made = d.recurring?.filter(r => r.status === 'new').length ?? 0;
+      const done = [d.sent > 0 ? `${d.sent}件を送りました` : '', made > 0 ? `定期の振込申請を${made}件作りました` : ''].filter(Boolean).join('。');
+      setMsg({ type: 'success', text: `${done || '実行しました'}${d.sent > 0 ? `（Mattermostに届いたのは${d.delivered}件。届かなかった分はアプリ内の通知だけです）` : ''}` });
+      onSent();
+    }
   }
 
   const todo = result?.items.filter(i => !i.already_sent) ?? [];
   const newDrafts = result?.drafts?.filter(d => d.status === 'new') ?? [];
+  const newRecurring = result?.recurring?.filter(r => r.status === 'new') ?? [];
   return (
     <div className="space-y-3">
       <p className="text-xs text-gray-500">ONにした流れについて、今日（日本時間）送ることになる通知を確かめます。ここで見るだけでは何も送りません。</p>
       <div className="flex flex-wrap gap-2">
-        <button className={btn} onClick={() => run(true)} disabled={busy}>{busy ? '確認中…' : '今日送る通知を確認'}</button>
-        <button className={btnPrimary} onClick={() => run(false)} disabled={busy || todo.length + newDrafts.length === 0}>確認した通知を今すぐ送る（{todo.length}件{newDrafts.length > 0 ? `・下書き${newDrafts.length}件を作る` : ''}）</button>
+        <button className={btn} onClick={() => run(true)} disabled={busy}>{busy ? '確認中…' : '今日の内容を確認'}</button>
+        <button className={btnPrimary} onClick={() => run(false)} disabled={busy || todo.length + newDrafts.length + newRecurring.length === 0}>
+          確認した内容を今すぐ実行（通知{todo.length}件{newDrafts.length > 0 ? `・下書き${newDrafts.length}件` : ''}{newRecurring.length > 0 ? `・定期申請${newRecurring.length}件` : ''}）
+        </button>
       </div>
       <Notice msg={msg} />
       {result && (
@@ -49,7 +62,17 @@ export default function PreviewPanel({ onSent }: { onSent: () => void }) {
               ))}
             </div>
           )}
-          {result.items.length === 0 && <p className="text-sm text-gray-400">今日送る通知はありません（ONの流れがない、または期限の日ではありません）</p>}
+          {(result.recurring?.length ?? 0) > 0 && (
+            <div className="rounded-xl border border-gray-200 bg-white p-2.5 text-sm space-y-1">
+              <p className="text-xs font-semibold text-gray-700">定期の振込申請（{newRecurring.length}件を作る）</p>
+              {result.recurring.map(r => (
+                <div key={`${r.plan_id}${r.month}`} className="text-xs text-gray-600">
+                  <p>{r.user_name}・{r.vendor_name} 宛「{r.title}」 ¥{r.amount.toLocaleString('ja-JP')}・支払期日 {r.due_date}　{RECURRING_STATUS[r.status]}</p>
+                </div>
+              ))}
+            </div>
+          )}
+          {result.items.length === 0 && (result.drafts?.length ?? 0) === 0 && (result.recurring?.length ?? 0) === 0 && <p className="text-sm text-gray-400">今日送る通知・作るものはありません（ONの流れがない、または期限の日ではありません）</p>}
           <ul className="space-y-1.5">
             {result.items.map((i, n) => (
               <li key={`${i.rule}${i.stage}${i.user_id}${n}`} className="rounded-xl border border-gray-200 bg-white p-2.5 text-sm">

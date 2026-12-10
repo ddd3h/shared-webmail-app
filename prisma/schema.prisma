@@ -136,6 +136,8 @@ model users {
   payments_paid              payment_requests[]       @relation("payment_payer")
   vendors_created            payment_vendors[]        @relation("vendor_creator")
   vendors_verified           payment_vendors[]        @relation("vendor_verifier")
+  recurring_payment_plans    recurring_payment_plans[] @relation("recurring_payment_user")
+  recurring_payments_created recurring_payment_plans[] @relation("recurring_payment_creator")
   scheduled_sends            scheduled_sends[]
   calendar_events_created    calendar_events[]        @relation("calendar_event_creator")
   calendar_events_owned      calendar_events[]        @relation("calendar_event_owner")
@@ -1083,9 +1085,10 @@ model payment_vendors {
   created_at         DateTime  @default(now())
   updated_at         DateTime  @updatedAt
 
-  verifier users?                @relation("vendor_verifier", fields: [verified_by_id], references: [id], onDelete: SetNull)
-  creator  users?                @relation("vendor_creator", fields: [created_by_id], references: [id], onDelete: SetNull)
-  requests payment_requests[]
+  verifier        users?                    @relation("vendor_verifier", fields: [verified_by_id], references: [id], onDelete: SetNull)
+  creator         users?                    @relation("vendor_creator", fields: [created_by_id], references: [id], onDelete: SetNull)
+  requests        payment_requests[]
+  recurring_plans recurring_payment_plans[]
 
   @@index([name])
 }
@@ -1114,20 +1117,54 @@ model payment_requests {
   paid_note        String?
   batch_id         String?   // the 全銀 transfer file this request was put into
   approved_account_fp String? // a fingerprint of the payee's bank details at the moment of approval: paying to details that changed since is refused (re-confirmed by an admin)
+  auto_key         String?   @unique // made from a recurring plan: `recurring:<plan id>:<YYYY-MM>` (one per due month)
+  recurring_plan_id String?
   created_at       DateTime  @default(now())
   updated_at       DateTime  @updatedAt
 
-  batch     transfer_batches?  @relation(fields: [batch_id], references: [id], onDelete: SetNull)
-  user      users              @relation("payment_applicant", fields: [user_id], references: [id], onDelete: Cascade)
-  vendor    payment_vendors    @relation(fields: [vendor_id], references: [id])
-  reviewer  users?             @relation("payment_reviewer", fields: [reviewed_by_id], references: [id], onDelete: SetNull)
-  payer     users?             @relation("payment_payer", fields: [paid_by_id], references: [id], onDelete: SetNull)
-  documents payment_documents[]
+  batch          transfer_batches?       @relation(fields: [batch_id], references: [id], onDelete: SetNull)
+  user           users                   @relation("payment_applicant", fields: [user_id], references: [id], onDelete: Cascade)
+  vendor         payment_vendors         @relation(fields: [vendor_id], references: [id])
+  reviewer       users?                  @relation("payment_reviewer", fields: [reviewed_by_id], references: [id], onDelete: SetNull)
+  payer          users?                  @relation("payment_payer", fields: [paid_by_id], references: [id], onDelete: SetNull)
+  recurring_plan recurring_payment_plans? @relation(fields: [recurring_plan_id], references: [id], onDelete: SetNull)
+  documents      payment_documents[]
 
   @@index([user_id, due_date])
   @@index([status])
   @@index([vendor_id, invoice_number])
   @@index([batch_id])
+  @@index([recurring_plan_id])
+}
+
+// 定期の振込申請（毎月）。登録した内容から、支払期日の RECURRING_LEAD_DAYS 日前に、承認待ちの振込申請を
+// 1か月に1件だけ自動作成する（オートフローの毎日の実行。同じ月に二度は作らない）。
+model recurring_payment_plans {
+  id               String   @id @default(cuid())
+  user_id          String
+  vendor_id        String
+  title            String
+  amount           Int
+  deduction_amount Int      @default(0)
+  fee              Int      @default(0)
+  fee_bearer       String   @default("us") // 'us' | 'vendor'
+  description      String?
+  due_day          Int      // 毎月の支払期日: 0 = 末日, 1-31 (その月にない日は末日に寄せる)
+  starts_month     String   // 'YYYY-MM' 最初の支払期日の月
+  ends_month       String?  // 'YYYY-MM' 最後の支払期日の月。空なら続く
+  active           Boolean  @default(true)
+  created_by_id    String?
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  user     users                 @relation("recurring_payment_user", fields: [user_id], references: [id], onDelete: Cascade)
+  creator  users?                @relation("recurring_payment_creator", fields: [created_by_id], references: [id], onDelete: SetNull)
+  vendor   payment_vendors       @relation(fields: [vendor_id], references: [id])
+  requests payment_requests[]
+
+  @@index([user_id])
+  @@index([vendor_id])
+  @@index([active])
 }
 
 model payment_documents {

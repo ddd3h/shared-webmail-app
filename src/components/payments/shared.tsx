@@ -12,6 +12,7 @@ export type Doc = { id: string; filename: string; content_type: string; size: nu
 export type Request = {
   id: string; user: { id: string; name: string }; vendor: Vendor; title: string; amount: number; deduction_amount: number; fee: number;
   fee_bearer: FeeBearer; transfer_amount: number; invoice_number: string | null; invoice_date: string | null; due_date: string; account_changed?: boolean; transfer_date: string | null; transfer_day: 15 | 25 | null; transfer_late: boolean;
+  recurring?: boolean; recurring_plan_id?: string | null;
   description: string | null; status: PaymentStatus; reviewer: string | null; review_comment: string | null; paid_at: string | null; paid_note: string | null; documents: Doc[];
 };
 export type Summary = { pending: { count: number; amount: number }; approved: { count: number; amount: number }; paid: { count: number; amount: number }; overdue: number };
@@ -41,6 +42,7 @@ export function RequestHeader({ r, showUser }: { r: Request; showUser?: boolean 
         </div>
         <div className="mt-0.5 text-sm font-medium text-gray-900 wrap-break-word">{r.vendor.name} <span className="text-gray-400 font-normal">宛</span> {r.title}</div>
       </div>
+      {r.recurring && <span className="rounded-sm bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-700" title="定期登録から自動で作られた申請です">定期</span>}
       <StatusBadge s={r.status} />
       <div className="text-right"><div className="text-[10px] text-gray-400">振込額</div><div className="text-base font-bold tabular-nums">{yen(r.transfer_amount)}</div></div>
     </div>
@@ -92,6 +94,7 @@ export function RequestDetail({ r }: { r: Request }) {
       <Breakdown r={r} />
       {(r.invoice_number || r.invoice_date) && <p className="text-xs text-gray-500">請求書: {r.invoice_number ?? '番号なし'}{r.invoice_date ? `（${r.invoice_date}）` : ''}</p>}
       {r.fee_bearer && <p className="text-[11px] text-gray-400">振込手数料: {FEE_BEARER_LABEL[r.fee_bearer]}</p>}
+      {r.recurring && <p className="text-[11px] text-blue-700">定期登録から自動で作られた申請です（金額・期日は作った時点の内容です）</p>}
       {r.description && <p className="whitespace-pre-wrap wrap-break-word text-gray-700">{r.description}</p>}
       <DocLinks docs={r.documents} />
       {r.review_comment && (

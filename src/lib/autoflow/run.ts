@@ -8,6 +8,7 @@ import { approversOf } from '@/lib/org-server';
 import { addDays } from '@/lib/pay-schedule';
 import { jstDateString } from '@/lib/work';
 import { generateFixedDrafts, type DraftResult } from '@/lib/fixed-pay-server';
+import { generateRecurringPaymentRequests, hasActiveRecurringPaymentPlans, type RecurringResult } from '@/lib/recurring-payment-server';
 import type { AutoflowConfig } from './config';
 import { loadConfig } from './config-server';
 import { planNotices, type ExpenseClaim, type ExpenseUser, type Notice, type PlanInput, type Recipient, type ReportWorker } from './plan';
@@ -96,7 +97,7 @@ export async function loadPlanInput(today: string, config: AutoflowConfig): Prom
 }
 
 export type PreviewItem = Notice & { already_sent: boolean; user_name: string };
-export type RunResult = { today: string; planned: number; sent: number; skipped: number; delivered: number; items: PreviewItem[]; drafts: DraftResult[] };
+export type RunResult = { today: string; planned: number; sent: number; skipped: number; delivered: number; items: PreviewItem[]; drafts: DraftResult[]; recurring: RecurringResult[] };
 
 let running = false;
 
@@ -108,11 +109,16 @@ export async function runAutoflow(opts: { now?: Date; dry?: boolean; config?: Au
   const now = opts.now ?? new Date();
   const today = jstDateString(now);
   const config = opts.config ?? await loadConfig();
-  const empty: RunResult = { today, planned: 0, sent: 0, skipped: 0, delivered: 0, items: [], drafts: [] };
-  if (!anyEnabled(config)) return empty;
+  const empty: RunResult = { today, planned: 0, sent: 0, skipped: 0, delivered: 0, items: [], drafts: [], recurring: [] };
   if (!opts.dry) { if (running) return empty; running = true; }
   try {
-    const notices = planNotices(await loadPlanInput(today, config));
+    // 定期の振込申請は、オートフローの流れがすべて OFF でも、登録があれば毎日作る。
+    // 作成でエラーが出ても、今日の通知は止めない（同じ日の再実行でまた試す）
+    let recurring: RecurringResult[] = [];
+    try { recurring = await generateRecurringPaymentRequests({ today, dry: opts.dry }); } catch (e) { console.error('[autoflow] recurring payments failed:', e); }
+    const enabled = anyEnabled(config);
+    if (!enabled && recurring.length === 0) return { ...empty, recurring };
+    const notices = enabled ? planNotices(await loadPlanInput(today, config)) : [];
     const ids = [...new Set(notices.map(n => n.user.id))];
     const names = new Map((ids.length === 0 ? [] : await prisma.users.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map(u => [u.id, u.name]));
     const sentBefore = notices.length === 0 ? [] : await prisma.autoflow_notices.findMany({
@@ -127,7 +133,7 @@ export async function runAutoflow(opts: { now?: Date; dry?: boolean; config?: Au
     if (config.fixed_pay.enabled) {
       try { drafts = await generateFixedDrafts({ today, dry: opts.dry }); } catch (e) { console.error('[autoflow] fixed-pay drafts failed:', e); }
     }
-    const result: RunResult = { today, planned: items.length, sent: 0, skipped: items.filter(i => i.already_sent).length, delivered: 0, items, drafts };
+    const result: RunResult = { today, planned: items.length, sent: 0, skipped: items.filter(i => i.already_sent).length, delivered: 0, items, drafts, recurring };
     if (opts.dry) return result;
 
     // 1通ずつ順に送る（Mattermost に一斉に投げない）。届かなかったものは、最後に管理者へまとめて知らせる
@@ -159,7 +165,8 @@ export async function runAutoflow(opts: { now?: Date; dry?: boolean; config?: Au
  */
 export async function runDaily(now = new Date()): Promise<RunResult | null> {
   const config = await loadConfig();
-  if (!anyEnabled(config)) return null; // 何も ON でない日は枠を取らない（あとで ON にしたら、その日のうちに動く）
+  // 何も ON でなく、定期の振込申請もなければ枠を取らない（あとで ON にしたら、その日のうちに動く）
+  if (!anyEnabled(config) && !(await hasActiveRecurringPaymentPlans())) return null;
   const today = jstDateString(now);
   try {
     await prisma.autoflow_runs.create({ data: { run_date: today } });
@@ -170,6 +177,6 @@ export async function runDaily(now = new Date()): Promise<RunResult | null> {
     await prisma.autoflow_runs.update({ where: { run_date: today }, data: { started_at: now } });
   }
   const result = await runAutoflow({ now, config });
-  await prisma.autoflow_runs.update({ where: { run_date: today }, data: { finished_at: new Date(), summary: JSON.stringify({ planned: result.planned, sent: result.sent, skipped: result.skipped, delivered: result.delivered, drafts: result.drafts.filter(d => d.status === 'new').length }) } });
+  await prisma.autoflow_runs.update({ where: { run_date: today }, data: { finished_at: new Date(), summary: JSON.stringify({ planned: result.planned, sent: result.sent, skipped: result.skipped, delivered: result.delivered, drafts: result.drafts.filter(d => d.status === 'new').length, recurring: result.recurring.filter(r => r.status === 'new').length }) } });
   return result;
 }

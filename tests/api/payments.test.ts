@@ -4,6 +4,7 @@ vi.mock('@/lib/db', () => ({
   prisma: {
     payment_vendors: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
     payment_requests: { findMany: vi.fn(), findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn() },
+    recurring_payment_plans: { count: vi.fn() },
     users: { count: vi.fn() },
   },
 }));
@@ -42,6 +43,7 @@ const patchBody = (o: object = {}) => ({ vendor_id: 'v1', title: '10月分外注
 beforeEach(() => {
   vi.resetAllMocks();
   (getActor as any).mockResolvedValue(actor());
+  (prisma.recurring_payment_plans.count as any).mockResolvedValue(0);
 });
 
 describe('取引先の表示', () => {
@@ -115,6 +117,16 @@ describe('取引先の登録・変更', () => {
     (prisma.payment_requests.count as any).mockResolvedValue(2);
     expect((await (await delVendor(json({}, 'DELETE'), ctx)).json()).deactivated).toBe(true);
     expect(prisma.payment_vendors.delete).not.toHaveBeenCalled();
+  });
+
+  it('定期登録に使われている取引先も削除せず無効にする', async () => {
+    (getActor as any).mockResolvedValue(actor('admin'));
+    (prisma.payment_vendors.findUnique as any).mockResolvedValue(vendorRow());
+    (prisma.payment_requests.count as any).mockResolvedValue(0);
+    (prisma.recurring_payment_plans.count as any).mockResolvedValue(1);
+    expect((await (await delVendor(json({}, 'DELETE'), ctx)).json()).deactivated).toBe(true);
+    expect(prisma.payment_vendors.delete).not.toHaveBeenCalled();
+    expect(prisma.payment_vendors.update).toHaveBeenCalledWith({ where: { id: 'p1' }, data: { is_active: false } });
   });
 });
 

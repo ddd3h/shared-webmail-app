@@ -9,7 +9,7 @@ import { AUTH, BASE_URL, PASSWORD, ROLES, USERS } from './helpers/constants';
 const WARM_PAGES = ['/calendar', '/work', '/expenses', '/trips', '/payments', '/contacts', '/notifications', '/scheduled', '/profile', '/threads', '/admin/settings'];
 const WARM_APIS = [
   '/api/work/me', '/api/work/settings', '/api/work/users', '/api/work/attendance', '/api/work/reports', '/api/work/payslips',
-  '/api/expenses', '/api/trips', '/api/trips/allowance-types', '/api/payments', '/api/payments/vendors', '/api/payments/export',
+  '/api/expenses', '/api/trips', '/api/trips/allowance-types', '/api/payments', '/api/payments/recurring', '/api/payments/vendors', '/api/payments/export',
   '/api/calendar/events?mailboxId=mb_team&from=2026-01-01T00:00:00Z&to=2026-01-02T00:00:00Z', '/api/mailboxes?mine=1', '/api/auth/session',
 ];
 

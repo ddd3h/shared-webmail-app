@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Notice, Stat, api, btn, btnPrimary, inp, yen, PanelSkeleton } from '@/components/work/ui';
 import { transferAmount } from '@/lib/payment';
 import VendorForm, { blankVendor } from './VendorForm';
+import RecurringPayments from './RecurringPayments';
 import { transferSlotFor } from '@/lib/transfer-days';
 import { RequestDetail, RequestHeader, todayJst, transferSlotText, type Request, type Summary, type Vendor } from './shared';
 import FilterBar from '@/components/mobile/FilterBar';
@@ -98,6 +99,7 @@ export default function MyPayments({ vendors, onVendorsChanged }: { vendors: Ven
         </div>
       )}
       <Notice msg={msg} />
+      <RecurringPayments vendors={vendors} />
       <FilterBar filters={FILTERS} value={filter} onChange={setFilter} action={{ label: '＋ 振込を申請', className: btnPrimary, onClick: () => { setForm(blank()); setFiles([]); } }} />
 
       <div className={`space-y-2 ${loaded ? 'tab-fade' : ''}`}>

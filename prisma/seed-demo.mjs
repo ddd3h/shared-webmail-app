@@ -52,6 +52,7 @@ async function reset() {
   await prisma.mailbox_permissions.deleteMany({ where: { mailbox_id: { startsWith: 'demo_' } } });
   await prisma.mailboxes.deleteMany({ where: { id: { startsWith: 'demo_' } } });
   await prisma.payment_requests.deleteMany({ where: { id: { startsWith: 'demo_' } } });
+  await prisma.recurring_payment_plans.deleteMany({ where: { user_id: { startsWith: 'demo_' } } });
   await prisma.payment_vendors.deleteMany({ where: { id: { startsWith: 'demo_' } } });
   await prisma.transfer_batches.deleteMany({ where: { id: { startsWith: 'demo_' } } });
   await prisma.eval_cycles.deleteMany({ where: { id: { startsWith: 'demo_' } } });

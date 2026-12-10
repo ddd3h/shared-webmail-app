@@ -84,6 +84,7 @@ export async function resetTrips() {
 }
 export async function resetPayments() {
   await db.payment_requests.deleteMany({});
+  await db.recurring_payment_plans.deleteMany({});
   await db.payment_vendors.deleteMany({});
 }
 // 全銀: batches, everybody's receiving account, the company header settings, and payment/payslip rows that point at batches
@@ -93,6 +94,7 @@ export async function resetTransfers() {
   await db.payslips.deleteMany({});
   await db.expense_claims.deleteMany({});
   await db.payment_requests.deleteMany({});
+  await db.recurring_payment_plans.deleteMany({});
   await db.payment_vendors.deleteMany({});
   await db.app_settings.deleteMany({ where: { key: { startsWith: 'ZENGIN_' } } });
 }

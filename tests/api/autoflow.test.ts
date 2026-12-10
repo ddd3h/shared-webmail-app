@@ -12,6 +12,8 @@ vi.mock('@/lib/db', () => ({
     fixed_pay_plans: { findMany: vi.fn() },
     pay_extras: { findMany: vi.fn() },
     payslips: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
+    recurring_payment_plans: { findMany: vi.fn(), count: vi.fn() },
+    payment_requests: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
   },
 }));
 vi.mock('@/lib/settings', () => ({
@@ -61,6 +63,11 @@ beforeEach(() => {
   db.payslips.findUnique.mockResolvedValue(null);
   db.payslips.findFirst.mockResolvedValue(null);
   db.payslips.create.mockResolvedValue({ id: 'slip1' });
+  db.recurring_payment_plans.findMany.mockResolvedValue([]);
+  db.recurring_payment_plans.count.mockResolvedValue(0);
+  db.payment_requests.findUnique.mockResolvedValue(null);
+  db.payment_requests.findFirst.mockResolvedValue(null);
+  db.payment_requests.create.mockResolvedValue({ id: 'pay1' });
 });
 
 describe('オートフローの設定API', () => {
@@ -240,6 +247,48 @@ describe('固定報酬の下書き（オートフローの一部）', () => {
   });
 });
 
+describe('定期の振込申請（オートフローの一部）', () => {
+  const plan = {
+    id: 'rp1', user_id: 'w1', vendor_id: 'v1', title: '事務所家賃', amount: 200000, deduction_amount: 0, fee: 0, fee_bearer: 'us',
+    description: null, due_day: 30, starts_month: '2026-10', ends_month: null, active: true,
+    user: { id: 'w1', name: '山田' }, vendor: { id: 'v1', name: '大家' },
+  };
+
+  it('流れがすべて OFF でも、支払期日の分を1件作る（承認待ち）', async () => {
+    db.recurring_payment_plans.findMany.mockResolvedValue([plan]);
+    const r = await runAutoflow({ now: NOW });
+    expect(r.recurring).toEqual([expect.objectContaining({ user_name: '山田', vendor_name: '大家', due_date: '2026-10-30', status: 'new' })]);
+    expect(db.payment_requests.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        user_id: 'w1', vendor_id: 'v1', title: '事務所家賃', amount: 200000, due_date: new Date('2026-10-30T00:00:00Z'),
+        auto_key: 'recurring:rp1:2026-10', recurring_plan_id: 'rp1',
+      }),
+    });
+  });
+
+  it('プレビュー(dry)では作らない。作った印があれば、その月は作り直さない', async () => {
+    db.recurring_payment_plans.findMany.mockResolvedValue([plan]);
+    const dry = await runAutoflow({ now: NOW, dry: true });
+    expect(dry.recurring[0].status).toBe('new');
+    expect(db.payment_requests.create).not.toHaveBeenCalled();
+
+    db.autoflow_notices.findFirst.mockResolvedValue({ id: 'claim' }); // 作ったあとに取り下げられた印
+    const r = await runAutoflow({ now: NOW });
+    expect(r.recurring[0].status).toBe('skipped');
+    expect(db.payment_requests.create).not.toHaveBeenCalled();
+  });
+
+  it('有効な定期登録があれば、流れが OFF でも毎日の枠を取って動く', async () => {
+    db.recurring_payment_plans.findMany.mockResolvedValue([plan]);
+    db.recurring_payment_plans.count.mockResolvedValue(1);
+    const r = await runDaily(NOW);
+    expect(r?.recurring[0].status).toBe('new');
+    expect(db.autoflow_runs.create).toHaveBeenCalledWith({ data: { run_date: '2026-10-30' } });
+    const summary = JSON.parse(db.autoflow_runs.update.mock.calls[0][0].data.summary);
+    expect(summary.recurring).toBe(1);
+  });
+});
+
 describe('実行・履歴のAPI', () => {
   it('経理・管理者以外は403で、何も送らない', async () => {
     (financeActor as any).mockResolvedValue(null);
@@ -258,10 +307,10 @@ describe('実行・履歴のAPI', () => {
     expect(logAudit).not.toHaveBeenCalled();
   });
 
-  it('履歴には、下書きを作った印（rule=fixed）を出さない', async () => {
+  it('履歴には、下書き・定期申請を作った印（rule=fixed / recurring_payment）を出さない', async () => {
     db.autoflow_notices.findMany.mockResolvedValue([]);
     await notices();
-    expect(db.autoflow_notices.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { rule: { not: 'fixed' } } }));
+    expect(db.autoflow_notices.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { rule: { notIn: ['fixed', 'recurring_payment'] } } }));
   });
 
   it('履歴は新しい順で、宛先の名前つき', async () => {
