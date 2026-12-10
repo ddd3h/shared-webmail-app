@@ -145,15 +145,17 @@ export function notifyTripSubmitted(tripId: string, resubmitted = false) {
   });
 }
 
-// Approved / rejected -> the applicant
-export function notifyTripReviewed(tripId: string, action: 'approve' | 'reject') {
+// Approved / rejected -> the applicant. `revoked` = an approval was taken back and the request is now rejected.
+export function notifyTripReviewed(tripId: string, action: 'approve' | 'reject', opts: { revoked?: boolean } = {}) {
   return safely('trip_reviewed', async () => {
     const t = await prisma.business_trips.findUnique({ where: { id: tripId }, include: { user: { select: { id: true, email: true } } } });
     if (!t) return;
     const what = `${mmText(t.destination, 60)}（${fmtDate(t.start_date)}〜${fmtDate(t.end_date)}）`;
     const msg = action === 'approve'
       ? `✅ **出張申請が承認されました**\n\n${what}\n出張中の経費は、経費申請でこの出張を選んで申請してください。\n\n${appUrl()}/trips`
-      : `❌ **出張申請が却下されました**\n\n${what}\n理由: ${mmText(t.review_comment || '(なし)', 300)}\n\n修正して再申請: ${appUrl()}/trips`;
+      : opts.revoked
+        ? `⚠️ **出張申請の承認が取り消されました（却下）**\n\n${what}\n理由: ${mmText(t.review_comment || '(なし)', 300)}\n\nこの出張に紐付いた経費はそのまま残ります。修正して再申請: ${appUrl()}/trips`
+        : `❌ **出張申請が却下されました**\n\n${what}\n理由: ${mmText(t.review_comment || '(なし)', 300)}\n\n修正して再申請: ${appUrl()}/trips`;
     await sendDirectMessage(t.user.id, t.user.email, msg, action === 'approve' ? 'trip_approved' : 'trip_rejected');
   });
 }

@@ -19,6 +19,7 @@ vi.mock('@/lib/org-server', () => ({
 vi.mock('@/lib/work-notify', () => ({ notifyTripSubmitted: vi.fn(), notifyTripReviewed: vi.fn() }));
 
 import { prisma } from '@/lib/db';
+import { logAudit } from '@/lib/audit';
 import { getActor } from '@/lib/work-auth';
 import { canReviewRequest } from '@/lib/org-server';
 import { notifyTripReviewed, notifyTripSubmitted } from '@/lib/work-notify';
@@ -147,6 +148,31 @@ describe('承認', () => {
     (prisma.business_trips.updateMany as any).mockResolvedValue({ count: 1 });
     expect((await act({ action: 'approve' })).status).toBe(200);
     expect(notifyTripReviewed).toHaveBeenCalledWith('t1', 'approve');
+  });
+
+  it('承認済みの出張は、承認を取り消して却下できる（理由必須）', async () => {
+    (getActor as any).mockResolvedValue(actor('admin'));
+    (prisma.business_trips.findUnique as any).mockResolvedValue(trip({ user_id: 'u2', status: 'approved' }));
+    (prisma.users.count as any).mockResolvedValue(2);
+    expect((await act({ action: 'reject' })).status).toBe(400);
+
+    (prisma.business_trips.updateMany as any).mockResolvedValue({ count: 1 });
+    expect((await act({ action: 'reject', comment: '承認を誤りました' })).status).toBe(200);
+    expect((prisma.business_trips.updateMany as any).mock.calls[0][0]).toMatchObject({
+      where: { id: 't1', status: { in: ['pending', 'approved'] } },
+      data: { status: 'rejected', review_comment: '承認を誤りました', reviewed_by_id: 'u1' },
+    });
+    expect(notifyTripReviewed).toHaveBeenCalledWith('t1', 'reject', { revoked: true });
+    expect((logAudit as any).mock.calls.at(-1)[0]).toMatchObject({
+      actionType: 'trip_reject_approved', targetId: 't1', metadata: { user_id: 'u2', previous_status: 'approved' },
+    });
+  });
+
+  it('取消済みなどの出張は、理由があっても却下できない', async () => {
+    (getActor as any).mockResolvedValue(actor('admin'));
+    (prisma.business_trips.findUnique as any).mockResolvedValue(trip({ user_id: 'u2', status: 'cancelled' }));
+    expect((await act({ action: 'reject', comment: 'x' })).status).toBe(409);
+    expect(prisma.business_trips.updateMany).not.toHaveBeenCalled();
   });
 });
 

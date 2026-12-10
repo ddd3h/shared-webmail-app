@@ -184,6 +184,21 @@ test.describe('出張の承認フロー（API）', () => {
     expect((await review(await as('admin'), id, { action: 'approve' })).status()).toBe(200);
   });
 
+  test('承認済みの出張は、承認者が承認を取り消して却下できる（理由必須）。申請者は修正して再申請できる', async ({ as }) => {
+    const id = await mk(as);
+    await review(await as('admin'), id, { action: 'approve' });
+    expect((await review(await as('admin'), id, { action: 'reject' })).status()).toBe(400);
+    expect((await review(await as('admin'), id, { action: 'reject', comment: '承認を誤りました' })).status()).toBe(200);
+    expect(await db.business_trips.findUnique({ where: { id } })).toMatchObject({
+      status: 'rejected', review_comment: '承認を誤りました', reviewed_by_id: USERS.admin.id,
+    });
+    expect(await db.audit_logs.count({ where: { action_type: 'trip_reject_approved', target_id: id } })).toBe(1);
+
+    const edit = await (await as('sato')).patch(`/api/trips/${id}`, { data: body({ start_date: addDays(today(), 20), end_date: addDays(today(), 21) }) });
+    expect(edit.status()).toBe(200);
+    expect(await db.business_trips.findUnique({ where: { id } })).toMatchObject({ status: 'pending', review_comment: null });
+  });
+
   test('承認済みの出張は本人が取り消せるが、取消済みは再び取り消せない', async ({ as }) => {
     const id = await mk(as);
     await review(await as('admin'), id, { action: 'approve' });
@@ -476,6 +491,23 @@ test.describe('出張の承認・手当の設定（管理者の画面）', () =>
     await card.getByRole('button', { name: '承認', exact: true }).click();
     await expect(page.getByText('承認しました')).toBeVisible();
     expect((await db.business_trips.findUnique({ where: { id: t.id } }))!.status).toBe('approved');
+  });
+
+  test('承認済みの出張は、承認を取り消して却下できる', async ({ page }) => {
+    const t = await makeTrip({ role: 'sato', status: 'approved', destination: '承認取消の出張' });
+    await page.goto('/trips');
+    await page.getByRole('button', { name: '承認', exact: true }).click();
+    await page.getByRole('button', { name: '承認済', exact: true }).click();
+    const card = page.locator('div.rounded-xl', { hasText: '承認取消の出張' });
+    await card.getByRole('button', { name: /承認取消の出張/ }).click();
+    await card.getByRole('button', { name: '承認を取り消して却下…' }).click();
+    const dialog = page.locator('div.fixed');
+    await expect(dialog.getByText('承認済みの出張を却下に戻します')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: '承認を取り消して却下する' })).toBeDisabled();
+    await dialog.locator('textarea').fill('承認を誤りました');
+    await dialog.getByRole('button', { name: '承認を取り消して却下する' }).click();
+    await expect(page.getByText('承認を取り消して却下しました')).toBeVisible();
+    expect(await db.business_trips.findUnique({ where: { id: t.id } })).toMatchObject({ status: 'rejected', review_comment: '承認を誤りました' });
   });
 
   test('却下は理由が必要で、入力するまで押せない', async ({ page }) => {

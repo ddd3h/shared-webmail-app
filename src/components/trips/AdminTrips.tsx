@@ -13,7 +13,7 @@ export default function AdminTrips({ meId, types, canReview = true }: { meId: st
   const [loaded, setLoaded] = useState(false);   // the first answer has arrived (until then: a placeholder, not "nothing here")
   const [pending, setPending] = useState(0);
   const [open, setOpen] = useState<string | null>(null);
-  const [reject, setReject] = useState<{ id: string; comment: string } | null>(null);
+  const [reject, setReject] = useState<{ id: string; comment: string; fromApproved?: boolean } | null>(null);
   const [adjust, setAdjust] = useState<TripDraft | null>(null);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const seq = useRef(0);
@@ -37,7 +37,7 @@ export default function AdminTrips({ meId, types, canReview = true }: { meId: st
   async function doReject() {
     if (!reject) return;
     const res = await api(`/api/trips/${reject.id}/review`, 'POST', { action: 'reject', comment: reject.comment });
-    if (res.ok) { setReject(null); flash('success', '却下しました'); load(); } else flash('error', '却下にはコメントが必要です');
+    if (res.ok) { setReject(null); flash('success', reject.fromApproved ? '承認を取り消して却下しました' : '却下しました'); load(); } else flash('error', '却下にはコメントが必要です');
   }
 
   const totalPending = items.filter(t => t.status === 'pending').reduce((s, t) => s + t.allowance_total, 0);
@@ -71,6 +71,9 @@ export default function AdminTrips({ meId, types, canReview = true }: { meId: st
                     </>
                   )}
                   {(t.status === 'pending' || t.status === 'approved') && <button className={btn} onClick={() => setAdjust(draftFromTrip(t))}>手当を調整</button>}
+                  {t.status === 'approved' && canReview && (
+                    <button className={btn} onClick={() => setReject({ id: t.id, comment: '', fromApproved: true })}>承認を取り消して却下…</button>
+                  )}
                   {t.status === 'pending' && canReview && t.user.id === meId && <span className="text-xs text-amber-600">自分の申請です（管理者が複数いる場合は他の管理者が承認します）</span>}
                 </div>
               </div>
@@ -80,10 +83,14 @@ export default function AdminTrips({ meId, types, canReview = true }: { meId: st
       </div>
 
       {reject && (
-        <Modal title="出張申請を却下" onClose={() => setReject(null)}>
+        <Modal title={reject.fromApproved ? '承認を取り消して却下' : '出張申請を却下'} onClose={() => setReject(null)}>
+          {reject.fromApproved && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-700">承認済みの出張を却下に戻します。申請者に理由が表示されます。紐付いた経費はそのまま残ります。</p>}
           <label className="text-xs text-gray-600">理由（申請者に表示されます）</label>
           <textarea className={inp} rows={3} value={reject.comment} onChange={e => setReject({ ...reject, comment: e.target.value })} placeholder="例: 日程を調整してください" />
-          <div className="flex justify-end gap-2 pt-4"><button className={btn} onClick={() => setReject(null)}>閉じる</button><button className={btnPrimary} disabled={!reject.comment.trim()} onClick={doReject}>却下する</button></div>
+          <div className="flex justify-end gap-2 pt-4">
+            <button className={btn} onClick={() => setReject(null)}>閉じる</button>
+            <button className={btnPrimary} disabled={!reject.comment.trim()} onClick={doReject}>{reject.fromApproved ? '承認を取り消して却下する' : '却下する'}</button>
+          </div>
         </Modal>
       )}
       {adjust && <TripForm initial={adjust} types={types} allowancesOnly onClose={() => setAdjust(null)} onSaved={m => { setAdjust(null); flash('success', m); load(); }} />}
