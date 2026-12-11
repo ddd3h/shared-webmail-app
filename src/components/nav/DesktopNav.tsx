@@ -8,6 +8,7 @@ import { logout, type NavUser } from './useNavUser';
 import CountBadge from './CountBadge';
 import { useNotificationCount } from '@/hooks/useNotificationCount';
 import UserAvatar from '@/components/UserAvatar';
+import { APP_VERSION } from '@/lib/app-version';
 
 const Chevron = () => <svg className="w-3.5 h-3.5 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>;
 
@@ -84,6 +85,7 @@ export default function DesktopNav({ user }: { user: NavUser }) {
                 <Icon d={iconPath('logout')} />ログアウト
               </button>
             </div>
+            {APP_VERSION && <div className="px-3 pt-2 pb-1 text-[11px] text-gray-400">v{APP_VERSION}</div>}
           </Dropdown>
         </div>
       </div>

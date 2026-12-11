@@ -7,6 +7,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+# The .git directory is not part of the Docker context, so the version cannot be read from tags here.
+# Pass it explicitly: docker build --build-arg APP_VERSION=v6.0.180 .
+ARG APP_VERSION=""
+ENV APP_VERSION=$APP_VERSION
 RUN npx prisma generate && npm run build
 
 FROM build AS runner

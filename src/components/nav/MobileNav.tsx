@@ -7,6 +7,7 @@ import { ACCOUNT_ITEMS, ADMIN_ITEM, APPROVALS_ITEM, NOTIFICATIONS_ITEM, TODO_ITE
 import { logout, type NavUser } from './useNavUser';
 import CountBadge from './CountBadge';
 import { useNotificationCount } from '@/hooks/useNotificationCount';
+import { APP_VERSION } from '@/lib/app-version';
 
 const SHEET_MS = 280;
 const SWIPE_CLOSE_PX = 80;
@@ -115,6 +116,7 @@ export default function MobileNav({ user }: { user: NavUser }) {
                 <button onClick={logout} className="flex items-center gap-3 w-full px-3 py-3 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50 transition-colors">
                   <Icon d={iconPath('logout')} />ログアウト
                 </button>
+                {APP_VERSION && <p className="px-3 pt-2 pb-1 text-center text-[11px] text-gray-400">v{APP_VERSION}</p>}
               </div>
             </div>
           </div>

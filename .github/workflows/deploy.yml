@@ -20,6 +20,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The UI version is vX.Y.Z, where Z is the number of commits since the latest vX.Y tag.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:

@@ -1,4 +1,8 @@
 const path = require('path');
+const { detectAppVersion } = require('./scripts/lib/app-version.cjs');
+
+// vX.Y comes from the latest tag, Z from the commits since it (see scripts/lib/app-version.cjs).
+const APP_VERSION = detectAppVersion({ dir: __dirname });
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -83,6 +87,9 @@ const nextConfig = {
 
   // Suppress server identity disclosure
   poweredByHeader: false,
+
+  // Baked into the browser bundle at build time: the version the UI shows.
+  env: APP_VERSION ? { NEXT_PUBLIC_APP_VERSION: APP_VERSION } : {},
 
   // Caching model of Next.js 16: nothing is cached unless the code says so ("use cache" + cacheLife / cacheTag).
   cacheComponents: true,
