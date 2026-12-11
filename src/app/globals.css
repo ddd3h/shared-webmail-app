@@ -124,7 +124,10 @@
 @layer base {
   html {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    /* The mail list changes height when its tab changes. Keep the scrollbar's width reserved so the page
+       width (and the centered 個人メール/共有メール segment) does not shift when the bar appears/disappears. */
     scrollbar-gutter: stable;
+    overflow-y: scroll;
   }
 
   body {

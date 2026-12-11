@@ -584,6 +584,9 @@ function ThreadList() {
   }
 
   function switchView(view: 'personal' | 'team') {
+    // A shorter list would make the browser clamp the scroll position after the switch and
+    // move the segment control at the top. Start the new view at the top instead.
+    window.scrollTo(0, 0);
     setViewCookie(view);
     setMailboxView(view);
     setMailboxFilter('');
@@ -597,6 +600,9 @@ function ThreadList() {
   }
 
   function switchTab(newTab: string) {
+    // Same as switchView: do not let the page height change pull the tabs and the segment
+    // control around while the new list loads.
+    window.scrollTo(0, 0);
     setTab(newTab);
     setCursorStack([]);
     resetFilters();
