@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Browser, Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { AUTH, MAILBOX_ID } from './helpers/constants';
 import { db } from './helpers/db';
@@ -46,6 +46,22 @@ async function openThread(page: Page, id: string, subject: string) {
   await expect.poll(async () => (await bodyMetrics(page))?.height ?? 0).toBeGreaterThan(0);
 }
 
+// The same page/component, but with the phone viewport and the mobile layout (dates move, header collapses).
+async function openMobileThread(browser: Browser, id: string, subject: string) {
+  const ctx = await browser.newContext({
+    storageState: AUTH.sato,
+    viewport: { width: 393, height: 851 },
+    isMobile: true,
+    hasTouch: true,
+    locale: 'ja-JP',
+  });
+  const page = await ctx.newPage();
+  await page.goto(`/threads/${id}`);
+  await expect(page.getByRole('heading', { name: subject })).toBeVisible();
+  await expect.poll(async () => (await bodyMetrics(page))?.height ?? 0).toBeGreaterThan(0);
+  return { ctx, page };
+}
+
 test.beforeAll(async () => {
   await db.messages.deleteMany({}); await db.threads.deleteMany({});
 });
@@ -84,4 +100,32 @@ test('長いHTMLメールは今までどおり全文の高さになる', async (
   const m = (await bodyMetrics(page))!;
   expect(m.height).toBeGreaterThan(500);
   expect(m.height).toBeGreaterThanOrEqual(m.rootScrollHeight);
+});
+
+test('スマホ幅でも、短いHTMLメールの下に大きな空白を残さない', async ({ browser }) => {
+  const subject = 'スマホ幅の短いHTMLメール';
+  const id = await createThread(subject, null, '<div>一行目です。</div><div>二行目です。</div>');
+  const { ctx, page } = await openMobileThread(browser, id, subject);
+  try {
+    const m = (await bodyMetrics(page))!;
+    // iframe の既定高さ 150px のままにならず、本文の高さに合っていること
+    expect(m.height, JSON.stringify(m)).toBeLessThan(120);
+    expect(m.height).toBeGreaterThanOrEqual(m.rootScrollHeight);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('スマホ幅でも、p の下マージンがあるメールで最後の行を切らない', async ({ browser }) => {
+  const subject = 'スマホ幅の段落HTMLメール';
+  const id = await createThread(subject, null, '<p>一行目です。</p><p>二行目です。</p>');
+  const { ctx, page } = await openMobileThread(browser, id, subject);
+  try {
+    const m = (await bodyMetrics(page))!;
+    expect(m.height, JSON.stringify(m)).toBeLessThan(150);
+    expect(m.height).toBeGreaterThanOrEqual(m.rootScrollHeight);
+    expect(m.lastBottom!).toBeLessThanOrEqual(m.clientHeight);
+  } finally {
+    await ctx.close();
+  }
 });
