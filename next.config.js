@@ -89,6 +89,8 @@ const nextConfig = {
   partialPrefetching: true,
 
   experimental: {
+    // keep the security upgrade reminder on for this app
+    agentUpgrade: 'security',
     // proxy.ts buffers every request body, capped at 10MB by default — over that
     // the body is silently truncated and req.formData() throws. Attachment
     // uploads allow 10 files × 10MB (see src/lib/attachment-limits.ts), so the

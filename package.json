@@ -52,7 +52,7 @@
     "lightweight-charts": "^5.2.1",
     "mailparser": "^3.12.4",
     "natural": "^8.2.3",
-    "next": "^16.4.3",
+    "next": "^16.5.1",
     "nodemailer": "^10.2.1",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
