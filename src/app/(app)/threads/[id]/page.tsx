@@ -157,8 +157,23 @@ ${quoteHideStyle}
             const iframe = e.currentTarget;
             const doc = iframe.contentDocument;
             if (doc) {
-              const h = Math.max(doc.body.scrollHeight, doc.documentElement.scrollHeight);
-              iframe.style.height = h + 'px';
+              // The iframe keeps the browser's default 150px height until we size it, and
+              // documentElement.scrollHeight is never smaller than the iframe viewport. Collapse it
+              // once so the measurement is the mail's own height (margins included) and a short
+              // mail does not keep a large empty area below it.
+              const resize = () => {
+                const body = doc.body;
+                if (!body) return;
+                iframe.style.height = '0px';
+                iframe.style.height = Math.max(doc.documentElement.scrollHeight, body.scrollHeight) + 'px';
+              };
+              resize();
+              // many mails carry images without width/height, so the height is only final once they arrive
+              for (const img of Array.from(doc.images)) {
+                if (img.complete) continue;
+                img.addEventListener('load', resize, { once: true });
+                img.addEventListener('error', resize, { once: true });
+              }
               doc.addEventListener('click', (ev) => {
                 const a = (ev.target as HTMLElement)?.closest?.('a[href^="mailto:"]') as HTMLAnchorElement | null;
                 if (a) {
