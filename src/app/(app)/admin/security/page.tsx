@@ -2,6 +2,7 @@
 import FoldCard from '@/components/mobile/FoldCard';
 import { useCallback, useEffect, useState } from 'react';
 import BlocksPanel from '@/components/security/BlocksPanel';
+import IncidentPanel from '@/components/security/IncidentPanel';
 import LoginHistoryPanel from '@/components/security/LoginHistoryPanel';
 import PeoplePanel from '@/components/security/PeoplePanel';
 import PolicyPanel from '@/components/security/PolicyPanel';
@@ -86,6 +87,7 @@ const TABS = [
   { k: 'accounts', l: 'アカウントと端末' },
   { k: 'history', l: 'ログイン履歴' },
   { k: 'access', l: 'アクセスの条件' },
+  { k: 'incident', l: 'インシデント' },
 ] as const;
 type Tab = typeof TABS[number]['k'];
 
@@ -97,18 +99,21 @@ export default function SecurityAdminPage() {
 
   return (
     <div className="space-y-5">
-      <div><h1 className="text-xl font-bold text-gray-900">セキュリティ</h1><p className="hidden md:block text-xs text-gray-500 mt-0.5">ログインの状況、不審なアクセスの検知、アクセスの条件（システム管理者だけが見られます）</p></div>
+      <div><h1 className="text-xl font-bold text-gray-900">セキュリティ</h1><p className="hidden md:block text-xs text-gray-500 mt-0.5">ログインの状況、不審なアクセスの検知、アクセスの条件、インシデントの報告（システム管理者だけが見られます）</p></div>
       <div role="tablist" aria-label="セキュリティの項目" className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map(t => (
-          <button key={t.k} role="tab" aria-selected={tab === t.k} onClick={() => choose(t.k)}
+          <button key={t.k} id={`tab-${t.k}`} role="tab" aria-selected={tab === t.k} aria-controls={`panel-${t.k}`} onClick={() => choose(t.k)}
             className={`shrink-0 flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium ${tab === t.k ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-800'}`}>{t.l}</button>
         ))}
       </div>
       {/* only the selected tab is on the page, so only its data is asked for */}
-      {tab === 'overview' && <OverviewTab />}
-      {tab === 'accounts' && <AccountsTab />}
-      {tab === 'history' && <LoginHistoryPanel />}
-      {tab === 'access' && <PolicyPanel />}
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+        {tab === 'overview' && <OverviewTab />}
+        {tab === 'accounts' && <AccountsTab />}
+        {tab === 'history' && <LoginHistoryPanel />}
+        {tab === 'access' && <PolicyPanel />}
+        {tab === 'incident' && <IncidentPanel />}
+      </div>
     </div>
   );
 }

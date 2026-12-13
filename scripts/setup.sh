@@ -259,10 +259,11 @@ read -rp "  Mattermost URL（任意・空でスキップ）: " MM_URL
 read -rsp "  Mattermost Bot Token（任意）: " MM_TOKEN; echo
 read -rp "  Mattermost デフォルトチャンネルID（任意）: " MM_CHANNEL
 
-# 管理者通知メール (DoS検知など)
+# 管理者通知メール (DoS検知・セキュリティインシデント通知など)
 echo ""
-info "--- 管理者通知メール (DoS攻撃検知時のアラート) ---"
+info "--- 管理者通知メール (DoS検知・セキュリティインシデントの通知) ---"
 info "未設定の場合は通知メールを送信しません"
+info "セキュリティインシデントの報告メールと、重大なセキュリティイベントの自動アラートにも使います"
 read -rp "  通知SMTPホスト（任意・空でスキップ）: " NOTIFY_SMTP_HOST
 if [[ -n "$NOTIFY_SMTP_HOST" ]]; then
   read -rp "  通知SMTPポート [587]: " NOTIFY_SMTP_PORT
@@ -273,7 +274,7 @@ if [[ -n "$NOTIFY_SMTP_HOST" ]]; then
   read -rsp "  通知SMTPパスワード: " NOTIFY_SMTP_PASS; echo
   read -rp "  送信元アドレス [noreply@${APP_URL##*/}]: " NOTIFY_FROM_EMAIL
   NOTIFY_FROM_EMAIL="${NOTIFY_FROM_EMAIL:-noreply@example.com}"
-  read -rp "  管理者宛先メールアドレス: " NOTIFY_ADMIN_EMAIL
+  read -rp "  管理者宛先メールアドレス（複数はカンマ区切り）: " NOTIFY_ADMIN_EMAIL
 fi
 
 ENV_FILE="${APP_DIR}/.env"
@@ -338,7 +339,7 @@ MATTERMOST_BASE_URL="${MM_URL:-}"
 MATTERMOST_BOT_TOKEN="${MM_TOKEN:-}"
 MATTERMOST_DEFAULT_CHANNEL_ID="${MM_CHANNEL:-}"
 
-# ---- 管理者通知メール (DoS検知など - 任意) ----
+# ---- 管理者通知メール (DoS検知・セキュリティインシデント・重大イベントの自動通知 - 任意) ----
 NOTIFY_SMTP_HOST="${NOTIFY_SMTP_HOST:-}"
 NOTIFY_SMTP_PORT="${NOTIFY_SMTP_PORT:-587}"
 NOTIFY_SMTP_SECURE="${NOTIFY_SMTP_SECURE:-false}"

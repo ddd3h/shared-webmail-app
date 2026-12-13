@@ -39,6 +39,14 @@
 | `MATTERMOST_PREVIEW_SECRET` | - | プレビューURLの署名鍵。未設定なら`SESSION_SECRET`から用途別に派生。変更すると既存のプレビューURLは無効 | `src/lib/mattermost-preview.ts` | ✅ |
 | `NEXT_PUBLIC_APP_URL` | △ | アプリのベースURL（Push通知URLの生成等） | 要確認 | いいえ |
 | `CRON_SECRET` | △ | `/api/cron/sync` の認証トークン | `src/app/api/cron/sync/route.ts` | ✅ |
+| `NOTIFY_SMTP_HOST` | △ | 管理者通知メールのSMTPホスト。セキュリティインシデントの報告と重大イベントの自動アラートに使う。未設定なら通知メールを送らない | `src/lib/notify-mail.ts` | いいえ |
+| `NOTIFY_SMTP_PORT` | - | 管理者通知メールのSMTPポート（既定 587） | `src/lib/notify-mail.ts` | いいえ |
+| `NOTIFY_SMTP_SECURE` | - | `true` でSSL/TLS（ポート465など） | `src/lib/notify-mail.ts` | いいえ |
+| `NOTIFY_SMTP_USER` | △ | 管理者通知メールのSMTPユーザー名 | `src/lib/notify-mail.ts` | いいえ |
+| `NOTIFY_SMTP_PASS` | △ | 管理者通知メールのSMTPパスワード | `src/lib/notify-mail.ts` | ✅ |
+| `NOTIFY_FROM_EMAIL` | - | 通知メールの送信元アドレス（未設定なら `NOTIFY_SMTP_USER`） | `src/lib/notify-mail.ts` | いいえ |
+| `NOTIFY_ADMIN_EMAIL` | △ | 通知先の管理者アドレス。カンマ区切りで複数指定可。インシデント報告・重大イベントのアラートの宛先 | `src/lib/notify-mail.ts`, `src/lib/security-alert.ts`, `src/lib/security-incident.ts`, `src/lib/lockdown.ts`, `src/lib/reachability.ts` | いいえ |
+| `NOTIFY_DISABLED` | - | `1` で通知メールを送らない（テスト・緊急停止用）。イベントの記録は続く | `src/lib/notify-mail.ts` | いいえ |
 | `EMBEDDING_PROVIDER` / `EMBEDDING_API_URL` / `EMBEDDING_API_KEY` / `EMBEDDING_MODEL` / `EMBEDDING_DIMENSIONS` / `EMBEDDING_CACHE_DIR` / `EMBEDDING_LOCAL_ONLY` / `EMBEDDING_MIN_SCORE` | △ | 意味検索（Embedding）。`EMBEDDING_PROVIDER=local`（サーバー内のモデル）か `EMBEDDING_API_URL`（外部サービス）のどちらも無ければ機能ごと無効（詳しくは [30_semantic_search.md](30_semantic_search.md)） | `src/lib/embedding.ts`, `src/lib/semantic-search.ts` | いいえ |
 | `BOT_BLOCK` / `BOT_ALLOW_UA` | △ | ロボット遮断を全体で止める（`off`）／例外にする User-Agent の一部。詳しくは [24_security.md](24_security.md) | `src/lib/bot-guard.ts` | いいえ |
 | `SLOW_REQUEST_MS` | - | これ以上かかったリクエストを `[slow] GET /api/threads 200 1235ms` の形で1行ログに出す（既定 500、`0` で無効）。クエリ文字列は残さず、IDは `:id` にまとめる。遅い画面の特定用（`pm2 logs shared-webmail-app \| grep '\[slow\]'`） | `src/lib/slow-requests.ts` | いいえ |
@@ -142,6 +150,30 @@ Vercel Crons の場合は `vercel.json` で:
   "crons": [{ "path": "/api/cron/sync", "schedule": "*/5 * * * *" }]
 }
 ```
+
+---
+
+### `NOTIFY_SMTP_HOST` / `NOTIFY_SMTP_PORT` / `NOTIFY_SMTP_SECURE` / `NOTIFY_SMTP_USER` / `NOTIFY_SMTP_PASS` / `NOTIFY_FROM_EMAIL` / `NOTIFY_ADMIN_EMAIL` / `NOTIFY_DISABLED`
+
+```env
+NOTIFY_SMTP_HOST="smtp.example.com"
+NOTIFY_SMTP_PORT="587"
+NOTIFY_SMTP_SECURE="false"
+NOTIFY_SMTP_USER="noreply@example.com"
+NOTIFY_SMTP_PASS="********"
+NOTIFY_FROM_EMAIL="noreply@example.com"
+# 複数の宛先はカンマ区切り
+NOTIFY_ADMIN_EMAIL="admin@example.com,security@example.com"
+```
+
+- 管理者への通知メール（DoS検知・セキュリティインシデントの報告・重大なセキュリティイベントの自動アラート）に使う専用のSMTP設定。メールの送受信に使うアカウントとは別でよい。
+- `NOTIFY_SMTP_HOST`・`NOTIFY_SMTP_USER`・`NOTIFY_SMTP_PASS`・`NOTIFY_ADMIN_EMAIL` のどれかが空なら、通知メールは送信しない（アプリはそのまま動く）。
+- `NOTIFY_SMTP_PORT` の既定は `587`。`NOTIFY_SMTP_SECURE=true` でSSL/TLS（ポート465など）。`false` のときは **STARTTLSを必須**にし、TLS 1.2以上を使う（平文で認証情報を送らない）。
+- `NOTIFY_FROM_EMAIL` が空なら `NOTIFY_SMTP_USER` を送信元にする。
+- `NOTIFY_ADMIN_EMAIL` は通知先。**カンマ区切り**で複数指定できる。管理画面（`/admin/settings`）の「管理者通知設定 (SMTP)」からも変更でき、`/admin/security#incident` の「テストメールを送信」で確認できる。
+- 管理画面で保存した値（`app_settings`）を優先し、まだ保存していない項目は `.env` を使う。管理画面から保存した値は `.env` にも書き込まれ、実行中のプロセスにも即時反映される（再起動不要）。
+- `NOTIFY_DISABLED=1` で通知メールを一時的に止められる（テスト・緊急停止用。イベントの記録は続く）。
+- 詳しくは [24_security.md](24_security.md) の「8. セキュリティインシデントの通知」を参照。
 
 ---
 

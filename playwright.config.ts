@@ -66,6 +66,16 @@ export default defineConfig({
       EMBEDDING_API_URL: `${MM_URL}/v1`,
       EMBEDDING_MODEL: 'e2e-concepts',
       CRON_SECRET: 'e2e-cron-secret-0123456789',
+      // The specs trigger sweeps, lockouts and other critical events. Never let the test server send
+      // real notification mail (the notification API tests mock sendNotificationEmail instead).
+      NOTIFY_DISABLED: '1',
+      NOTIFY_SMTP_HOST: '',
+      NOTIFY_SMTP_PORT: '',
+      NOTIFY_SMTP_SECURE: '',
+      NOTIFY_SMTP_USER: '',
+      NOTIFY_SMTP_PASS: '',
+      NOTIFY_FROM_EMAIL: '',
+      NOTIFY_ADMIN_EMAIL: '',
       // the API clients of the specs introduce themselves as "Playwright/…" and the browsers that specs open by hand as
       // "HeadlessChrome"; the bot specs send their own User-Agent
       BOT_ALLOW_UA: 'Playwright/,HeadlessChrome',

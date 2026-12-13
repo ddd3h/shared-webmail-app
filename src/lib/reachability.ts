@@ -236,7 +236,7 @@ export async function checkReachability(ips: (string | null | undefined)[]): Pro
         targets: summary.targets.map(t => ({ ip: t.ip, openPorts: t.openPorts, requests: t.requests, answered: t.answered, errors: t.errors })),
       },
     });
-    if (!process.env.NOTIFY_ADMIN_EMAIL || !process.env.NOTIFY_SMTP_HOST) console.error('[reachability] NOTIFY_* is not set: no mail can be sent about the reachability check');
+    // sendNotificationEmail() reports "not configured" on its own; the settings may live in app_settings, not only .env.
     await sendNotificationEmail(`[確認] 接続元 ${summary.addresses}件の応答を確認しました`, summaryMail(summary))
       .catch(e => console.error('[reachability] mail failed:', e?.message));
     return summary;

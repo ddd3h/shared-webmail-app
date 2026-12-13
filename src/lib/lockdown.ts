@@ -98,7 +98,7 @@ export async function engageLockdown(why: { fails: number; ips: number; windowSe
     await prisma.app_settings.upsert({ where: { key: LOCKDOWN_KEY }, create: { key: LOCKDOWN_KEY, value }, update: { value } });
   } catch (e) { console.error('[lockdown] could not save the state', e); }
   await recordSecurityEvent({ type: 'lockdown_engaged', severity: 'alert', ip: lastIp, detail: why });
-  if (!process.env.NOTIFY_ADMIN_EMAIL || !process.env.NOTIFY_SMTP_HOST) console.error('[lockdown] NOTIFY_* is not set: no mail can be sent about this lockdown');
+  // sendNotificationEmail() reports "not configured" on its own; the settings may live in app_settings, not only .env.
   const when = at.toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' });
   const html = `<div style="font-family:sans-serif;max-width:560px">
 <h2 style="color:#b91c1c">🚨 シャットアウトしました（すべての接続を遮断中）</h2>
@@ -117,6 +117,24 @@ export async function engageLockdown(why: { fails: number; ips: number; windowSe
   // by the check (REACHABILITY=off turns it off).
   const targets = [...meter().recentIps(), lastIp];
   void checkReachability(targets).catch(e => console.error('[reachability]', e));
+}
+
+/** Manual shutdown from the incident screen. Unlike engageLockdown it does not send the "too many failed logins"
+ *  mail: the incident report itself is the mail. Returns whether this call turned it on. */
+export async function engageManualLockdown(actorId: string, reason: string): Promise<{ engaged: boolean; alreadyOn: boolean }> {
+  if (await isLockedDown()) return { engaged: false, alreadyOn: true };
+  g.__lockdown = { on: true, at: Date.now() }; // shut at once; the DB write follows
+  const at = new Date();
+  const value = JSON.stringify({ at: at.toISOString(), manual: true, by: actorId, reason });
+  try {
+    await prisma.app_settings.upsert({ where: { key: LOCKDOWN_KEY }, create: { key: LOCKDOWN_KEY, value }, update: { value } });
+  } catch (e) {
+    // The DB row is the durable state. Do not report success: the route puts this in containment_errors.
+    console.error('[lockdown] could not save the manual state', e);
+    return { engaged: false, alreadyOn: false };
+  }
+  await recordSecurityEvent({ type: 'lockdown_engaged', severity: 'alert', userId: actorId, detail: { manual: true, reason } });
+  return { engaged: true, alreadyOn: false };
 }
 
 /** Called for every failed or refused login. Shuts the app when the window of failures is over a limit. */

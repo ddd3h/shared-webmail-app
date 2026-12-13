@@ -8,13 +8,13 @@
 | ユーザー | `/admin/users` | アカウントの追加・変更・削除 |
 | メールアカウント | `/admin/mailboxes` | 個人・チームのメールと、見られる人の権限 |
 | 迷惑メール | `/admin/spam` | 拒否・許可するアドレス、自動判定の学習データ |
-| セキュリティ | `/admin/security` | 下の4項目 |
+| セキュリティ | `/admin/security` | 下の5項目 |
 | 運用ログ | `/admin/operations` | メール接続のエラー、通知の失敗、監査ログ |
 
 - 以前は「管理」と「セキュリティ」が別のメニューで、巨大な1画面（`/admin/settings`）に全部が入っていました。画面ごとのファイルに分け（`src/components/admin/AdminSettings.tsx` が `tab` で出し分け）、**開いた画面に必要なデータだけ**を読みます。
 - メニューの別項目だった「セキュリティ」はなくなり、管理の中の画面になりました。個人のパスワード・パスキー・2段階認証・自分のログイン履歴は、これまでどおり**プロフィール**にあります（本人が自分で管理するため）。
 
-## セキュリティの4項目（`#overview` `#accounts` `#history` `#access`）
+## セキュリティの5項目（`#overview` `#accounts` `#history` `#access` `#incident`）
 
 | 項目 | 内容 | 読むAPI |
 |---|---|---|
@@ -22,6 +22,7 @@
 | アカウントと端末 | ロック中のアカウント、ログイン方法（2段階認証・パスキー）、**ログイン中の端末**（遮断できる） | `GET /api/admin/security/people`・`GET /api/admin/sessions` |
 | ログイン履歴 | 検索（メール・IP・組織・場所）、「失敗だけ」、50件ずつ「もっと見る」 | `GET /api/admin/login-logs?q=&failed=1&before=` |
 | アクセスの条件 | 許可ネットワーク・国、2段階認証、ロボット遮断、アプリのログイン維持、セッションの最長日数 | `GET/PUT /api/admin/security/policy` |
+| インシデント | 不正アクセス・個人情報漏洩などの報告、管理者へのメール通知、全端末ログアウト／シャットアウト、直近の報告 | `GET/POST /api/admin/security/incident`・`POST /api/admin/security/incident/test` |
 
 選んだ項目だけが画面に出るので、その項目のデータだけを取りに行きます。`/admin/security#access` のようにリンクで直接開けます。
 

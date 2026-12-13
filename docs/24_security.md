@@ -217,6 +217,63 @@ curl -sS -A 'Slackbot-LinkExpanding 1.0' -D - -o /dev/null 'https://mail.example
 ### 導入時の注意
 ルールを有効にすると、パスキーを持たない既存ユーザーは**次のパスワードログインで2段階認証の設定を求められます**。
 
+## 8. セキュリティインシデントの通知
+
+`/admin/security` の「インシデント」タブから、管理者がセキュリティインシデントを報告できます。あわせて、重大なセキュリティイベントは自動でメール通知します。どちらも既存の `NOTIFY_*`（管理者通知メール）の設定を使います。
+
+### 手動での報告
+
+| 項目 | 内容 |
+|---|---|
+| 種類 | 不正アクセス（アカウント侵害の疑い）・個人情報の漏洩／漏えいの疑い・認証情報（パスワード・APIトークン・鍵）の漏洩・マルウェア／ランサムウェア感染・サービス停止／改ざん・その他 |
+| 概要 | 何が起きたか（必須） |
+| 影響のおそれがある情報 | 氏名・連絡先、メール本文・添付ファイル、銀行口座・振込情報、給与・年末調整情報、パスワード・APIトークン・秘密鍵、その他（複数選択可） |
+| 影響を受けた件数 | おおよその件数（任意） |
+| 実施した対応 | 遮断・パスワード変更・復旧など（任意） |
+
+- 送信すると、**セキュリティイベント**（`security_incident_declared`）と**監査ログ**に記録し、`NOTIFY_ADMIN_EMAIL` へ日本語の通知メールを送ります（種類・概要・影響のおそれがある情報・件数・対応・報告者・日時）。メールを送れたかは `security_incident_notified` / `security_incident_mail_failed` として残ります。
+- あわせて、次のどちらか（両方）を選べます。
+  - **全セッションをログアウト**: すべての利用者のセッションを終了し、APIトークン（`api_tokens`）と、アプリの自動ログイン／「このブラウザを信頼する」（`known_devices`）も失効します（全員がログインし直しになります）。パスワード・パスキー・2段階認証は残るため、必要なら管理画面のアカウントのロックや全リセットも行ってください。
+  - **シャットアウト（LOCKDOWN）**: [シャットアウト（全接続停止）](#シャットアウト全接続停止)と同じ仕組みで、ページ・API・ファイル・スケジューラを含むすべての接続を503で断ります。`LOCKDOWN_MAX_MINUTES`（既定120分）で自動解除します。すぐ解除するときは、サーバーで次を実行します。
+
+```bash
+cd ~/shared-webmail-app && node --env-file=.env scripts/lockdown.mjs release
+```
+
+### 重大なイベントの自動通知
+
+次のセキュリティイベントが記録されると、`NOTIFY_ADMIN_EMAIL` へ自動でメールを送ります。
+
+| イベント | 内容 |
+|---|---|
+| `login_sweep` | 1つのアドレスが多数のアカウントを試した（ログインのスイーピング） |
+| `sweep_detected` | ログイン前後の探索（大量アクセス）を検知 |
+| `mfa_locked` | 2段階認証のコード入力を何度も間違えた |
+| `session_ip_mismatch` | 別のIPアドレスからのセッション使用を検知して終了 |
+| `session_device_mismatch` | Cookieの使い回しを疑ってセッションを終了 |
+| `trusted_ips_changed` | 信頼するアドレス（ホワイトリスト）を変更 |
+| `policy_2fa_off` | 「パスワード＋2段階認証」の必須設定をオフにした |
+| `account_reset_all` | 管理者がアカウントを全リセット（パスキー・2段階認証・パスワード） |
+| `ip_blocked`（永久） | 自動ブロックを繰り返したアドレスを永久ブロック |
+
+- **同じ通知の繰り返しを抑える**: 同じ種類のイベントを同じアドレスで続けて検知しても、メールは**種類＋IPごとに30分に1回**までです。さらに、自動通知メールは**1時間に30通**までです（超えた分はメールを送らず、画面の「検知したできごと」には残ります）。ただし、**管理者しか起こせない操作**（`trusted_ips_changed`・`policy_2fa_off`・`account_reset_all`）は、この1時間の上限が埋まっていても送ります（攻撃者がノイズで本物の警告を埋められないようにするため）。
+
+### 設定
+
+- `.env` の `NOTIFY_SMTP_HOST`・`NOTIFY_SMTP_PORT`・`NOTIFY_SMTP_SECURE`・`NOTIFY_SMTP_USER`・`NOTIFY_SMTP_PASS`・`NOTIFY_FROM_EMAIL`・`NOTIFY_ADMIN_EMAIL` を設定します。`NOTIFY_SMTP_HOST`・ユーザー・パスワード・**通知先**のどれかが空なら、通知メールは送りません（アプリはそのまま動きます）。`NOTIFY_SMTP_SECURE=false` のときは STARTTLS を必須にし、TLS 1.2以上を使います。
+- **管理画面で保存した値（`app_settings`）を優先**し、まだ保存していない項目は `.env` を使います。管理画面（`/admin/settings`）の「管理者通知設定 (SMTP)」から変更した値は `.env` にも書き込まれ、実行中のプロセスにも即時反映されます（再起動不要）。`/admin/security#incident` の「テストメールを送信」で、`NOTIFY_ADMIN_EMAIL` 宛てに確認メールを送れます。
+- `NOTIFY_ADMIN_EMAIL` は**カンマ区切り**で複数の宛先を指定できます（例 `admin@example.com,security@example.com`）。
+- 通知メールを一時的に止めたいときは `NOTIFY_DISABLED=1` を設定します（テスト・緊急停止用。イベントの記録は続きます）。
+- 管理画面で `NOTIFY_ADMIN_EMAIL` または `NOTIFY_SMTP_*` を変更すると、**変更前と変更後の両方のアドレス**へ警告メールを送り、`notification_settings_changed` としてセキュリティイベントと監査ログに残します（通知先を黙って書き換えられても気づけるように）。
+
+### 通知の限界
+
+- インシデント通知は**このアプリの中の記録と、管理者へのメール**です。**個人情報保護委員会への報告や、影響を受けた本人への通知ではありません**。法令・社内の手順に沿って、別に行ってください。
+- アプリは、**データベースやOSの侵害、アプリの外での出来事を検知できません**。サーバーが停止している間はメールも送れません。シャットアウト中は管理画面を開けないため、状況はメールで確認することになります。外部の監視（死活監視・ログ監視・IDS/EDRなど）を併用してください。
+- メールは `NOTIFY_*` のSMTPに依存します。SMTPが落ちている・認証に失敗するときは届きません。テスト送信で定期的に確かめてください。
+- 自動通知はイベントの**すべて**ではなく、上の重大なものだけです。ほかのイベントは `/admin/security` の「検知したできごと」で確認してください。
+- 自動通知の抑制（同じ種類＋IPで30分、全体で1時間に30通）はメモリ上で数えています。再起動するとリセットされます（通知が少し増えることはありますが、イベントの記録は残ります）。管理者操作の3種類は、この上限の対象外です。
+
 ## 環境変数
 
 | 変数 | 意味 |
@@ -236,6 +293,7 @@ curl -sS -A 'Slackbot-LinkExpanding 1.0' -D - -o /dev/null 'https://mail.example
 | `MATTERMOST_PREVIEW_TTL_DAYS` | OGPプレビューURLの有効期限（既定30日・1〜365日） |
 | `MATTERMOST_PREVIEW_SECRET` | プレビューURLの署名鍵（未設定なら`SESSION_SECRET`から用途別に派生） |
 | `SECURITY_CACHE_TTL_MS` | 設定・ブロック一覧をメモリに覚える時間（既定 10〜15秒） |
+| `NOTIFY_SMTP_*` / `NOTIFY_ADMIN_EMAIL` | 管理者通知メール。セキュリティインシデントの報告と重大イベントの自動通知に使う（[8. セキュリティインシデントの通知](#8-セキュリティインシデントの通知)） |
 
 ## 限界（知っておいてください）
 
@@ -245,7 +303,7 @@ curl -sS -A 'Slackbot-LinkExpanding 1.0' -D - -o /dev/null 'https://mail.example
 - 端末の識別はCookieです。Cookieを消すと「新しい端末」になります。
 
 ## テスト
-アプリのログイン維持は `e2e/remember-login.spec.ts`（実際のブラウザの WebCrypto で、鍵の作成・署名・自動の入り直し・盗難・リプレイ・別端末・期限・ログアウト・重要操作の制限）と `tests/unit/remember-login.test.ts`。ロボットの遮断は `e2e/bots.spec.ts` と `tests/unit/bot-guard.test.ts`。MattermostのOGPプレビューは `tests/unit/mattermost-preview.test.ts` と `tests/api/mattermost-preview-route.test.ts`（署名・期限・改ざん・IP・User-Agent・本文を載せないこと）。`e2e/security.spec.ts`（ログイン・総当たり・スイーピング・新しい端末・セッション・ロック・アクセス制限・Cookie使い回し・CSRF・ヘッダー・画面）、`tests/api/auth-login.test.ts`、`tests/unit/security-basics.test.ts`（TOTPはRFC 6238のテストベクトル付き）。信頼するアドレスは `tests/unit/trusted-ips.test.ts` と `e2e/security.spec.ts` の「アクセス元の制限（管理者）」。2段階認証は `e2e/mfa.spec.ts`（設定・コード誤り・使い回し・総当たり・回復コード・信頼ブラウザ・管理者リセット・画面）と `tests/api/mfa-login.test.ts`。
+アプリのログイン維持は `e2e/remember-login.spec.ts`（実際のブラウザの WebCrypto で、鍵の作成・署名・自動の入り直し・盗難・リプレイ・別端末・期限・ログアウト・重要操作の制限）と `tests/unit/remember-login.test.ts`。ロボットの遮断は `e2e/bots.spec.ts` と `tests/unit/bot-guard.test.ts`。MattermostのOGPプレビューは `tests/unit/mattermost-preview.test.ts` と `tests/api/mattermost-preview-route.test.ts`（署名・期限・改ざん・IP・User-Agent・本文を載せないこと）。`e2e/security.spec.ts`（ログイン・総当たり・スイーピング・新しい端末・セッション・ロック・アクセス制限・Cookie使い回し・CSRF・ヘッダー・画面）、`tests/api/auth-login.test.ts`、`tests/unit/security-basics.test.ts`（TOTPはRFC 6238のテストベクトル付き）。信頼するアドレスは `tests/unit/trusted-ips.test.ts` と `e2e/security.spec.ts` の「アクセス元の制限（管理者）」。2段階認証は `e2e/mfa.spec.ts`（設定・コード誤り・使い回し・総当たり・回復コード・信頼ブラウザ・管理者リセット・画面）と `tests/api/mfa-login.test.ts`。インシデント通知は `tests/unit/security-alert.test.ts`（重大イベントの判定・30分の抑制・1時間の上限・HTMLエスケープ）、`tests/unit/security-incident-email.test.ts`（本文・JST・エスケープ）、`tests/unit/notify-mail.test.ts`（設定の解決順・送信・未設定・SMTPエラー）、`tests/api/security-incident.test.ts`（権限・入力検証・記録・メール失敗・全端末ログアウト・シャットアウト）、`e2e/security-incident.spec.ts`（画面からの報告と未設定時の表示）。通知設定の変更検知は `tests/api/admin-settings-notify.test.ts`、イベント記録からメールへの接続は `tests/unit/security-events-alert.test.ts`、手動シャットアウトは `tests/unit/lockdown-manual.test.ts`。
 
 ## ゼロトラストの観点（毎回の確認・パスワードの入れ直し・セッション切れ→ログイン）
 
