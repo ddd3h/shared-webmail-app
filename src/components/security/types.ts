@@ -4,6 +4,9 @@ export type Overview = {
   top_accounts: { key: string; count: number }[];
   events: { id: string; type: string; severity: 'info' | 'warn' | 'alert'; ip: string | null; email: string | null; detail: Record<string, unknown> | null; at: string }[];
   blocks: { id: string; ip: string; reason: string; source: 'manual' | 'auto'; expires_at: string | null; created_at: string; trusted?: boolean }[];
+  blocks_total: number;
+  blocks_page: number;
+  blocks_pages: number;
   locked: { id: string; name: string; email: string }[];
   people: { id: string; name: string; email: string; mfa: boolean; passkeys: number }[];
   recent_logins: { id: string; success: boolean; reason: string | null; ip: string; device: string; place: string | null; at: string; email: string; name: string | null }[];

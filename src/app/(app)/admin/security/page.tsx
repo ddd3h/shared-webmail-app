@@ -27,7 +27,10 @@ function TopList({ title, rows }: { title: string; rows: Overview['top_ips'] }) 
 // 概要: the last 24 hours at a glance
 function OverviewTab() {
   const [data, setData] = useState<Overview | null>(null);
-  const load = useCallback(async () => { const r = await fetch('/api/admin/security/overview?lite=1', { cache: 'no-store' }); if (r.ok) setData(await r.json()); }, []);
+  const load = useCallback(async (blocksPage = 1) => {
+    const r = await fetch(`/api/admin/security/overview?lite=1&page=${blocksPage}`, { cache: 'no-store' });
+    if (r.ok) setData(await r.json()); // the answer says which page it is, after the last row of a page was removed
+  }, []);
   useEffect(() => { void load(); }, [load]);
   if (!data) return <p className="text-sm text-gray-400">読み込み中…</p>;
   return (
@@ -37,7 +40,7 @@ function OverviewTab() {
         <Stat label="ログイン中のセッション" value={data.summary.active_sessions} /><Stat label="ブロック中のアドレス" value={data.summary.blocked} tone="bad" /><Stat label="ロック中のアカウント" value={data.summary.locked} tone="bad" />
       </div>
       <div className="grid gap-3 sm:grid-cols-2"><TopList title="失敗が多いアドレス（24時間）" rows={data.top_ips} /><TopList title="狙われているアカウント（24時間）" rows={data.top_accounts} /></div>
-      <BlocksPanel blocks={data.blocks} onChanged={load} />
+      <BlocksPanel blocks={data.blocks} page={data.blocks_page} pages={data.blocks_pages} total={data.blocks_total} onPage={p => void load(p)} onChanged={p => void load(p)} />
       <FoldCard title="検知したできごと" label="セキュリティイベント" badge={`${data.events.length}件`}>
         {data.events.length === 0 ? <p className="text-sm text-gray-400">まだありません</p> : (
           <ul className="divide-y divide-gray-100">

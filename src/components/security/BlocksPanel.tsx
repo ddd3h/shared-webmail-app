@@ -2,11 +2,16 @@
 import { useState } from 'react';
 import type { Overview } from './types';
 import FoldCard from '@/components/mobile/FoldCard';
+import { pageNumbers } from '@/lib/pagination';
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '解除するまで');
 
 // ブロック中のアドレス。自動ブロック（スイーピング検知）も手動ブロックも、ここから解除できる。
-export default function BlocksPanel({ blocks, onChanged }: { blocks: Overview['blocks']; onChanged: () => void }) {
+// 数が増えるので、新しい順に1ページずつ読む（最後のページの1件を解除すると、サーバーが1つ前のページを返す）。
+export default function BlocksPanel({ blocks, page, pages, total, onPage, onChanged }: {
+  blocks: Overview['blocks']; page: number; pages: number; total: number;
+  onPage: (page: number) => void; onChanged: (page: number) => void;
+}) {
   const [ip, setIp] = useState('');
   const [reason, setReason] = useState('');
   const [minutes, setMinutes] = useState('');
@@ -16,15 +21,15 @@ export default function BlocksPanel({ blocks, onChanged }: { blocks: Overview['b
     const res = await fetch('/api/admin/security/blocks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ip, reason, minutes: minutes ? Number(minutes) : null }) });
     const e = await res.json().catch(() => ({}));
     setMsg(res.ok ? { ok: true, text: 'ブロックしました' } : { ok: false, text: e.message ?? 'アドレスの書式を確認してください（例: 203.0.113.7 または 203.0.113.0/24）' });
-    if (res.ok) { setIp(''); setReason(''); setMinutes(''); onChanged(); }
+    if (res.ok) { setIp(''); setReason(''); setMinutes(''); onChanged(1); } // the new block is the newest, so it is on page 1
   }
   async function lift(id: string) {
     await fetch(`/api/admin/security/blocks/${id}`, { method: 'DELETE' });
-    onChanged();
+    onChanged(page);
   }
 
   return (
-    <FoldCard title="ブロック中のアドレス" label="ブロック中のアドレス" badge={`${blocks.length}件`} bodyClass="space-y-3">
+    <FoldCard title="ブロック中のアドレス" label="ブロック中のアドレス" badge={`${total}件`} bodyClass="space-y-3">
       {msg && <p className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`} role="status">{msg.text}</p>}
       {blocks.length === 0 ? <p className="text-sm text-gray-400">ブロック中のアドレスはありません</p> : (
         <ul className="divide-y divide-gray-100">
@@ -39,6 +44,19 @@ export default function BlocksPanel({ blocks, onChanged }: { blocks: Overview['b
             </li>
           ))}
         </ul>
+      )}
+      {pages > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-3 text-xs text-gray-500">
+          <span>全{total}件（{page} / {pages} ページ）</span>
+          <nav className="flex flex-wrap items-center gap-1" aria-label="ブロック中のアドレスのページ">
+            <button className="btn btn-secondary btn-sm" onClick={() => onPage(page - 1)} disabled={page <= 1}>前へ</button>
+            {pageNumbers(page, pages).map((p, i) => p === '…'
+              ? <span key={`gap${i}`} className="px-1 text-gray-400">…</span>
+              : <button key={p} onClick={() => onPage(p)} aria-current={p === page ? 'page' : undefined}
+                  className={`min-w-8 rounded-md px-2 py-1 text-sm ${p === page ? 'bg-gray-900 font-semibold text-white' : 'text-gray-600 hover:bg-gray-100'}`}>{p}</button>)}
+            <button className="btn btn-secondary btn-sm" onClick={() => onPage(page + 1)} disabled={page >= pages}>次へ</button>
+          </nav>
+        </div>
       )}
       <div className="grid gap-2 sm:grid-cols-[1fr_1fr_6rem_auto] items-end border-t border-gray-100 pt-3">
         <div><label className="label text-xs">アドレス / 範囲</label><input className="input" placeholder="203.0.113.7 または 203.0.113.0/24" value={ip} onChange={e => setIp(e.target.value)} /></div>

@@ -408,6 +408,25 @@ test.describe('アクセス元の制限（管理者）', () => {
     expect((await (await client('10.99.0.44')).get('/login')).status()).toBe(200);
   });
 
+  test('ブロック中のアドレスはページで分けて読める（最後のページより後は最後のページになる）', async () => {
+    const admin = await signedInAt('10.77.0.5', USERS.admin.email);
+    await db.ip_blocks.createMany({ data: [1, 2, 3].map(i => ({ ip: `10.70.0.${i}`, reason: `テスト${i}`, source: 'manual', expires_at: null })) });
+
+    const first = await (await admin.get('/api/admin/security/overview?lite=1&pageSize=2')).json();
+    expect(first.summary.blocked).toBe(3); // the stat counts every block, not only the page
+    expect([first.blocks_total, first.blocks_page, first.blocks_pages]).toEqual([3, 1, 2]);
+    expect(first.blocks).toHaveLength(2);
+
+    const second = await (await admin.get('/api/admin/security/overview?lite=1&pageSize=2&page=2')).json();
+    expect([second.blocks_page, second.blocks.length]).toEqual([2, 1]);
+    // no row shows on two pages
+    const ids = [...first.blocks, ...second.blocks].map((b: { id: string }) => b.id);
+    expect(new Set(ids).size).toBe(3);
+
+    const past = await (await admin.get('/api/admin/security/overview?lite=1&pageSize=2&page=9')).json();
+    expect([past.blocks_page, past.blocks.length]).toEqual([2, 1]);
+  });
+
   test('期限つきのブロックは、期限が過ぎると効かなくなる', async () => {
     const admin = await signedInAt('10.77.0.5', USERS.admin.email);
     await db.ip_blocks.create({ data: { ip: '10.66.0.1', reason: '期限切れ', source: 'manual', expires_at: new Date(Date.now() - 1000) } });
@@ -678,6 +697,22 @@ test.describe('画面', () => {
       await expect(page.getByLabel('ログイン履歴', { exact: true })).toBeVisible();
       await page.getByRole('tab', { name: 'アクセスの条件' }).click();
       await expect(page.getByLabel('アクセスの条件', { exact: true })).toBeVisible();
+    });
+
+    test('ブロック中のアドレスが多いときは、50件ずつページで分かれる', async ({ page }) => {
+      await db.ip_blocks.createMany({ data: Array.from({ length: 51 }, (_, i) => ({ ip: `10.71.0.${i + 1}`, reason: 'ページのテスト', source: 'manual', expires_at: null })) });
+      await page.goto('/admin/security');
+      const blocks = page.getByLabel('ブロック中のアドレス', { exact: true });
+      const lifts = blocks.getByRole('button', { name: /のブロックを解除$/ });
+      await expect(blocks.getByText('全51件（1 / 2 ページ）')).toBeVisible();
+      await expect(lifts).toHaveCount(50);
+      await blocks.getByRole('button', { name: '次へ' }).click();
+      await expect(blocks.getByText('全51件（2 / 2 ページ）')).toBeVisible();
+      await expect(lifts).toHaveCount(1);
+      await lifts.first().click();
+      // the last page is empty now, so the screen moves back to page 1 instead of showing nothing
+      await expect(blocks.getByRole('button', { name: '次へ' })).toHaveCount(0);
+      await expect(lifts).toHaveCount(50);
     });
 
     test('画面からアドレスをブロック・解除でき、自分のアドレスは拒否される', async ({ page }) => {
