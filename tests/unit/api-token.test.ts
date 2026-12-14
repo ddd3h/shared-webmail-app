@@ -1,26 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { API_TOKEN_KIND_LIST, isApiTokenKind } from '@/lib/api-token-kinds';
+import { API_TOKEN_SCOPE_LIST, isApiTokenScope } from '@/lib/api-token-scopes';
 import {
-  PREFIX_LENGTH, TOKEN_IDLE_MS, generateToken, hashToken, decodePathSafe, ipAllowed, isExpired, isTokenPath, kindFromPath, parseBearer,
-  shouldTouch, tokenExpiresAt, tokenStatus, validateAllowedIps,
+  PREFIX_LENGTH, TOKEN_IDLE_MS, generateToken, hashToken, decodePathSafe, ipAllowed, isExpired, isTokenPath, parseBearer,
+  scopeFromPath, shouldTouch, tokenExpiresAt, tokenStatus, validateAllowedIps, validateScopes,
 } from '@/lib/api-token';
 
 const at = (iso: string) => new Date(iso);
 
-describe('種類の一覧', () => {
-  it('経費がある。知らない種類は通さない', () => {
-    expect(API_TOKEN_KIND_LIST.map(k => k.kind)).toContain('expenses');
-    expect(isApiTokenKind('expenses')).toBe(true);
-    expect(isApiTokenKind('evaluations')).toBe(false);
-    expect(isApiTokenKind('toString')).toBe(false);
+describe('スコープの一覧', () => {
+  it('経費申請と出張申請がある。知らないスコープは通さない', () => {
+    expect(API_TOKEN_SCOPE_LIST.map(s => s.scope)).toEqual(['expenses', 'trips']);
+    expect(isApiTokenScope('expenses')).toBe(true);
+    expect(isApiTokenScope('trips')).toBe(true);
+    expect(isApiTokenScope('evaluations')).toBe(false);
+    expect(isApiTokenScope('toString')).toBe(false);
+  });
+});
+
+describe('validateScopes', () => {
+  it('重複を除き、1つ以上、知っているスコープだけを通す', () => {
+    expect(validateScopes(['expenses', 'trips', 'expenses'])).toEqual({ ok: true, scopes: ['expenses', 'trips'] });
+    expect(validateScopes([])).toEqual({ ok: false });
+    expect(validateScopes(['expenses', 'evaluations'])).toEqual({ ok: false });
   });
 });
 
 describe('generateToken', () => {
-  it('swa_exp_ と43文字。ハッシュと先頭12文字が付く。毎回ちがう', () => {
-    const a = generateToken('expenses');
-    const b = generateToken('expenses');
-    expect(a.token).toMatch(/^swa_exp_[A-Za-z0-9_-]{43}$/);
+  it('swa_ と43文字。ハッシュと先頭12文字が付く。毎回ちがう', () => {
+    const a = generateToken();
+    const b = generateToken();
+    expect(a.token).toMatch(/^swa_[A-Za-z0-9_-]{43}$/);
     expect(a.hash).toBe(hashToken(a.token));
     expect(a.hash).toMatch(/^[0-9a-f]{64}$/);
     expect(a.prefix).toBe(a.token.slice(0, PREFIX_LENGTH));
@@ -29,13 +38,17 @@ describe('generateToken', () => {
 });
 
 describe('parseBearer', () => {
-  const t = generateToken('expenses').token;
+  const t = generateToken().token;
   it('Bearer のトークンを取り出す（大文字小文字は問わない）', () => {
     expect(parseBearer(`Bearer ${t}`)).toBe(t);
     expect(parseBearer(`bearer ${t}`)).toBe(t);
   });
+  it('発行済みの旧形式 swa_exp_... も受け付ける（移行後も使える）', () => {
+    const old = `swa_exp_${'A'.repeat(43)}`;
+    expect(parseBearer(`Bearer ${old}`)).toBe(old);
+  });
   it('形がおかしいものは null', () => {
-    for (const h of [null, '', 'Bearer', 'Bearer ', `Basic ${t}`, `Bearer ${t} extra`, 'Bearer swa_exp_short', `Bearer ${t}x`]) {
+    for (const h of [null, '', 'Bearer', 'Bearer ', `Basic ${t}`, `Bearer ${t} extra`, 'Bearer swa_short', `Bearer ${t}x`]) {
       expect(parseBearer(h), JSON.stringify(h)).toBeNull();
     }
   });
@@ -84,15 +97,16 @@ describe('接続元', () => {
   });
 });
 
-describe('kindFromPath', () => {
-  it('/api/token/<kind>/... から種類を取り出す', () => {
-    expect(kindFromPath('/api/token/expenses')).toBe('expenses');
-    expect(kindFromPath('/api/token/expenses/abc/review')).toBe('expenses');
-    expect(kindFromPath('/api/token')).toBeNull();
-    expect(kindFromPath('/api/expenses')).toBeNull();
+describe('scopeFromPath', () => {
+  it('/api/token/<scope>/... からスコープを取り出す', () => {
+    expect(scopeFromPath('/api/token/expenses')).toBe('expenses');
+    expect(scopeFromPath('/api/token/expenses/abc/review')).toBe('expenses');
+    expect(scopeFromPath('/api/token/trips/reviews')).toBe('trips');
+    expect(scopeFromPath('/api/token')).toBeNull();
+    expect(scopeFromPath('/api/expenses')).toBeNull();
   });
   it('エンコードされたパスも、デコードしてから取り出す', () => {
-    expect(kindFromPath('/api/token%2Fexpenses/x')).toBe('expenses');
+    expect(scopeFromPath('/api/token%2Fexpenses/x')).toBe('expenses');
   });
 });
 

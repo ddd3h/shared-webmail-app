@@ -15,7 +15,7 @@ import { mattermostPreviewRateLimit, mattermostPreviewResponse } from '@/lib/mat
 import { isLockedDown, noteShutOut } from '@/lib/lockdown';
 import { judgeAuthenticated, judgeUnauthenticated, type Verdict } from '@/lib/sweep-guard';
 import { checkRateLimit, isOverLimit } from '@/lib/rate-limit';
-import { isTokenPath, kindFromPath } from '@/lib/api-token';
+import { isTokenPath, scopeFromPath } from '@/lib/api-token';
 import { checkApiToken, tokenFailureResponse, touchApiToken } from '@/lib/api-token-server';
 
 const PUBLIC_PATHS = ['/login', '/reset-password', '/api/auth/login', '/api/auth/mfa/', '/api/auth/logout', '/api/auth/resume', '/api/cron/', '/api/passkeys/auth-options', '/api/passkeys/auth', '/share/mattermost/'];
@@ -147,7 +147,7 @@ const shutOut = (req: NextRequest, ip: string) => {
   return new NextResponse('ただいま安全のため、すべての接続を停止しています。しばらくしてからもう一度お試しください。', { status: 503, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' } });
 };
 
-/** /api/token/<kind>/...: called by a person's AI agent or script with `Authorization: Bearer <token>` (docs/36), never by a browser session.
+/** /api/token/<scope>/...: called by a person's AI agent or script with `Authorization: Bearer <token>` (docs/36), never by a browser session.
  *  It skips what is made for browsers and people (the allowed-networks rule, the origin check, the robot check, sweep detection, sessions).
  *  Blocked addresses and lockdown still apply. No address is ever blocked or given a strike from here: cloud agents share their addresses. */
 const TOKEN_FAIL_LIMIT = 20;   // wrong / expired / refused tokens per address and minute
@@ -161,7 +161,7 @@ async function tokenGate(req: NextRequest, ip: string): Promise<NextResponse> {
   const failKey = `api-token-fail:${ip}`;
   if (isOverLimit(failKey, TOKEN_FAIL_LIMIT)) return tooManyTokenCalls(60);
 
-  const c = await checkApiToken(req.headers.get('authorization'), kindFromPath(req.nextUrl.pathname) ?? '', ip);
+  const c = await checkApiToken(req.headers.get('authorization'), scopeFromPath(req.nextUrl.pathname), ip);
   if (!c.ok) {
     const r = checkRateLimit(failKey, TOKEN_FAIL_LIMIT, 60_000);
     if (!r.allowed) return tooManyTokenCalls(r.retryAfterSec); // a burst past the limit: told to wait, and noted only once (below)

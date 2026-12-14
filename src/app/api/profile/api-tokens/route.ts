@@ -3,12 +3,11 @@ import { z } from 'zod';
 import { freshLoginRequired, getSession, requireAuth } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { recentAuthOrResponse } from '@/lib/reauth';
-import { isApiTokenKind } from '@/lib/api-token-kinds';
-import { validateAllowedIps } from '@/lib/api-token';
+import { validateAllowedIps, validateScopes } from '@/lib/api-token';
 import { issueApiToken, listApiTokens } from '@/lib/api-token-server';
 
 const schema = z.object({
-  kind: z.string().refine(isApiTokenKind),
+  scopes: z.array(z.string().max(40)).min(1).max(20),
   name: z.string().trim().min(1).max(50),
   allowed_ips: z.array(z.string().max(64)).max(50).default([]),
 });
@@ -20,12 +19,14 @@ export async function GET() {
   return NextResponse.json({ items: await listApiTokens(session.userId) }, { headers: { 'Cache-Control': 'no-store' } });
 }
 
-// POST /api/profile/api-tokens - issue a token. The token is in this answer only. Needs a recent password (the screen asks for it).
+// POST /api/profile/api-tokens - issue a token with the scopes it may use. The token is in this answer only. Needs a recent password (the screen asks for it).
 export async function POST(req: NextRequest) {
   const session = await getSession();
   requireAuth(session);
   const parsed = schema.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
+  const scopes = validateScopes(parsed.data.scopes);
+  if (!scopes.ok) return NextResponse.json({ error: 'invalid_scopes' }, { status: 400 });
   const ips = validateAllowedIps(parsed.data.allowed_ips);
   if (!ips.ok) return NextResponse.json({ error: 'invalid_allowed_ips' }, { status: 400 });
   // a session made by the app's device key (no password typed) cannot hand out a new way in
@@ -34,12 +35,11 @@ export async function POST(req: NextRequest) {
   const stale = await recentAuthOrResponse();
   if (stale) return stale;
 
-  const kind = parsed.data.kind as Parameters<typeof issueApiToken>[1]['kind'];
-  const r = await issueApiToken(session.userId, { kind, name: parsed.data.name, allowed_ips: ips.ips });
+  const r = await issueApiToken(session.userId, { scopes: scopes.scopes, name: parsed.data.name, allowed_ips: ips.ips });
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: 409 });
   await logAudit({
     actorUserId: session.userId, actionType: 'api_token_create', targetType: 'api_tokens', targetId: r.item.id,
-    metadata: { kind: r.item.kind, name: r.item.name, prefix: r.item.prefix, allowed_ips: r.item.allowed_ips },
+    metadata: { scopes: r.item.scopes, name: r.item.name, prefix: r.item.prefix, allowed_ips: r.item.allowed_ips },
   });
   return NextResponse.json({ token: r.token, item: r.item }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
 }

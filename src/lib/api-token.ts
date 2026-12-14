@@ -1,11 +1,11 @@
-// API tokens: the pure parts (shape, hash, expiry, address rules). The database parts are in api-token-server.ts.
+// API tokens: the pure parts (shape, hash, expiry, address rules, scopes). The database parts are in api-token-server.ts.
 // A token is shown once when issued; only its SHA-256 is stored. It expires after 7 days without use.
 import { createHash, randomBytes } from 'crypto';
 import { isValidRule, matchesAny } from '@/lib/cidr';
-import { API_TOKEN_KINDS, type ApiTokenKind } from '@/lib/api-token-kinds';
+import { isApiTokenScope, type ApiTokenScope } from '@/lib/api-token-scopes';
 
 export const TOKEN_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
-export const MAX_TOKENS_PER_KIND = 5;
+export const MAX_TOKENS_PER_USER = 5;
 export const MAX_ALLOWED_IPS = 10;
 export const TOUCH_INTERVAL_MS = 60_000;
 export const PURGE_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
@@ -15,12 +15,13 @@ export const PREFIX_LENGTH = 12;
 export type TokenVia = { via: 'api_token'; token_id: string };
 export type TokenTimes = { created_at: Date; last_used_at: Date | null };
 
-const TOKEN_RE = /^swa_[a-z]{2,8}_[A-Za-z0-9_-]{43}$/;
+// New tokens: swa_<43 base64url chars>. Old tokens issued before scopes: swa_<short>_<43 chars>; still accepted.
+const TOKEN_RE = /^swa_(?:[a-z]{2,8}_)?[A-Za-z0-9_-]{43}$/;
 
 export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
-export function generateToken(kind: ApiTokenKind): { token: string; hash: string; prefix: string } {
-  const token = `swa_${API_TOKEN_KINDS[kind].short}_${randomBytes(32).toString('base64url')}`;
+export function generateToken(): { token: string; hash: string; prefix: string } {
+  const token = `swa_${randomBytes(32).toString('base64url')}`;
   return { token, hash: hashToken(token), prefix: token.slice(0, PREFIX_LENGTH) };
 }
 
@@ -48,6 +49,13 @@ export function validateAllowedIps(input: string[]): { ok: true; ips: string[] }
   return { ok: true, ips };
 }
 
+/** The scopes a token allows: repeats dropped, at least one, only known scopes. */
+export function validateScopes(input: string[]): { ok: true; scopes: ApiTokenScope[] } | { ok: false } {
+  const scopes = [...new Set(input)];
+  if (scopes.length === 0 || !scopes.every(isApiTokenScope)) return { ok: false };
+  return { ok: true, scopes };
+}
+
 /** No rules = from anywhere. An address that cannot be told never matches a rule. */
 export const ipAllowed = (ip: string, rules: string[]) => rules.length === 0 || (ip !== 'unknown' && matchesAny(ip, rules));
 
@@ -60,7 +68,8 @@ const underTokenPath = (p: string) => p === '/api/token' || p.startsWith('/api/t
 /** True for /api/token and below, raw or decoded (`/api/token%2Fexpenses` and `/api/%74oken/...` reach the same routes). */
 export const isTokenPath = (p: string) => underTokenPath(p) || underTokenPath(decodePathSafe(p));
 
-export function kindFromPath(pathname: string): string | null {
+/** The scope in /api/token/<scope>/... (decoded), or null when there is none. */
+export function scopeFromPath(pathname: string): string | null {
   const m = /^\/api\/token\/([^/]+)/.exec(decodePathSafe(pathname));
   return m ? m[1] : null;
 }

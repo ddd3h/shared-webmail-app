@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { tokenActor } from '@/lib/api-token-server';
 import { createClaim, listOwnClaims, toResponse } from '@/lib/expense-actions';
 
-// API token (kind: expenses) - docs/36_api_tokens.md
+// API token (scope: expenses) - docs/36_api_tokens.md
 // GET /api/token/expenses?month=YYYY-MM - the token owner's own claims
 export async function GET(req: NextRequest) {
   const t = await tokenActor(req, 'expenses');
