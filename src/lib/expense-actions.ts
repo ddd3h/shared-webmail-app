@@ -253,6 +253,7 @@ export async function reviewClaim(actor: Actor, id: string, input: unknown, via?
 export type ReviewableExpense = {
   id: string; user: { id: string; name: string }; unit: { id: string; name: string } | null; receipts: { id: string; filename: string }[];
   title: string; category: string; amount: number; payment_method: string; expense_date: string;
+  trip: { id: string; destination: string; start_date: string; end_date: string } | null;
 };
 
 /** Pending claims waiting for this person's decision; null when they approve nothing (see /api/approvals). */
@@ -263,10 +264,18 @@ export async function reviewableExpenses(actor: Actor): Promise<ReviewableExpens
   const rows = await prisma.expense_claims.findMany({
     where: { status: 'pending', ...(admin ? {} : { user_id: { not: actor.id } }) },
     orderBy: { created_at: 'asc' }, take: 500,
-    include: { user: { select: { id: true, name: true } }, unit: { select: { id: true, name: true } }, receipts: { select: { id: true, filename: true }, orderBy: { created_at: 'asc' } } },
+    include: {
+      user: { select: { id: true, name: true } }, unit: { select: { id: true, name: true } },
+      receipts: { select: { id: true, filename: true }, orderBy: { created_at: 'asc' } },
+      trip: { select: { id: true, destination: true, start_date: true, end_date: true } },
+    },
   });
   return rows.filter(c => !ctx || approverIdsFor(ctx, c.user_id, c.unit_id).has(actor.id)).slice(0, 200)
-    .map(c => ({ id: c.id, user: c.user, unit: c.unit, receipts: c.receipts, title: c.title, category: c.category, amount: c.amount, payment_method: c.payment_method, expense_date: ymd(c.expense_date) }));
+    .map(c => ({
+      id: c.id, user: c.user, unit: c.unit, receipts: c.receipts, title: c.title, category: c.category, amount: c.amount,
+      payment_method: c.payment_method, expense_date: ymd(c.expense_date),
+      trip: c.trip ? { id: c.trip.id, destination: c.trip.destination, start_date: ymd(c.trip.start_date), end_date: ymd(c.trip.end_date) } : null,
+    }));
 }
 
 export async function listOwnClaims(actor: Actor, month: string | null): Promise<ActionResult<{ items: unknown[] }>> {

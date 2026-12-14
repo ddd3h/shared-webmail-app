@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, Notice, api, btn, btnPrimary, inp, yen } from '@/components/work/ui';
 
-type Expense = { id: string; user: { name: string }; unit?: { name: string } | null; receipts?: { id: string; filename: string }[]; title: string; category: string; amount: number; payment_method: string; expense_date: string };
+type Expense = { id: string; user: { name: string }; unit?: { name: string } | null; receipts?: { id: string; filename: string }[]; title: string; category: string; amount: number; payment_method: string; expense_date: string; trip?: { id: string; destination: string; start_date: string; end_date: string } | null };
 type Trip = { id: string; user: { name: string }; unit?: { name: string } | null; destination: string; purpose: string; start_date: string; end_date: string };
 type Data = { allowed: boolean; expenses: Expense[]; trips: Trip[] };
 type Target = { kind: 'expenses' | 'trips'; id: string; label: string };
@@ -54,9 +54,12 @@ export default function ApprovalsPage() {
       {data.expenses.length > 0 && (
         <section className="space-y-2"><h2 className="text-sm font-semibold text-gray-700">経費（{data.expenses.length}件）</h2>
           <ul className="space-y-2">{data.expenses.map(c => row({ kind: 'expenses', id: c.id, label: `${c.user.name}さんの経費` }, c.title, c.unit ? `${c.user.name} ・ ${c.unit.name}` : c.user.name, `${c.expense_date} ・ ${c.category}・${c.payment_method === 'personal' ? '立替' : '会社負担'}`, c.amount,
-            c.receipts && c.receipts.length > 0 ? (
-              <div className="mt-1 flex flex-wrap gap-1.5">{c.receipts.map(r => <a key={r.id} href={`/api/expenses/receipts/${r.id}`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-gray-200 px-2 py-0.5 text-xs text-blue-600 hover:bg-blue-50" title="新しいタブで開きます">📎 {r.filename.length > 24 ? `${r.filename.slice(0, 21)}…` : r.filename}</a>)}</div>
-            ) : <div className="mt-1 text-xs text-gray-400">領収書なし</div>))}</ul></section>
+            <>
+              {c.trip && <div className="mt-1 text-xs text-sky-700">✈ 出張: {c.trip.destination}（{c.trip.start_date.slice(5).replace('-', '/')}〜{c.trip.end_date.slice(5).replace('-', '/')}）</div>}
+              {c.receipts && c.receipts.length > 0 ? (
+                <div className="mt-1 flex flex-wrap gap-1.5">{c.receipts.map(r => <a key={r.id} href={`/api/expenses/receipts/${r.id}`} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-gray-200 px-2 py-0.5 text-xs text-blue-600 hover:bg-blue-50" title="新しいタブで開きます">📎 {r.filename.length > 24 ? `${r.filename.slice(0, 21)}…` : r.filename}</a>)}</div>
+              ) : <div className="mt-1 text-xs text-gray-400">領収書なし</div>}
+            </>))}</ul></section>
       )}
       {data.trips.length > 0 && (
         <section className="space-y-2"><h2 className="text-sm font-semibold text-gray-700">出張（{data.trips.length}件）</h2>

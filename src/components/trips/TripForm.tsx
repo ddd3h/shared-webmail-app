@@ -25,7 +25,10 @@ const ERRORS: Record<string, string> = {
 export default function TripForm({ initial, types, allowancesOnly = false, resubmit = false, onClose, onSaved }: {
   initial: TripDraft; types: RateType[]; allowancesOnly?: boolean; resubmit?: boolean; onClose: () => void; onSaved: (msg: string) => void;
 }) {
-  const [d, setD] = useState(initial);
+  const [d, setD] = useState(() => {
+    const active = new Set(types.map(t => t.id));
+    return { ...initial, daily: active.has(initial.daily) ? initial.daily : '', addons: initial.addons.filter(id => active.has(id)) };
+  });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [units, setUnits] = useState<{ id: string; name: string; position: string | null }[]>([]);   // my 部署: the request is made for one of them

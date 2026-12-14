@@ -28,6 +28,7 @@ export function serializeTrip(t: any) {
     days: tripDays(start, end),
     nights: tripNights(start, end),
     status: t.status,
+    cancelled_at: t.cancelled_at ?? null,
     reviewer: t.reviewer?.name ?? null,
     reviewed_at: t.reviewed_at,
     review_comment: t.review_comment,
@@ -38,7 +39,8 @@ export function serializeTrip(t: any) {
     expenses: t.expense_claims.map((c: any) => ({
       id: c.id, title: c.title, amount: c.amount, payment_method: c.payment_method, status: c.status, expense_date: ymd(c.expense_date),
     })),
-    expenses_total: t.expense_claims.reduce((s: number, c: any) => s + c.amount, 0),
+    // rejected claims are not part of the trip's cost; pending/approved/paid claims are
+    expenses_total: t.expense_claims.filter((c: any) => c.status !== 'rejected').reduce((s: number, c: any) => s + c.amount, 0),
   };
 }
 

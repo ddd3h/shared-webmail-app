@@ -65,11 +65,11 @@ export function TripDetail({ t }: { t: Trip }) {
           <div className="rounded-lg border border-gray-100">
             {t.expenses.map(e => (
               <div key={e.id} className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-gray-100 last:border-0">
-                <span className="min-w-0 wrap-break-word text-xs">{e.expense_date.slice(5).replace('-', '/')} {e.title}<span className="ml-2 text-[11px] text-gray-400">{e.payment_method === 'personal' ? '立替' : '会社負担'}</span></span>
-                <span className="tabular-nums whitespace-nowrap">{yen(e.amount)}</span>
+                <span className="min-w-0 wrap-break-word text-xs">{e.expense_date.slice(5).replace('-', '/')} {e.title}<span className="ml-2 text-[11px] text-gray-400">{e.payment_method === 'personal' ? '立替' : '会社負担'}</span>{e.status === 'rejected' && <span className="ml-1.5 rounded-full bg-red-50 px-1.5 py-0.5 text-[10px] text-red-600">却下</span>}</span>
+                <span className={`tabular-nums whitespace-nowrap ${e.status === 'rejected' ? 'text-gray-400 line-through' : ''}`}>{yen(e.amount)}</span>
               </div>
             ))}
-            <div className="flex justify-between bg-gray-50 px-3 py-1.5 font-bold"><span>経費合計</span><span className="tabular-nums">{yen(t.expenses_total)}</span></div>
+            <div className="flex justify-between bg-gray-50 px-3 py-1.5 font-bold"><span>経費合計{t.expenses.some(e => e.status === 'rejected') ? <span className="ml-1 text-[10px] font-normal text-gray-400">（却下を除く）</span> : null}</span><span className="tabular-nums">{yen(t.expenses_total)}</span></div>
           </div>
         )}
       </div>
