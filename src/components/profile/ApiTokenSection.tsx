@@ -2,84 +2,162 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import FoldCard from '@/components/mobile/FoldCard';
-import { API_TOKEN_KINDS, API_TOKEN_KIND_LIST, type ApiTokenKind } from '@/lib/api-token-kinds';
+import { API_TOKEN_SCOPES, API_TOKEN_SCOPE_LIST, type ApiTokenScope } from '@/lib/api-token-scopes';
 
 type Item = {
-  id: string; kind: ApiTokenKind; name: string; prefix: string; allowed_ips: string[];
+  id: string; scopes: ApiTokenScope[]; name: string; prefix: string; allowed_ips: string[];
   created_at: string; last_used_at: string | null; expires_at: string; status: 'active' | 'expired' | 'revoked';
 };
+type Issued = { token: string; scopes: ApiTokenScope[] };
 
 const ERRORS: Record<string, string> = {
-  too_many_tokens: 'この種類のトークンは5本までです。使っていないものを取り消してください。',
+  too_many_tokens: '有効なトークンは5本までです。使っていないものを取り消してください。',
   invalid_allowed_ips: '接続元の書き方が正しくありません（例: 203.0.113.5、203.0.113.0/24）。10件までです。',
-  invalid_body: '名前を入れてください（50文字まで）。',
+  invalid_scopes: '許可するアクセスを1つ以上選んでください。',
+  invalid_body: '名前を入れてください（50文字まで）。許可するアクセスも1つ以上選んでください。',
+  reauth_required: 'アプリの自動ログインでは発行できません。パスワードまたはパスキーでログインし直してから発行してください。',
+  recent_login_required: 'パスワードの確認が必要です。確認できなかったため発行できませんでした。',
 };
 const day = (s: string) => new Date(s).toLocaleDateString('ja-JP');
+const STATUS_LABEL: Record<Item['status'], string> = { active: '有効', expired: '失効', revoked: '取り消し済み' };
+const STATUS_STYLE: Record<Item['status'], string> = {
+  active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  expired: 'bg-amber-50 text-amber-700 border-amber-200',
+  revoked: 'bg-gray-100 text-gray-500 border-gray-200',
+};
 
 export default function ApiTokenSection() {
   const [items, setItems] = useState<Item[]>([]);
   const [loading, setLoading] = useState(true);
-  const [kind, setKind] = useState<ApiTokenKind>(API_TOKEN_KIND_LIST[0].kind);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [scopes, setScopes] = useState<ApiTokenScope[]>([]);
   const [name, setName] = useState('');
   const [ips, setIps] = useState('');
   const [busy, setBusy] = useState(false);
-  const [issued, setIssued] = useState<string | null>(null);
+  const [issued, setIssued] = useState<Issued | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    const res = await fetch('/api/profile/api-tokens');
-    if (res.ok) setItems((await res.json()).items ?? []);
-    setLoading(false);
+    try {
+      const res = await fetch('/api/profile/api-tokens');
+      if (res.ok) { setItems((await res.json()).items ?? []); setLoadError(null); }
+      else setLoadError('トークンの一覧を読み込めませんでした');
+    } catch {
+      setLoadError('トークンの一覧を読み込めませんでした（通信エラー）');
+    } finally {
+      setLoading(false);
+    }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  function toggleScope(scope: ApiTokenScope) {
+    setScopes(cur => (cur.includes(scope) ? cur.filter(s => s !== scope) : [...cur, scope]));
+  }
+
   async function issue() {
-    setBusy(true); setError(null); setIssued(null); setCopied(false);
-    const allowed_ips = ips.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
-    const res = await fetch('/api/profile/api-tokens', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind, name: name.trim(), allowed_ips }),
-    });
-    const d = await res.json().catch(() => ({}));
-    setBusy(false);
-    if (!res.ok) { setError(ERRORS[d.error] ?? '発行できませんでした'); return; }
-    setIssued(d.token); setName(''); setIps('');
-    await load();
+    setError(null);
+    if (!name.trim()) { setError('名前を入れてください（50文字まで）。'); return; }
+    if (scopes.length === 0) { setError('許可するアクセスを1つ以上選んでください。'); return; }
+    setBusy(true); setIssued(null); setCopied(false);
+    try {
+      const allowed_ips = ips.split(/[\n,]/).map(s => s.trim()).filter(Boolean);
+      const res = await fetch('/api/profile/api-tokens', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scopes, name: name.trim(), allowed_ips }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(ERRORS[d.error] ?? '発行できませんでした。時間をおいてもう一度お試しください'); return; }
+      setIssued({ token: d.token, scopes: d.item.scopes });
+      setName(''); setIps(''); setScopes([]);
+      await load();
+    } catch {
+      setError('発行できませんでした（通信エラー）。接続を確認してもう一度お試しください');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function copy() {
     if (!issued) return;
-    await navigator.clipboard.writeText(issued).catch(() => {});
-    setCopied(true);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(issued.token);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = issued.token; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (!ok) throw new Error('copy failed');
+      }
+      setCopied(true); setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setError('クリップボードにコピーできませんでした。トークンを選択してコピーしてください。');
+    }
   }
 
   async function revoke(id: string) {
     if (!confirm('このトークンを取り消しますか？ 取り消したトークンは、もう使えません。')) return;
-    const res = await fetch(`/api/profile/api-tokens/${id}`, { method: 'DELETE' });
-    if (res.ok) await load();
+    setError(null);
+    try {
+      const res = await fetch(`/api/profile/api-tokens/${id}`, { method: 'DELETE' });
+      if (res.ok) await load();
+      else setError('トークンを取り消せませんでした。時間をおいてもう一度お試しください');
+    } catch {
+      setError('トークンを取り消せませんでした（通信エラー）');
+    }
   }
 
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
+  const exampleScope = issued?.scopes[0] ?? scopes[0] ?? 'expenses';
+  const activeCount = items.filter(t => t.status === 'active').length;
 
   return (
-    <FoldCard title="APIトークン" className="card p-5" bodyClass="space-y-4" action={
-      <Link href="/profile/api-docs" aria-label="APIドキュメントを開く" title="APIドキュメント"
-        className="flex h-6 w-6 items-center justify-center rounded-full border border-gray-300 text-xs font-bold text-gray-500 hover:border-blue-400 hover:text-blue-600">
-        i
-      </Link>
-    }>
-      <p className="text-xs text-gray-500">
-        AIエージェントやスクリプトから、決まった種類の操作だけを本人として行うための鍵です。種類ごとに専用のAPIしか呼べません。1週間使わないと、自動で失効します。
-      </p>
+    <FoldCard
+      title="APIトークン"
+      label="APIトークン"
+      className="card rounded-2xl p-5"
+      bodyClass="space-y-4"
+      action={
+        <Link href="/profile/api-docs" aria-label="APIドキュメントを開く" title="APIドキュメント"
+          className="flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 bg-white text-xs font-bold text-gray-500 transition-colors hover:border-blue-400 hover:text-blue-600">
+          i
+        </Link>
+      }
+    >
+      <div className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3">
+        <p className="text-xs leading-relaxed text-blue-900">
+          AIエージェントやスクリプトから、本人として操作するための鍵です。発行時に <strong>許可するアクセス</strong> を選び、選んだAPIだけを呼べるようにします。1週間使わないと自動で失効します。
+        </p>
+      </div>
 
-      <div className="rounded-xl bg-gray-50 border border-gray-100 p-4 space-y-3">
+      <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50/70 p-4">
         <div>
-          <label className="label" htmlFor="api-token-kind">種類</label>
-          <select id="api-token-kind" className="input" value={kind} onChange={e => setKind(e.target.value as ApiTokenKind)}>
-            {API_TOKEN_KIND_LIST.map(k => <option key={k.kind} value={k.kind}>{k.label}</option>)}
-          </select>
-          <p className="text-xs text-gray-400 mt-1">{API_TOKEN_KINDS[kind].description}</p>
+          <p className="label mb-1.5">許可するアクセス <span className="text-xs font-normal text-gray-500">（1つ以上）</span></p>
+          <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="許可するアクセス">
+            {API_TOKEN_SCOPE_LIST.map(s => {
+              const checked = scopes.includes(s.scope);
+              return (
+                <label key={s.scope}
+                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${checked ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200 bg-white hover:border-gray-300'}`}>
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    checked={checked}
+                    onChange={() => toggleScope(s.scope)}
+                    aria-label={s.label}
+                    aria-describedby={`api-scope-desc-${s.scope}`}
+                  />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-medium text-gray-900">{s.label}</span>
+                    <span id={`api-scope-desc-${s.scope}`} className="block text-[11px] leading-relaxed text-gray-500">{s.description}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-[11px] text-gray-500">複数選ぶと、1本のトークンで両方のAPIを利用できます。選ばなかったAPIにはアクセスできません。</p>
         </div>
         <div>
           <label className="label" htmlFor="api-token-name">名前</label>
@@ -88,45 +166,72 @@ export default function ApiTokenSection() {
         <div>
           <label className="label" htmlFor="api-token-ips">接続元（任意）</label>
           <textarea id="api-token-ips" className="input font-mono text-sm" rows={2} placeholder={'203.0.113.5\n203.0.113.0/24'} value={ips} onChange={e => setIps(e.target.value)} />
-          <p className="text-xs text-gray-400 mt-1">1行に1つ。空のままなら、どこからでも使えます。</p>
+          <p className="mt-1 text-xs text-gray-500">1行に1つ。空のままなら、どこからでも使えます。</p>
         </div>
-        {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-        <button onClick={issue} disabled={busy || !name.trim()} className="btn btn-primary btn-sm">{busy ? '発行中…' : '発行する'}</button>
+        {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+        <div className="flex flex-wrap items-center gap-3">
+          <button onClick={issue} disabled={busy || !name.trim() || scopes.length === 0} className="btn btn-primary btn-sm">
+            {busy ? '発行中…' : '発行する'}
+          </button>
+          <span className="text-[11px] text-gray-500">発行時にパスワードの確認を求めることがあります</span>
+        </div>
       </div>
 
       {issued && (
-        <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-2" role="status">
-          <p className="text-sm font-medium text-amber-900">トークンを発行しました。この画面を閉じると、二度と表示できません。</p>
-          <code data-testid="issued-token" className="block break-all rounded-sm bg-white border border-amber-200 px-2 py-1 text-xs">{issued}</code>
-          <div className="flex items-center gap-2">
+        <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4" role="status">
+          <p className="text-sm font-medium text-amber-900">トークンを発行しました。このページを離れると、二度と表示できません。</p>
+          <p className="text-xs text-amber-800">許可したアクセス: {issued.scopes.map(s => API_TOKEN_SCOPES[s]?.label ?? s).join('、')}</p>
+          <code data-testid="issued-token" className="block break-all rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-xs">{issued.token}</code>
+          <div className="flex flex-wrap items-center gap-2">
             <button onClick={copy} className="btn btn-secondary btn-sm">{copied ? 'コピーしました' : 'コピー'}</button>
+            <span role="status" aria-live="polite" className="text-[11px] text-amber-700">{copied ? 'クリップボードにコピーしました' : 'トークンは安全な場所に保管し、会話や文書に貼らないでください'}</span>
           </div>
-          <pre className="text-xs text-gray-600 whitespace-pre-wrap break-all">{`curl -H "Authorization: Bearer ${issued.slice(0, 12)}…" ${origin}/api/token/${kind}`}</pre>
+          <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-gray-900 p-2.5 text-[11px] leading-relaxed text-gray-100">{`curl -H "Authorization: Bearer $TOKEN" ${origin}/api/token/${exampleScope}`}</pre>
         </div>
       )}
 
+      <div className="flex items-center justify-between pt-1">
+        <h3 className="text-sm font-semibold text-gray-900">発行済みのトークン</h3>
+        {!loading && !loadError && <span className="text-xs text-gray-500">有効 {activeCount}本 / 5本</span>}
+      </div>
       {loading ? (
         <p className="text-sm text-gray-400">読み込み中…</p>
+      ) : loadError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700">
+          <p>{loadError}</p>
+          <button type="button" onClick={() => { setLoading(true); void load(); }} className="mt-2 btn btn-secondary btn-sm">再読み込み</button>
+        </div>
       ) : items.length === 0 ? (
-        <p className="text-sm text-gray-400">発行したトークンはありません</p>
+        <div className="rounded-xl border border-dashed border-gray-200 py-6 text-center">
+          <p className="text-sm text-gray-400">発行したトークンはありません</p>
+          <p className="mt-1 text-xs text-gray-400">上のフォームから、必要なアクセスだけを許可して発行できます。</p>
+        </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="space-y-2.5">
           {items.map(t => (
-            <li key={t.id} className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 border border-gray-100">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900 truncate">{t.name} <span className="text-xs text-gray-500">（{API_TOKEN_KINDS[t.kind]?.label ?? t.kind}）</span></p>
-                <p className="text-xs text-gray-500 font-mono">{t.prefix}…</p>
-                <p className="text-xs text-gray-500">
-                  作成: {day(t.created_at)}
-                  {` · 最終使用: ${t.last_used_at ? day(t.last_used_at) : 'なし'}`}
-                  {t.status === 'active' && ` · ${day(t.expires_at)} まで使わないと失効`}
-                  {t.allowed_ips.length > 0 && ` · 接続元: ${t.allowed_ips.join(', ')}`}
-                </p>
+            <li key={t.id} className="rounded-xl border border-gray-200 bg-white p-3.5">
+              <div className="flex flex-wrap items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-gray-900">{t.name}</p>
+                  <p className="mt-0.5 font-mono text-xs text-gray-500">{t.prefix}…</p>
+                </div>
+                <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLE[t.status]}`}>{STATUS_LABEL[t.status]}</span>
               </div>
-              {t.status === 'active' ? (
-                <button onClick={() => revoke(t.id)} className="btn btn-secondary btn-sm shrink-0">取り消す</button>
-              ) : (
-                <span className="shrink-0 text-xs text-gray-500">{t.status === 'expired' ? '失効' : '取り消し済み'}</span>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {t.scopes.map(s => (
+                  <span key={s} className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">{API_TOKEN_SCOPES[s]?.label ?? s}</span>
+                ))}
+              </div>
+              <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-gray-500 sm:grid-cols-4">
+                <div><dt className="text-gray-400">作成日</dt><dd>{day(t.created_at)}</dd></div>
+                <div><dt className="text-gray-400">最終使用</dt><dd>{t.last_used_at ? day(t.last_used_at) : 'なし'}</dd></div>
+                <div><dt className="text-gray-400">有効期限</dt><dd>{day(t.expires_at)}</dd></div>
+                <div><dt className="text-gray-400">接続元</dt><dd className="break-all">{t.allowed_ips.length > 0 ? t.allowed_ips.join(', ') : 'どこからでも'}</dd></div>
+              </dl>
+              {t.status === 'active' && (
+                <div className="mt-2.5 flex justify-end border-t border-gray-100 pt-2.5">
+                  <button onClick={() => revoke(t.id)} className="btn btn-secondary btn-sm">取り消す</button>
+                </div>
               )}
             </li>
           ))}
