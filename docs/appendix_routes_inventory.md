@@ -1,6 +1,6 @@
 # 付録: APIルート在庫表
 
-> 最終更新: 2026-04-12  
+> 最終更新: 2026-12-14  
 > 対象: `src/app/api/` 配下の全 `route.ts`（62ファイル）
 
 実装ファイルのパスとAPIパスの完全対照表。
@@ -118,6 +118,15 @@
 | PATCH | `/api/token/expenses/[id]` | `src/app/api/token/expenses/[id]/route.ts` |
 | DELETE | `/api/token/expenses/[id]` | `src/app/api/token/expenses/[id]/route.ts` |
 | POST | `/api/token/expenses/[id]/review` | `src/app/api/token/expenses/[id]/review/route.ts` |
+| GET | `/api/token/trips` | `src/app/api/token/trips/route.ts` |
+| POST | `/api/token/trips` | `src/app/api/token/trips/route.ts` |
+| GET | `/api/token/trips/[id]` | `src/app/api/token/trips/[id]/route.ts` |
+| PATCH | `/api/token/trips/[id]` | `src/app/api/token/trips/[id]/route.ts` |
+| DELETE | `/api/token/trips/[id]` | `src/app/api/token/trips/[id]/route.ts` |
+| POST | `/api/token/trips/[id]/cancel` | `src/app/api/token/trips/[id]/cancel/route.ts` |
+| POST | `/api/token/trips/[id]/review` | `src/app/api/token/trips/[id]/review/route.ts` |
+| GET | `/api/token/trips/options` | `src/app/api/token/trips/options/route.ts` |
+| GET | `/api/token/trips/reviews` | `src/app/api/token/trips/reviews/route.ts` |
 
 ---
 

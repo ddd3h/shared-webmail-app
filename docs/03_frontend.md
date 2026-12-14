@@ -1,6 +1,6 @@
 # フロントエンド
 
-> 最終更新: 2026-04-12
+> 最終更新: 2026-12-14
 
 ---
 
@@ -57,7 +57,8 @@ src/app/
 | `/notifications` | 通知 | お知らせの一覧・既読（[31_notifications.md](31_notifications.md)） | `GET /api/notifications`, `POST /api/notifications/read` | 必要 |
 | `/profile#notifications` | プッシュ通知の設定 | Push購読登録・デバイス管理・ホーム画面への追加 | `GET /api/push/devices`, `POST /api/push/subscribe`, `POST /api/push/test` | 必要 |
 | `/contacts` | コンタクト管理 | 社内アドレス帳・Google同期 | `GET /api/contacts`, `POST /api/contacts`, Google OAuth | 必要 |
-| `/profile` | プロフィール | パスワード変更・署名編集・パスキー管理・アバター設定 | `POST /api/profile/password`, `POST /api/user/signature`, `GET /api/passkeys` | 必要 |
+| `/profile` | プロフィール | 個人情報・受取口座・自宅・年末調整・パスワード変更・パスキー・2段階認証・端末と履歴・APIトークン・通知・メールアカウント・署名 | `GET/POST /api/profile/api-tokens`, `POST /api/profile/password`, `POST /api/user/signature`, `GET /api/passkeys` | 必要 |
+| `/profile/api-docs` | APIドキュメント | APIトークンの使い方・スコープ別エンドポイント・エラー。MarkdownでAIに渡せる | —（表示のみ） | 必要 |
 | `/admin/settings` | 管理設定 | メールアカウント管理・ユーザー管理・システム設定 | `GET /api/mailboxes`, `GET /api/users`, `GET /api/admin/settings` | 必要（管理者のみ） |
 | `/admin/operations` | 運用状況 | 同期エラー・通知エラー・監査ログ | `GET /api/admin/connection-errors`, `GET /api/admin/notification-errors`, `GET /api/admin/audit-logs` | 必要（管理者のみ） |
 

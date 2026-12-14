@@ -1,6 +1,6 @@
 # 付録: Prismaスキーマリファレンス
 
-> 最終更新: 2026-04-12  
+> 最終更新: 2026-12-14  
 > ソースファイル: `prisma/schema.prisma`
 
 ---
@@ -64,7 +64,7 @@ enum AuthType      { password  oauth }
 | `contacts` | `contacts` | users |
 | `google_oauth_tokens` | `google_oauth_tokens` | users（1:1） |
 | `password_reset_tokens` | `password_reset_tokens` | users |
-| `api_tokens`（列: `id` `user_id` `kind` `name` `token_hash` `prefix` `allowed_ips` `created_at` `last_used_at` `revoked_at`。docs/36） | `api_tokens` | users |
+| `api_tokens`（列: `id` `user_id` `scopes` `name` `token_hash` `prefix` `allowed_ips` `created_at` `last_used_at` `revoked_at`。docs/36） | `api_tokens` | users |
 | `drafts` | `drafts` | users, mailboxes, threads |
 
 ---

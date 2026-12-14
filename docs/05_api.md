@@ -1,6 +1,6 @@
 # API仕様
 
-> 最終更新: 2026-04-12  
+> 最終更新: 2026-12-14  
 > 実装ファイル基準: `src/app/api/` 配下の全 `route.ts`（62ファイル）
 
 ---
@@ -44,6 +44,20 @@
 | POST | `/api/profile/password` | パスワード変更 | 必要 | — |
 | POST | `/api/profile/password-reset-request` | パスワードリセット要求 | 不要（推定） | — |
 | POST | `/api/profile/password-reset` | パスワードリセット実行 | 不要（推定） | — |
+| GET | `/api/profile/api-tokens` | 自分のAPIトークン一覧（スコープ・状態を含む） | 必要 | — |
+| POST | `/api/profile/api-tokens` | APIトークン発行（`scopes` を1つ以上指定。要ステップアップ認証） | 必要 | — |
+| DELETE | `/api/profile/api-tokens/[id]` | APIトークン取り消し | 必要 | — |
+| GET/POST | `/api/token/expenses` | APIトークン（スコープ `expenses`）: 自分の経費の一覧・申請（multipart） | Bearer（`expenses`） | — |
+| GET/PATCH/DELETE | `/api/token/expenses/[id]` | APIトークン（`expenses`）: 自分の経費1件の取得・修正・取り下げ | Bearer（`expenses`） | — |
+| GET | `/api/token/expenses/categories` | APIトークン（`expenses`）: 区分・部署・紐付け可能な承認済み出張 | Bearer（`expenses`） | — |
+| GET | `/api/token/expenses/reviews` | APIトークン（`expenses`）: 自分が承認できる経費 | Bearer（`expenses`） | — |
+| POST | `/api/token/expenses/[id]/review` | APIトークン（`expenses`）: 経費の承認・却下 | Bearer（`expenses`） | — |
+| GET/POST | `/api/token/trips` | APIトークン（スコープ `trips`）: 自分の出張の一覧・申請 | Bearer（`trips`） | — |
+| GET/PATCH/DELETE | `/api/token/trips/[id]` | APIトークン（`trips`）: 自分の出張1件の取得・修正・取り下げ | Bearer（`trips`） | — |
+| POST | `/api/token/trips/[id]/cancel` | APIトークン（`trips`）: 自分の承認済み出張の取消 | Bearer（`trips`） | — |
+| POST | `/api/token/trips/[id]/review` | APIトークン（`trips`）: 出張の承認・却下（承認取消を含む） | Bearer（`trips`） | — |
+| GET | `/api/token/trips/reviews` | APIトークン（`trips`）: 自分が承認できる出張 | Bearer（`trips`） | — |
+| GET | `/api/token/trips/options` | APIトークン（`trips`）: 日当・加算金と申請できる部署 | Bearer（`trips`） | — |
 | GET | `/api/users` | ユーザー一覧 | 必要 | — |
 | POST | `/api/users` | ユーザー作成 | 必要 | ✅ |
 | GET | `/api/users/[id]` | ユーザー詳細 | 必要 | — |

@@ -1,6 +1,6 @@
 # データベース
 
-> 最終更新: 2026-04-12  
+> 最終更新: 2026-12-14  
 > スキーマファイル: `prisma/schema.prisma`
 
 ---
@@ -562,6 +562,27 @@ Google APIアクセストークン（コンタクト同期用）。
 
 ---
 
+### `api_tokens`
+
+プロフィール画面で発行するAPIトークン（[docs/36](36_api_tokens.md)）。トークン本体は保存せず、SHA-256 だけを保存します。
+
+| カラム | 型 | NULL | Default | 備考 |
+|---|---|---|---|---|
+| `id` | String | No | cuid() | PK |
+| `user_id` | String | No | — | FK → users（CASCADE） |
+| `scopes` | String[] | No | `[]` | 許可するアクセス（`expenses`, `trips` など） |
+| `name` | String | No | — | 本人が付ける名前（1〜50文字） |
+| `token_hash` | String | No | — | UNIQUE。トークンの SHA-256（16進） |
+| `prefix` | String | No | — | 一覧で見分けるための先頭12文字 |
+| `allowed_ips` | String[] | No | `[]` | 使ってよい接続元（IP / CIDR）。空ならどこからでも |
+| `created_at` | DateTime | No | now() | 発行日時 |
+| `last_used_at` | DateTime | Yes | — | 最後に使えた日時（1分に1回まで更新） |
+| `revoked_at` | DateTime | Yes | — | 取り消した日時 |
+
+**インデックス**: `(user_id)`、`token_hash`（UNIQUE）
+
+---
+
 ### `drafts`
 
 メール下書き。
@@ -607,6 +628,8 @@ Google APIアクセストークン（コンタクト同期用）。
 | 20260411173232_add_mailbox_mattermost_channel | `mailboxes.mattermost_channel_id` 追加 |
 | 20260412023959_add_mailbox_size_cache | `mailboxes.cached_size_bytes`, `size_cached_at` 追加 |
 | 20260412054841_remove_mattermost_username | `users.mattermost_username` 削除 |
+| 20261201100000_api_tokens | `api_tokens` テーブル追加（docs/36） |
+| 20261214000000_api_token_scopes | `api_tokens.kind` を `scopes` 配列へ移行（既存トークンは経費スコープを引き継ぐ） |
 
 ---
 
