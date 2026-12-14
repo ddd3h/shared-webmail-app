@@ -68,6 +68,7 @@ const nextConfig = {
   // time, so it is listed here (linux only, and without the GPU libraries: about 1/10 of the package).
   outputFileTracingIncludes: {
     '/api/**/*': [
+      './assets/fonts/**/*',
       './node_modules/onnxruntime-node/dist/**/*',
       './node_modules/onnxruntime-node/lib/**/*',
       './node_modules/onnxruntime-node/package.json',

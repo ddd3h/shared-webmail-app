@@ -23,6 +23,19 @@ const monthLabel = (m: string) => `${m.slice(0, 4)}年${Number(m.slice(5))}月`;
 const StatusBadge = ({ s }: { s: string }) => (
   <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${s === 'paid' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}`}>{s === 'paid' ? '支払済' : '支払予定'}</span>
 );
+const MASKED_AMOUNT = '¥••••••';
+
+// An amount that is masked until the person taps to reveal it (own statement screen).
+function Amount({ amount, hidden, onReveal, negative = false, label, className = '' }: {
+  amount: number; hidden: boolean; onReveal: () => void; negative?: boolean; label: string; className?: string;
+}) {
+  if (!hidden) return <span className={`tabular-nums ${className}`}>{negative ? '−' : ''}{yen(amount)}</span>;
+  return (
+    <button type="button" onClick={onReveal} aria-label={label} className={`tabular-nums underline decoration-gray-300 decoration-dotted underline-offset-2 ${className}`}>
+      {negative ? '−' : ''}{MASKED_AMOUNT}
+    </button>
+  );
+}
 
 // Own pay statements (default) or, for admins (`manage`), everyone's with create/edit.
 export default function PayrollPanel({ manage = false, members = [], noun = '給与' }: { manage?: boolean; members?: { id: string; name: string; worker_type: WorkerType; withholding_class?: WithholdingClass }[]; noun?: string }) {
@@ -31,6 +44,8 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
   const [summary, setSummary] = useState<Summary | null>(null);
   const [filter, setFilter] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState(false);   // own payslips start with amounts hidden; tapping reveals all
+  const hideAmounts = !manage && !revealed;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [wcChosen, setWcChosen] = useState<Record<string, WithholdingClass>>({});   // 源泉徴収の欄 changed on this screen
   const wcOf = (id: string): WithholdingClass => wcChosen[id] ?? members.find(m => m.id === id)?.withholding_class ?? 'ko';
@@ -108,13 +123,21 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
       {!loaded && <PanelSkeleton />}
       {summary && (
         <div className="tab-fade grid grid-cols-3 gap-2 sm:gap-3">
-          <Stat label={`${monthLabel(summary.month)}の支払予定額`} value={yen(summary.planned_total)} sub={manage ? '全員の未払い分の合計（手取り）' : 'まだ支払われていない金額（手取り）'} />
-          <Stat label={`${monthLabel(summary.month)}の支払済`} value={yen(summary.paid_total)} />
-          <Stat label="今月の合計" value={yen(summary.planned_total + summary.paid_total)} sub={`${summary.count}件`} />
+          <Stat label={`${monthLabel(summary.month)}の支払予定額`} value={hideAmounts ? MASKED_AMOUNT : yen(summary.planned_total)} masked={hideAmounts} onReveal={() => setRevealed(true)} revealLabel={`${monthLabel(summary.month)}の支払予定額を表示`} sub={manage ? '全員の未払い分の合計（手取り）' : 'まだ支払われていない金額（手取り）'} />
+          <Stat label={`${monthLabel(summary.month)}の支払済`} value={hideAmounts ? MASKED_AMOUNT : yen(summary.paid_total)} masked={hideAmounts} onReveal={() => setRevealed(true)} revealLabel={`${monthLabel(summary.month)}の支払済額を表示`} />
+          <Stat label="今月の合計" value={hideAmounts ? MASKED_AMOUNT : yen(summary.planned_total + summary.paid_total)} masked={hideAmounts} onReveal={() => setRevealed(true)} revealLabel="今月の合計金額を表示" sub={`${summary.count}件`} />
         </div>
       )}
       <Notice msg={msg} />
-      {!manage && <p className="text-xs text-gray-500">振込先の口座は <Link href="/profile#bank" className="text-blue-600 hover:underline">プロフィール › 受取口座</Link> で登録します。</p>}
+      {!manage && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-gray-500">振込先の口座は <Link href="/profile#bank" className="text-blue-600 hover:underline">プロフィール › 受取口座</Link> で登録します。</p>
+          <button type="button" onClick={() => setRevealed(v => !v)} aria-label={revealed ? '金額を隠す' : '金額を表示'} aria-pressed={revealed}
+            className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs text-gray-700 hover:bg-gray-50">
+            {revealed ? '金額を隠す' : '金額を表示'}
+          </button>
+        </div>
+      )}
       {manage && (
         <div className="flex flex-wrap items-center gap-3">
           <select className={`${inp} max-w-56`} value={filter} onChange={e => setFilter(e.target.value)}>
@@ -130,11 +153,24 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
         {loaded && items.length === 0 && <p className="text-sm text-gray-400">明細はまだありません</p>}
         {items.map(p => (
           <div key={p.id} className="rounded-xl border border-gray-200 bg-white">
-            <button className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left" onClick={() => setOpen(open === p.id ? null : p.id)}>
-              <div className="min-w-24"><div className="text-sm font-semibold text-gray-900">{monthLabel(p.pay_month)}</div><div className="text-xs text-gray-500">{p.title}{manage ? ` ・ ${p.user.name}` : ''}</div></div>
-              <StatusBadge s={p.status} />
-              <div className="ml-auto text-right"><div className="text-xs text-gray-500">手取り</div><div className="text-lg font-bold tabular-nums">{yen(p.net)}</div></div>
-            </button>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
+              <button type="button" aria-expanded={open === p.id} aria-label={`${monthLabel(p.pay_month)} ${p.title}${manage ? `（${p.user.name}）` : ''}の内訳を${open === p.id ? '閉じる' : '表示'}`}
+                className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 text-left" onClick={() => setOpen(open === p.id ? null : p.id)}>
+                <div className="min-w-24"><div className="text-sm font-semibold text-gray-900">{monthLabel(p.pay_month)}</div><div className="text-xs text-gray-500">{p.title}{manage ? ` ・ ${p.user.name}` : ''}</div></div>
+                <StatusBadge s={p.status} />
+              </button>
+              <div className="ml-auto flex items-center gap-2">
+                <div className="text-right">
+                  <div className="text-xs text-gray-500">手取り</div>
+                  <Amount amount={p.net} hidden={hideAmounts} onReveal={() => setRevealed(true)} label={`${monthLabel(p.pay_month)}の手取り金額を表示`} className="text-lg font-bold text-gray-900" />
+                </div>
+                <a href={`/api/work/payslips/${p.id}/pdf`} download
+                  aria-label={`${monthLabel(p.pay_month)}の${p.title}をPDFでダウンロード`}
+                  className="inline-flex items-center rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                  PDF
+                </a>
+              </div>
+            </div>
             {open === p.id && (
               <div className="border-t border-gray-100 p-3 text-sm space-y-3">
                 {manage && p.auto_notice && <p role="note" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{p.auto_notice}</p>}
@@ -142,18 +178,32 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
                   <div key={kind}>
                     <div className="text-xs font-semibold text-gray-500 mb-1">{kind === 'earning' ? '支給' : '控除'}</div>
                     {p.items.filter(i => i.kind === kind).map((i, idx) => (
-                      <div key={idx} className="flex justify-between py-0.5"><span>{i.label}{i.system && <span className="ml-2 rounded-sm bg-violet-50 px-1.5 py-0.5 text-[10px] text-violet-700">経費申請から自動連動</span>}</span><span className="tabular-nums">{kind === 'deduction' ? '−' : ''}{yen(i.amount)}</span></div>
+                      <div key={idx} className="flex justify-between gap-3 py-0.5">
+                        <span>{i.label}{i.system && <span className="ml-2 rounded-sm bg-violet-50 px-1.5 py-0.5 text-[10px] text-violet-700">経費申請から自動連動</span>}</span>
+                        <Amount amount={i.amount} hidden={hideAmounts} onReveal={() => setRevealed(true)} negative={kind === 'deduction'} label={`${i.label}の金額を表示`} />
+                      </div>
                     ))}
-                    <div className="flex justify-between border-t border-gray-100 mt-1 pt-1 font-medium"><span>{kind === 'earning' ? '支給合計' : '控除合計'}</span><span className="tabular-nums">{yen(kind === 'earning' ? p.earnings : p.deductions)}</span></div>
+                    <div className="flex justify-between gap-3 border-t border-gray-100 mt-1 pt-1 font-medium">
+                      <span>{kind === 'earning' ? '支給合計' : '控除合計'}</span>
+                      <Amount amount={kind === 'earning' ? p.earnings : p.deductions} hidden={hideAmounts} onReveal={() => setRevealed(true)} label={`${kind === 'earning' ? '支給合計' : '控除合計'}の金額を表示`} />
+                    </div>
                   </div>
                 ))}
                 {p.claims.length > 0 && (
                   <div className="rounded-lg border border-violet-100 bg-violet-50/50 px-3 py-2 text-xs text-gray-600">
                     <div className="font-semibold text-violet-700 mb-1">立替金精算の内訳</div>
-                    {p.claims.map(c => <div key={c.id} className="flex justify-between"><span>{c.expense_date.slice(5).replace('-', '/')} {c.title}</span><span className="tabular-nums">{yen(c.amount)}</span></div>)}
+                    {p.claims.map(c => (
+                      <div key={c.id} className="flex justify-between gap-3">
+                        <span>{c.expense_date.slice(5).replace('-', '/')} {c.title}</span>
+                        <Amount amount={c.amount} hidden={hideAmounts} onReveal={() => setRevealed(true)} label={`${c.title}の立替金額を表示`} />
+                      </div>
+                    ))}
                   </div>
                 )}
-                <div className="flex justify-between rounded-lg bg-gray-50 px-3 py-2 font-bold"><span>差引支給額（手取り）</span><span className="tabular-nums">{yen(p.net)}</span></div>
+                <div className="flex justify-between gap-3 rounded-lg bg-gray-50 px-3 py-2 font-bold">
+                  <span>差引支給額（手取り）</span>
+                  <Amount amount={p.net} hidden={hideAmounts} onReveal={() => setRevealed(true)} label="差引支給額（手取り）の金額を表示" />
+                </div>
                 <div className="text-xs text-gray-500 whitespace-pre-line">{p.pay_date ? `支払日: ${p.pay_date}` : '支払日: 未定'}{p.note ? `\n${p.note}` : ''}</div>
                 {manage && <div className="flex gap-3 text-xs"><button className="text-blue-600 hover:underline" onClick={() => setDraft(editDraft(p))}>編集</button>{p.auto_draft && <button className="text-blue-600 hover:underline" onClick={() => recalc(p.id)} title="自動で入れた控除の行（健康保険料・所得税など）を、いまの支給の行から計算し直します。自分で足した控除の行は残ります">控除を再計算</button>}<button className="text-red-600 hover:underline" onClick={() => remove(p.id)}>削除</button></div>}
               </div>

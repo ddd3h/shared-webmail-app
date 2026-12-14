@@ -61,11 +61,17 @@ export function PanelSkeleton({ cols = 3 }: { cols?: 2 | 3 }) {
   );
 }
 
-export function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+export function Stat({ label, value, sub, masked, onReveal, revealLabel }: {
+  label: string; value: string; sub?: string; masked?: boolean; onReveal?: () => void; revealLabel?: string;
+}) {
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-2.5 sm:p-3">
       <div className="text-[11px] sm:text-xs text-gray-500 leading-tight">{label}</div>
-      <div className="text-base sm:text-xl font-bold text-gray-900 mt-0.5 tabular-nums">{value}</div>
+      <div className="text-base sm:text-xl font-bold text-gray-900 mt-0.5 tabular-nums">
+        {masked && onReveal
+          ? <button type="button" onClick={onReveal} aria-label={revealLabel ?? `${label}の金額を表示`} className="underline decoration-gray-300 decoration-dotted underline-offset-2">{value}</button>
+          : value}
+      </div>
       {sub && <div className="hidden sm:block text-[11px] text-gray-400 mt-0.5">{sub}</div>}
     </div>
   );

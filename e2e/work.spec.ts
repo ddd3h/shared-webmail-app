@@ -586,17 +586,53 @@ test.describe('給与・報酬の明細', () => {
     expect((await admin.delete(`/api/work/payslips/${id}`)).status()).toBe(404);
   });
 
-  test('画面: 本人の「給与明細」に支払予定額と内訳が出る', async ({ browser, as }) => {
+  test('画面: 本人の「給与明細」は金額が隠れ、タップで表示・内訳も見られる', async ({ browser, as }) => {
     await (await as('admin')).post('/api/work/payslips', { data: slip(USERS.sato.id) });
     const ctx = await browser.newContext({ storageState: AUTH.sato, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
     const page = await ctx.newPage();
     await page.goto('/work');
     await tab(page, '給与明細').click();
+    await expect(page.getByText(/の支払予定額/).locator('..')).toContainText('¥••••••');
+    await expect(page.getByText('¥265,200')).toHaveCount(0); // amounts are hidden at first
+    await expect(page.getByRole('button', { name: '金額を表示', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /の手取り金額を表示$/ }).click(); // tapping a masked amount reveals the amounts
     await expect(page.getByText(/の支払予定額/).locator('..')).toContainText('¥265,200');
-    await page.getByRole('button', { name: /手取り/ }).first().click();
+    await expect(page.getByRole('button', { name: '金額を隠す', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /内訳を表示$/ }).first().click();
     await expect(page.getByText('社会保険料')).toBeVisible();
     await expect(page.getByText('差引支給額（手取り）').last()).toBeVisible();
+    await expect(page.getByText('¥265,200').last()).toBeVisible();
+    await page.getByRole('button', { name: '金額を隠す', exact: true }).click();
+    await expect(page.getByText('¥265,200')).toHaveCount(0);
     await expect(page.getByRole('button', { name: '編集' })).toHaveCount(0); // 本人には編集ボタンがない
+    await ctx.close();
+  });
+
+  test('明細をPDFでダウンロードできる（本人と経理・管理者だけ）', async ({ browser, as, anon }) => {
+    await (await as('admin')).post('/api/work/payslips', { data: slip(USERS.sato.id, { status: 'paid', pay_date: today() }) });
+    const list = (await (await (await as('sato')).get('/api/work/payslips?mine=1')).json()).items;
+    const id = list[0].id as string;
+    const own = await (await as('sato')).get(`/api/work/payslips/${id}/pdf`);
+    expect(own.status()).toBe(200);
+    expect(own.headers()['content-type']).toContain('application/pdf');
+    expect(own.headers()['content-disposition']).toContain('attachment');
+    expect(own.headers()['content-disposition']).toContain(encodeURIComponent('給与明細_'));
+    const body = await own.body();
+    expect(body.subarray(0, 5).toString()).toBe('%PDF-');
+    expect((await (await as('admin')).get(`/api/work/payslips/${id}/pdf`)).status()).toBe(200);
+    expect((await (await as('keiri')).get(`/api/work/payslips/${id}/pdf`)).status()).toBe(200);
+    expect((await (await as('tanaka')).get(`/api/work/payslips/${id}/pdf`)).status()).toBe(404); // someone else's statement
+    expect((await (await as('sato')).get('/api/work/payslips/nope/pdf')).status()).toBe(404);
+    expect((await anon.get(`/api/work/payslips/${id}/pdf`)).status()).toBe(401);
+
+    const ctx = await browser.newContext({ storageState: AUTH.sato, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
+    const page = await ctx.newPage();
+    await page.goto('/work');
+    await tab(page, '給与明細').click();
+    const link = page.getByRole('link', { name: /をPDFでダウンロード$/ });
+    await expect(link).toHaveAttribute('href', `/api/work/payslips/${id}/pdf`);
+    const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+    expect(download.suggestedFilename()).toMatch(/\.pdf$/);
     await ctx.close();
   });
 
