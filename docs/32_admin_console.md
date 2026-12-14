@@ -8,17 +8,18 @@
 | ユーザー | `/admin/users` | アカウントの追加・変更・削除 |
 | メールアカウント | `/admin/mailboxes` | 個人・チームのメールと、見られる人の権限 |
 | 迷惑メール | `/admin/spam` | 拒否・許可するアドレス、自動判定の学習データ |
-| セキュリティ | `/admin/security` | 下の5項目 |
+| セキュリティ | `/admin/security` | 下の6項目 |
 | 運用ログ | `/admin/operations` | メール接続のエラー、通知の失敗、監査ログ |
 
 - 以前は「管理」と「セキュリティ」が別のメニューで、巨大な1画面（`/admin/settings`）に全部が入っていました。画面ごとのファイルに分け（`src/components/admin/AdminSettings.tsx` が `tab` で出し分け）、**開いた画面に必要なデータだけ**を読みます。
 - メニューの別項目だった「セキュリティ」はなくなり、管理の中の画面になりました。個人のパスワード・パスキー・2段階認証・自分のログイン履歴は、これまでどおり**プロフィール**にあります（本人が自分で管理するため）。
 
-## セキュリティの5項目（`#overview` `#accounts` `#history` `#access` `#incident`）
+## セキュリティの6項目（`#overview` `#attacks` `#accounts` `#history` `#access` `#incident`）
 
 | 項目 | 内容 | 読むAPI |
 |---|---|---|
 | 概要 | 24時間の失敗・成功、失敗が多いアドレスと狙われたアカウント、ブロック中のアドレス（50件ずつページ送り）、検知したできごと | `GET /api/admin/security/overview?lite=1&page=` |
+| 攻撃分析 | 7日／30日の攻撃検知数（前期間比）、日別の積み上げグラフ、攻撃・ボットの種類、狙われているパス・アカウント・国、攻撃元IP（その場でブロック可）、最近の攻撃 | `GET /api/admin/security/analytics?days=7\|30` |
 | アカウントと端末 | ロック中のアカウント、ログイン方法（2段階認証・パスキー）、**ログイン中の端末**（遮断できる） | `GET /api/admin/security/people`・`GET /api/admin/sessions` |
 | ログイン履歴 | 検索（メール・IP・組織・場所）、「失敗だけ」、50件ずつ「もっと見る」 | `GET /api/admin/login-logs?q=&failed=1&before=` |
 | アクセスの条件 | 許可ネットワーク・国、2段階認証、ロボット遮断、アプリのログイン維持、セッションの最長日数 | `GET/PUT /api/admin/security/policy` |

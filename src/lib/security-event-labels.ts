@@ -16,4 +16,12 @@ export const EVENT_LABEL: Record<string, string> = {
   session_max_age: '期限切れのセッションを終了', session_locked_account: 'ロック中のアカウントのセッションを終了', user_locked: 'アカウントをロック', user_unlocked: 'アカウントのロックを解除',
   security_incident_declared: 'セキュリティインシデントを報告', security_incident_notified: 'インシデント通知メールを送信', security_incident_mail_failed: 'インシデント通知メールの送信に失敗',
   notification_settings_changed: '管理者通知の設定が変更された',
+  api_token_failures: 'APIトークンの認証失敗が続いた', reauth_failed: '再認証（本人確認）に失敗',
 };
+
+// What a stored login failure reason means, in words (limits have several variants that read the same to a person)
+const REASONS: Record<string, string> = {
+  wrong_password: 'パスワード違い', user_not_found: 'パスワード違い', account_locked: 'アカウントがロック中', country_not_allowed: '許可されていない国',
+  ip_blocked: 'ブロック中のアドレス', wrong_2fa: '認証コードが違う', network_not_allowed: '許可されていないネットワーク', sweep_blocked: 'スイーピング（多数のアカウントを試行）',
+};
+export const reasonLabel = (reason: string | null) => (!reason ? '' : reason.startsWith('rate_limited') ? '試行回数の制限' : REASONS[reason] ?? reason);

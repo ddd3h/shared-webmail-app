@@ -187,6 +187,16 @@ curl -sS -A 'Slackbot-LinkExpanding 1.0' -D - -o /dev/null 'https://mail.example
 
 直近24時間の失敗・成功・ログイン中のセッション数、失敗が多いアドレス／狙われているアカウント、**検知したできごと**（スイーピング・自動ブロック・Cookie使い回し・他サイトからの更新など）、ブロック中のアドレス（解除可）、ロック中のアカウント、アクセスの条件、最近のログイン。すべての操作は監査ログに残ります。
 
+### 攻撃分析（`/admin/security#attacks`）
+
+`security_events` と `login_logs` から、直近7日または30日の攻撃を集計して表示します（管理者だけ）。前期間との増減、日別の積み上げグラフ、攻撃の種類・ボットの種類・狙われているパス、ログイン失敗の理由・国・狙われているアカウント、攻撃元IPの上位（未ブロックならその場で手動ブロックできる）、最近の攻撃の内容（パス・User-Agentなど）を確認できます。
+
+- 攻撃検知として数えるのは、`bot_blocked`・`sweep_detected`・`login_sweep`・`login_country_blocked`・`mfa_locked`・`password_login_refused`・`device_login_refused`・`bad_origin`・`ip_unknown`・`api_token_failures`・`reauth_failed`・`session_ip_mismatch`・`session_device_mismatch` です。`ip_blocked` は検知の結果なので検知数には含めず、ブロック件数として別に数えます。アカウント設定や管理操作のイベントは含めません。
+- `session_ip_mismatch` などセッションの異常は、通常の回線切替でも起きるため「セッション異常」として攻撃とは別の分類にしています。
+- 日付の区切りと期間は日本時間（Asia/Tokyo）の暦日です。前期間は同じ日数の直前の期間で比較します。
+- 信頼するアドレスに対する自動ブロックは記録として残りますが、有効なブロックとしては数えません（[信頼するアドレス](#1-接続元どこからアクセスしているか)）。
+- 読み込みAPIは `GET /api/admin/security/analytics?days=7|30`（`days` が30以外なら7日）。サーバー（nginx）のアクセスログやOSの認証ログは含みません（アプリDBの記録だけを集計します）。
+
 ## 7. 2段階認証（パスキー、または パスワード＋2段階認証）
 
 ログインできるのは次のどちらかだけです（管理者がルールを有効にしている間。**既定は有効**）。

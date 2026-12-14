@@ -1,6 +1,7 @@
 'use client';
 import FoldCard from '@/components/mobile/FoldCard';
 import { useCallback, useEffect, useState } from 'react';
+import AttackAnalyticsPanel from '@/components/security/AttackAnalyticsPanel';
 import BlocksPanel from '@/components/security/BlocksPanel';
 import IncidentPanel from '@/components/security/IncidentPanel';
 import LoginHistoryPanel from '@/components/security/LoginHistoryPanel';
@@ -87,6 +88,7 @@ function AccountsTab() {
 
 const TABS = [
   { k: 'overview', l: '概要' },
+  { k: 'attacks', l: '攻撃分析' },
   { k: 'accounts', l: 'アカウントと端末' },
   { k: 'history', l: 'ログイン履歴' },
   { k: 'access', l: 'アクセスの条件' },
@@ -102,7 +104,7 @@ export default function SecurityAdminPage() {
 
   return (
     <div className="space-y-5">
-      <div><h1 className="text-xl font-bold text-gray-900">セキュリティ</h1><p className="hidden md:block text-xs text-gray-500 mt-0.5">ログインの状況、不審なアクセスの検知、アクセスの条件、インシデントの報告（システム管理者だけが見られます）</p></div>
+      <div><h1 className="text-xl font-bold text-gray-900">セキュリティ</h1><p className="hidden md:block text-xs text-gray-500 mt-0.5">ログインの状況、攻撃の分析、アクセスの条件、インシデントの報告（システム管理者だけが見られます）</p></div>
       <div role="tablist" aria-label="セキュリティの項目" className="flex gap-1 overflow-x-auto rounded-xl bg-gray-100 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map(t => (
           <button key={t.k} id={`tab-${t.k}`} role="tab" aria-selected={tab === t.k} aria-controls={`panel-${t.k}`} onClick={() => choose(t.k)}
@@ -112,6 +114,7 @@ export default function SecurityAdminPage() {
       {/* only the selected tab is on the page, so only its data is asked for */}
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'overview' && <OverviewTab />}
+        {tab === 'attacks' && <AttackAnalyticsPanel />}
         {tab === 'accounts' && <AccountsTab />}
         {tab === 'history' && <LoginHistoryPanel />}
         {tab === 'access' && <PolicyPanel />}
