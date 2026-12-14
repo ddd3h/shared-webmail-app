@@ -685,7 +685,7 @@ test.describe('画面', () => {
   test.describe('管理者', () => {
     test.use({ storageState: AUTH.admin });
 
-    test('セキュリティ画面は4つの項目に分かれ、選んだ項目だけが出る', async ({ page }) => {
+    test('セキュリティ画面は項目に分かれ、選んだ項目だけが出る', async ({ page }) => {
       await page.goto('/admin/security');
       await expect(page.getByRole('heading', { level: 1, name: 'セキュリティ' })).toBeVisible();
       for (const name of ['ブロック中のアドレス', 'セキュリティイベント']) await expect(page.getByLabel(name, { exact: true })).toBeVisible();
@@ -694,15 +694,21 @@ test.describe('画面', () => {
       await page.getByRole('tab', { name: 'アカウントと端末' }).click();
       for (const name of ['ユーザーとログイン方法', 'ログイン中の端末']) await expect(page.getByLabel(name, { exact: true })).toBeVisible();
       await page.getByRole('tab', { name: 'ログイン履歴' }).click();
-      await expect(page.getByLabel('ログイン履歴', { exact: true })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'ログイン履歴', exact: true })).toBeVisible();
       await page.getByRole('tab', { name: 'アクセスの条件' }).click();
-      await expect(page.getByLabel('アクセスの条件', { exact: true })).toBeVisible();
+      await expect(page.getByRole('region', { name: 'アクセスの条件', exact: true })).toBeVisible();
     });
 
     test('ブロック中のアドレスが多いときは、50件ずつページで分かれる', async ({ page }) => {
       await db.ip_blocks.createMany({ data: Array.from({ length: 51 }, (_, i) => ({ ip: `10.71.0.${i + 1}`, reason: 'ページのテスト', source: 'manual', expires_at: null })) });
       await page.goto('/admin/security');
       const blocks = page.getByLabel('ブロック中のアドレス', { exact: true });
+      const toggle = blocks.getByRole('button', { name: /ブロック中のアドレス/ });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(blocks.getByText('全51件', { exact: true })).toBeVisible(); // only the count is shown while closed
+      await expect(blocks.getByRole('button', { name: /のブロックを解除$/ }).first()).toBeHidden();
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       const lifts = blocks.getByRole('button', { name: /のブロックを解除$/ });
       await expect(blocks.getByText('全51件（1 / 2 ページ）')).toBeVisible();
       await expect(lifts).toHaveCount(50);
@@ -718,6 +724,7 @@ test.describe('画面', () => {
     test('画面からアドレスをブロック・解除でき、自分のアドレスは拒否される', async ({ page }) => {
       await page.goto('/admin/security');
       const blocks = page.getByLabel('ブロック中のアドレス', { exact: true });
+      await blocks.getByRole('button', { name: /ブロック中のアドレス/ }).click();
       await blocks.getByPlaceholder(/203\.0\.113\.7/).fill('10.123.0.0/24');
       await blocks.locator('input').nth(1).fill('不審なアクセス');
       await blocks.getByRole('button', { name: 'ブロック', exact: true }).click();
