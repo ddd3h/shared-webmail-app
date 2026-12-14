@@ -94,7 +94,7 @@ export default function YearEndSection() {
   useEffect(() => { load(null); }, [load]);
 
   if (st === false) return null; // contractors, dispatched workers: not adjusted by this company
-  if (st === null) return <FoldCard id="year-end" title="年末調整" label="年末調整" className="card p-5"><p className="text-sm text-gray-400">読み込み中…</p></FoldCard>;
+  if (st === null) return <FoldCard id="year-end" title="年末調整" label="年末調整" className="card rounded-2xl p-5"><p className="text-sm text-gray-400">読み込み中…</p></FoldCard>;
 
   const dirty = JSON.stringify(d) !== saved;
   const setDep = (i: number, p: Dependent) => setD({ ...d, dependents: d.dependents.map((x, j) => (j === i ? p : x)) });
@@ -126,7 +126,7 @@ export default function YearEndSection() {
 
   const spouseOn = d.spouse !== null;
   return (
-    <FoldCard id="year-end" title="年末調整" label="年末調整" badge={STATUS_LABEL[status as YearEndStatus] ?? '未入力'} className="card p-5" bodyClass="space-y-4">
+    <FoldCard id="year-end" title="年末調整" label="年末調整" badge={STATUS_LABEL[status as YearEndStatus] ?? '未入力'} className="card rounded-2xl p-5" bodyClass="space-y-4">
       <p className="text-xs text-gray-500">年末調整に使う、配偶者・扶養親族・各種控除を入力します。本人・経理担当・人事担当・システム管理者だけが見られます。マイナンバーは、ここでは入力しません（別の方法で提出してください）。</p>
 
       <div className="flex flex-wrap items-center gap-3">

@@ -36,7 +36,7 @@ export default function SecuritySection() {
 
   const others = (sessions ?? []).filter(s => !s.current).length;
   return (
-    <FoldCard title="ログイン中の端末" label="セキュリティ" className="card p-5" bodyClass="space-y-5">
+    <FoldCard title="ログイン中の端末" label="セキュリティ" className="card rounded-2xl p-5" bodyClass="space-y-5">
       <div>
         <p className="text-xs text-gray-500 mt-0.5">いま、あなたのアカウントにログインしている端末です。心当たりのない端末があれば終了し、パスワードを変更してください。</p>
       </div>

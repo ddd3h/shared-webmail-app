@@ -29,27 +29,38 @@ function PasswordSection() {
   async function requestReset() {
     setSending(true);
     setMsg(null);
-    const res = await fetch('/api/profile/password-reset-request', { method: 'POST' });
-    setSending(false);
-    if (res.ok) {
-      setMsg({ type: 'success', text: 'パスワードリセットのURLをMattermostのDMに送信しました。DMをご確認ください。' });
-    } else {
-      const d = await res.json().catch(() => ({}));
-      const map: Record<string, string> = {
-        no_mattermost: 'MattermostアカウントがリンクされていないためDMを送信できません。管理者にお問い合わせください。',
-        mattermost_error: 'Mattermostへの送信に失敗しました。設定を確認してください。',
-      };
-      setMsg({ type: 'error', text: map[d.error] || 'エラーが発生しました' });
+    try {
+      const res = await fetch('/api/profile/password-reset-request', { method: 'POST' });
+      if (res.ok) {
+        setMsg({ type: 'success', text: 'パスワード変更用のURLをMattermostのDMに送信しました。URLの有効期限は5分です。DMをご確認ください。' });
+      } else {
+        const d = await res.json().catch(() => ({}));
+        const map: Record<string, string> = {
+          no_mattermost: 'MattermostアカウントがリンクされていないためDMを送信できません。管理者にお問い合わせください。',
+          mattermost_not_configured: 'Mattermostの連携設定が完了していません。管理者にお問い合わせください。',
+          mattermost_error: 'Mattermostへの送信に失敗しました。設定を確認してください。',
+          mattermost_dm_failed: 'MattermostへのDM作成に失敗しました。時間をおいてもう一度お試しください。',
+          not_found: 'アカウントが見つかりませんでした。ログインし直してください。',
+        };
+        setMsg({ type: 'error', text: map[d.error] || 'エラーが発生しました' });
+      }
+    } catch {
+      setMsg({ type: 'error', text: '通信エラーで送信できませんでした。接続を確認してもう一度お試しください。' });
+    } finally {
+      setSending(false);
     }
   }
 
   return (
-    <FoldCard title="パスワード変更" className="card p-5" bodyClass="space-y-4">
-      <p className="text-sm text-gray-600">
-        「パスワードを変更する」をクリックすると、MattermostのDMにパスワード変更用のURLが送信されます。
-      </p>
+    <FoldCard title="パスワード変更" label="パスワード変更" className="card rounded-2xl p-5" bodyClass="space-y-4">
+      <div className="flex items-start gap-2.5 rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-3">
+        <svg aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+        <p className="text-sm leading-relaxed text-gray-600">
+          「パスワードを変更する」をクリックすると、MattermostのDMにパスワード変更用のURL（有効期限5分）が送信されます。
+        </p>
+      </div>
       {msg && (
-        <div className={`rounded-lg px-4 py-3 text-sm ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
+        <div role="status" aria-live="polite" className={`rounded-lg px-4 py-3 text-sm ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
           {msg.text}
         </div>
       )}
@@ -70,45 +81,69 @@ function MailboxSection() {
   const [syncing, setSyncing] = useState<Record<string, boolean>>({});
   const [testing, setTesting] = useState<Record<string, boolean>>({});
   const [results, setResults] = useState<Record<string, { type: 'success' | 'error'; text: string }>>({});
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch('/api/mailboxes?mine=1')
-      .then(r => r.json())
-      .then(d => { setMailboxes(d.items || []); setLoading(false); })
-      .catch(() => setLoading(false));
+  const load = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const res = await fetch('/api/mailboxes?mine=1');
+      if (!res.ok) throw new Error('failed');
+      const d = await res.json();
+      setMailboxes(d.items || []);
+    } catch {
+      setLoadError('メールアカウントを読み込めませんでした。時間をおいてもう一度お試しください。');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+  useEffect(() => { void load(); }, [load]);
 
   async function doSync(id: string) {
     setSyncing(prev => ({ ...prev, [id]: true }));
-    const res = await fetch(`/api/mailboxes/${id}/resync`, { method: 'POST' });
-    setSyncing(prev => ({ ...prev, [id]: false }));
-    setResults(prev => ({
-      ...prev,
-      [id]: res.ok ? { type: 'success', text: '同期完了' } : { type: 'error', text: '同期に失敗しました' }
-    }));
-    setTimeout(() => setResults(prev => { const next = { ...prev }; delete next[id]; return next; }), 3000);
+    try {
+      const res = await fetch(`/api/mailboxes/${id}/resync`, { method: 'POST' });
+      setResults(prev => ({
+        ...prev,
+        [id]: res.ok ? { type: 'success', text: '同期完了' } : { type: 'error', text: '同期に失敗しました' }
+      }));
+    } catch {
+      setResults(prev => ({ ...prev, [id]: { type: 'error', text: '通信エラーで同期できませんでした' } }));
+    } finally {
+      setSyncing(prev => ({ ...prev, [id]: false }));
+      setTimeout(() => setResults(prev => { const next = { ...prev }; delete next[id]; return next; }), 3000);
+    }
   }
 
   async function doTest(id: string) {
     setTesting(prev => ({ ...prev, [id]: true }));
-    const res = await fetch(`/api/mailboxes/${id}/test`, { method: 'POST' });
-    const d = await res.json().catch(() => ({}));
-    setTesting(prev => ({ ...prev, [id]: false }));
-    const ok = res.ok && d.imap?.ok && d.smtp?.ok;
-    setResults(prev => ({
-      ...prev,
-      [id]: ok ? { type: 'success', text: '接続OK' } : { type: 'error', text: `接続エラー: ${d.imap?.error || d.smtp?.error || '失敗'}` }
-    }));
-    setTimeout(() => setResults(prev => { const next = { ...prev }; delete next[id]; return next; }), 4000);
+    try {
+      const res = await fetch(`/api/mailboxes/${id}/test`, { method: 'POST' });
+      const d = await res.json().catch(() => ({}));
+      const ok = res.ok && d.imap?.ok && d.smtp?.ok;
+      setResults(prev => ({
+        ...prev,
+        [id]: ok ? { type: 'success', text: '接続OK' } : { type: 'error', text: `接続エラー: ${d.imap?.error || d.smtp?.error || '失敗'}` }
+      }));
+    } catch {
+      setResults(prev => ({ ...prev, [id]: { type: 'error', text: '通信エラーで接続テストできませんでした' } }));
+    } finally {
+      setTesting(prev => ({ ...prev, [id]: false }));
+      setTimeout(() => setResults(prev => { const next = { ...prev }; delete next[id]; return next; }), 4000);
+    }
   }
 
   return (
-    <FoldCard title="メールアカウント" className="card p-5" bodyClass="space-y-4">
+    <FoldCard title="メールアカウント" label="メールアカウント" className="card rounded-2xl p-5" bodyClass="space-y-4">
       <div>
         <p className="text-xs text-gray-500 mt-0.5">割り当てられているメールアカウントの同期・接続テストができます</p>
       </div>
       {loading ? (
         <p className="text-sm text-gray-400">読み込み中…</p>
+      ) : loadError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p>{loadError}</p>
+          <button type="button" onClick={() => { setLoading(true); void load(); }} className="btn btn-secondary btn-sm mt-2">再読み込み</button>
+        </div>
       ) : mailboxes.length === 0 ? (
         <p className="text-sm text-gray-400">アクセス可能なメールアカウントはありません</p>
       ) : (
@@ -122,7 +157,7 @@ function MailboxSection() {
                   <p className="text-xs text-gray-400">最終同期: {new Date(mb.sync_state.last_success_at).toLocaleString('ja-JP')}</p>
                 )}
                 {results[mb.id] && (
-                  <p className={`text-xs mt-0.5 ${results[mb.id].type === 'success' ? 'text-emerald-600' : 'text-red-500'}`}>
+                  <p role="status" aria-live="polite" className={`text-xs mt-0.5 ${results[mb.id].type === 'success' ? 'text-emerald-600' : 'text-red-500'}`}>
                     {results[mb.id].text}
                   </p>
                 )}
@@ -151,19 +186,26 @@ function PasskeySection() {
   const [newName, setNewName] = useState('');
   const [showNameInput, setShowNameInput] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [supported, setSupported] = useState(false);
+  const [supported, setSupported] = useState<boolean | null>(null);
 
   useEffect(() => {
     setSupported(typeof window !== 'undefined' && !!window.PublicKeyCredential);
   }, []);
 
   const fetchPasskeys = useCallback(async () => {
-    const res = await fetch('/api/passkeys');
-    if (res.ok) {
-      const d = await res.json();
-      setPasskeys(d.passkeys || []);
+    try {
+      const res = await fetch('/api/passkeys');
+      if (res.ok) {
+        const d = await res.json();
+        setPasskeys(d.passkeys || []);
+      } else {
+        setMsg({ type: 'error', text: 'パスキーの一覧を読み込めませんでした' });
+      }
+    } catch {
+      setMsg({ type: 'error', text: 'パスキーの一覧を読み込めませんでした（通信エラー）' });
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => { fetchPasskeys(); }, [fetchPasskeys]);
@@ -211,30 +253,39 @@ function PasskeySection() {
 
   async function removePasskey(id: string) {
     if (passkeys.length === 1 && !confirm('このパスキーを削除すると、パスワードでのログインに戻ります。よろしいですか？')) return;
-    const res = await fetch(`/api/passkeys/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      setPasskeys(prev => prev.filter(p => p.id !== id));
-      setMsg({ type: 'success', text: 'パスキーを削除しました' });
+    try {
+      const res = await fetch(`/api/passkeys/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        setPasskeys(prev => prev.filter(p => p.id !== id));
+        setMsg({ type: 'success', text: 'パスキーを削除しました' });
+      } else {
+        setMsg({ type: 'error', text: 'パスキーを削除できませんでした' });
+      }
+    } catch {
+      setMsg({ type: 'error', text: '通信エラーでパスキーを削除できませんでした' });
     }
+  }
+
+  if (supported === null) {
+    return <FoldCard title="パスキー" label="パスキー" className="card rounded-2xl p-5" bodyClass="space-y-4"><p className="text-sm text-gray-400">読み込み中…</p></FoldCard>;
   }
 
   if (!supported) {
     return (
-      <div className="card p-5">
-        <h2 className="font-semibold text-gray-900 mb-3">パスキー</h2>
+      <FoldCard title="パスキー" label="パスキー" className="card rounded-2xl p-5" bodyClass="space-y-4">
         <p className="text-sm text-gray-500">このブラウザはパスキーに対応していません。</p>
-      </div>
+      </FoldCard>
     );
   }
 
   return (
-    <FoldCard title="パスキー" className="card p-5" bodyClass="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
+    <FoldCard title="パスキー" label="パスキー" className="card rounded-2xl p-5" bodyClass="space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <p className="text-xs text-gray-500 mt-0.5">パスワード不要の生体認証・デバイス認証でログインできます。登録すると、パスワードではログインできなくなります（パスキーは1人1つまで）</p>
         </div>
         {!showNameInput && canRegisterPasskey(passkeys.length) && (
-          <button onClick={() => setShowNameInput(true)} className="btn btn-secondary btn-sm gap-1">
+          <button onClick={() => setShowNameInput(true)} className="btn btn-secondary btn-sm shrink-0 gap-1 whitespace-nowrap">
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
@@ -250,7 +301,7 @@ function PasskeySection() {
       )}
 
       {msg && (
-        <div className={`rounded-lg px-4 py-3 text-sm ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
+        <div role="status" aria-live="polite" className={`rounded-lg px-4 py-3 text-sm ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
           {msg.text}
         </div>
       )}
@@ -260,8 +311,9 @@ function PasskeySection() {
         <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-3">
           <p className="text-sm font-medium text-blue-900">新しいパスキーを登録</p>
           <div>
-            <label className="label text-blue-800">パスキーの名前（任意）</label>
+            <label className="label text-blue-800" htmlFor="passkey-new-name">パスキーの名前（任意）</label>
             <input
+              id="passkey-new-name"
               type="text"
               className="input"
               placeholder="例: MacBook Touch ID、iPhone Face ID"
@@ -310,8 +362,9 @@ function PasskeySection() {
               </div>
               <button
                 onClick={() => removePasskey(pk.id)}
-                className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                className="shrink-0 rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-hidden focus:ring-2 focus:ring-red-400"
                 title="削除"
+                aria-label={`${pk.name}を削除`}
               >
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -326,7 +379,22 @@ function PasskeySection() {
 }
 
 
-const GroupTitle = ({ children }: { children: React.ReactNode }) => <h2 className="px-1 pt-2 text-xs font-semibold tracking-wider text-gray-400">{children}</h2>;
+const GroupTitle = ({ title, description }: { title: string; description: string }) => (
+  <div className="flex items-start gap-2.5 px-1 pt-4">
+    <span aria-hidden className="mt-1 h-4 w-1 shrink-0 rounded-full bg-blue-500" />
+    <div>
+      <h2 className="text-sm font-bold tracking-wide text-gray-700">{title}</h2>
+      <p className="mt-0.5 text-xs text-gray-400">{description}</p>
+    </div>
+  </div>
+);
+
+const PROFILE_GROUPS = [
+  { id: 'group-personal', label: '個人情報と口座' },
+  { id: 'group-security', label: 'ログインとセキュリティ' },
+  { id: 'group-notifications', label: '通知とアプリ' },
+  { id: 'group-mail', label: 'メール' },
+];
 
 // ── Main page ────────────────────────────────────────────────────────────────
 export default function ProfilePage() {
@@ -339,74 +407,130 @@ export default function ProfilePage() {
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
-    fetch('/api/user/signature')
-      .then(r => r.json())
-      .then(d => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/user/signature');
+        if (!res.ok) throw new Error('failed');
+        const d = await res.json();
+        if (!alive) return;
         setName(d.name || '');
         setEmail(d.email || '');
         const sig = d.signature ?? `${d.name || ''}\n${d.email || ''}`;
         setSignature(sig);
         setSavedSignature(sig);
-        setLoading(false);
-      });
+      } catch {
+        if (alive) setMsg({ type: 'error', text: 'プロフィール情報の読み込みに失敗しました。ページを再読み込みしてください。' });
+      } finally {
+        if (alive) setLoading(false);
+      }
+    })();
+    return () => { alive = false; };
   }, []);
 
   async function saveSig() {
     setSaving(true);
-    const res = await fetch('/api/user/signature', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ signature })
-    });
-    setSaving(false);
-    if (res.ok) {
-      setSavedSignature(signature);
-      setMsg({ type: 'success', text: '署名を保存しました' });
-      setTimeout(() => setMsg(null), 3000);
-    } else {
-      setMsg({ type: 'error', text: '保存に失敗しました' });
+    try {
+      const res = await fetch('/api/user/signature', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ signature })
+      });
+      if (res.ok) {
+        setSavedSignature(signature);
+        setMsg({ type: 'success', text: '署名を保存しました' });
+        setTimeout(() => setMsg(null), 3000);
+      } else {
+        setMsg({ type: 'error', text: '署名を保存できませんでした。もう一度お試しください' });
+      }
+    } catch {
+      setMsg({ type: 'error', text: '通信エラーで署名を保存できませんでした' });
+    } finally {
+      setSaving(false);
     }
   }
 
   const isDirty = signature !== savedSignature;
 
   if (loading) {
-    return <div className="flex items-center justify-center h-48 text-sm text-gray-400">読み込み中…</div>;
+    return (
+      <div className="mx-auto max-w-3xl space-y-4" aria-busy="true" aria-label="プロフィールを読み込み中">
+        <div className="h-40 animate-pulse rounded-2xl border border-gray-200 bg-white" />
+        <div className="flex gap-2"><div className="h-7 w-28 animate-pulse rounded-full bg-gray-200" /><div className="h-7 w-32 animate-pulse rounded-full bg-gray-200" /><div className="h-7 w-24 animate-pulse rounded-full bg-gray-200" /></div>
+        <div className="h-56 animate-pulse rounded-2xl border border-gray-200 bg-white" />
+        <div className="h-32 animate-pulse rounded-2xl border border-gray-200 bg-white" />
+      </div>
+    );
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-5">
+    <div className="mx-auto max-w-3xl space-y-6">
       {msg && (
-        <div className={`fixed top-4 right-4 z-50 rounded-lg px-4 py-3 text-sm font-medium shadow-lg ${msg.type === 'success' ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}>
+        <div role="status" className={`fixed inset-x-4 top-4 z-50 rounded-xl px-4 py-3 text-sm font-medium shadow-lg sm:inset-x-auto sm:right-4 ${msg.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
           {msg.text}
         </div>
       )}
 
-      <div>
-        <h1 className="text-xl font-bold text-gray-900">プロフィール設定</h1>
+      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs">
+        <div className="relative h-24 bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-500">
+          <div aria-hidden className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10" />
+          <div aria-hidden className="absolute right-20 top-6 h-16 w-16 rounded-full bg-white/10" />
+        </div>
+        <div className="px-5 pb-5">
+          <div className="flex flex-wrap items-end gap-4">
+            <div className="relative -mt-8 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-blue-50 text-2xl font-bold text-blue-700 shadow-sm">
+              <span aria-hidden>{(name || '?').slice(0, 1).toUpperCase()}</span>
+              {email && <img src={`/api/user/avatar?u=${encodeURIComponent(email)}`} alt="" className="absolute inset-0 h-full w-full object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />}
+            </div>
+            <div className="min-w-0 flex-1 pb-1">
+              <h1 className="text-xl font-bold text-gray-900">プロフィール設定</h1>
+              <p className="mt-0.5 truncate text-sm text-gray-500">
+                {name || 'アカウント'}{email ? ` ・ ${email}` : ''}
+              </p>
+            </div>
+          </div>
+          <p className="mt-3 text-xs leading-relaxed text-gray-500">
+            個人情報・セキュリティ・通知・メールの設定をまとめて管理できます。変更内容は各カードの操作で確定します。
+          </p>
+        </div>
       </div>
 
-      <GroupTitle>個人情報と口座</GroupTitle>
-      <PersonalInfoSection />
-      <HomeAddressSection />
-      <BankAccountSection />
-      <YearEndSection />
+      <nav aria-label="プロフィールの項目" className="flex flex-wrap gap-2 px-0.5 pb-1">
+        {PROFILE_GROUPS.map(g => (
+          <a key={g.id} href={`#${g.id}`} className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full border border-gray-200 bg-white px-3.5 py-2 text-xs font-medium text-gray-600 transition-colors hover:border-blue-300 hover:text-blue-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500">
+            {g.label}
+          </a>
+        ))}
+      </nav>
 
-      <GroupTitle>ログインとセキュリティ</GroupTitle>
-      <PasswordSection />
-      <PasskeySection />
-      <TwoFactorSection />
-      <SecuritySection />
-      <ApiTokenSection />
+      <section id="group-personal" className="scroll-mt-20 space-y-3">
+        <GroupTitle title="個人情報と口座" description="会社に登録されている情報、住所、受取口座、年末調整" />
+        <PersonalInfoSection />
+        <HomeAddressSection />
+        <BankAccountSection />
+        <YearEndSection />
+      </section>
 
-      <GroupTitle>通知とアプリ</GroupTitle>
-      <PushSettingsSection />
+      <section id="group-security" className="scroll-mt-20 space-y-3">
+        <GroupTitle title="ログインとセキュリティ" description="パスワード・パスキー・2段階認証・端末・APIトークン" />
+        <PasswordSection />
+        <PasskeySection />
+        <TwoFactorSection />
+        <SecuritySection />
+        <ApiTokenSection />
+      </section>
 
-      <GroupTitle>メール</GroupTitle>
-      <MailboxSection />
+      <section id="group-notifications" className="scroll-mt-20 space-y-3">
+        <GroupTitle title="通知とアプリ" description="プッシュ通知とホーム画面へのインストール" />
+        <PushSettingsSection />
+      </section>
 
-      {/* Signature */}
-      <FoldCard title="メール署名" className="card p-5" bodyClass="space-y-4">
+      <section id="group-mail" className="scroll-mt-20 space-y-3">
+        <GroupTitle title="メール" description="割り当てられたメールアカウントと署名" />
+        <MailboxSection />
+
+        {/* Signature */}
+        <FoldCard title="メール署名" label="メール署名" className="card rounded-2xl p-5" bodyClass="space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-xs text-gray-500 mt-0.5">返信フォームを開いたとき、本文末尾に自動で挿入されます</p>
@@ -415,13 +539,17 @@ export default function ProfilePage() {
             <span className="text-xs text-amber-600 bg-amber-50 px-2 py-1 rounded-sm">未保存の変更</span>
           )}
         </div>
-        <textarea
-          className="input resize-y font-mono text-sm"
-          rows={5}
-          value={signature}
-          onChange={e => setSignature(e.target.value)}
-          placeholder={`${name}\n${email}`}
-        />
+        <div>
+          <label htmlFor="profile-signature" className="sr-only">メール署名</label>
+          <textarea
+            id="profile-signature"
+            className="input resize-y font-mono text-sm"
+            rows={5}
+            value={signature}
+            onChange={e => setSignature(e.target.value)}
+            placeholder={`${name}\n${email}`}
+          />
+        </div>
         <div className="flex items-center justify-between">
           <p className="text-xs text-gray-400">プレーンテキスト形式</p>
           <div className="flex gap-2">
@@ -439,7 +567,8 @@ export default function ProfilePage() {
             </div>
           </div>
         )}
-      </FoldCard>
+        </FoldCard>
+      </section>
     </div>
   );
 }

@@ -57,7 +57,7 @@ export default function TwoFactorSection() {
 
   if (!status) return null;
   return (
-    <FoldCard title="2段階認証" label="2段階認証" className="card p-5" bodyClass="space-y-4">
+    <FoldCard title="2段階認証" label="2段階認証" className="card rounded-2xl p-5" bodyClass="space-y-4">
       <div>
         <p className="text-xs text-gray-500 mt-0.5">パスワードでログインするときに、認証アプリの6桁のコードも入力します。パスキーでのログインには不要です。</p>
       </div>

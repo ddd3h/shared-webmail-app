@@ -151,18 +151,25 @@ export default function PushSettingsSection() {
 
   async function sendTestPush() {
     setLoading(true);
-    const res = await fetch('/api/push/test', { method: 'POST' });
-    setLoading(false);
-    if (res.ok) {
-      setMessage({ type: 'success', text: 'テスト通知を送信しました。数秒後に通知が届きます。' });
-    } else {
-      setMessage({ type: 'error', text: 'テスト通知の送信に失敗しました。VAPIDキーの設定を確認してください。' });
+    try {
+      const res = await fetch('/api/push/test', { method: 'POST' });
+      if (res.ok) setMessage({ type: 'success', text: 'テスト通知を送信しました。数秒後に通知が届きます。' });
+      else setMessage({ type: 'error', text: 'テスト通知の送信に失敗しました。VAPIDキーの設定を確認してください。' });
+    } catch {
+      setMessage({ type: 'error', text: '通信エラーでテスト通知を送信できませんでした' });
+    } finally {
+      setLoading(false);
     }
   }
 
   async function removeDevice(id: string) {
-    const res = await fetch(`/api/push/devices/${id}`, { method: 'DELETE' });
-    if (res.ok) setDevices(d => d.filter(dev => dev.id !== id));
+    try {
+      const res = await fetch(`/api/push/devices/${id}`, { method: 'DELETE' });
+      if (res.ok) setDevices(d => d.filter(dev => dev.id !== id));
+      else setMessage({ type: 'error', text: '端末の削除に失敗しました' });
+    } catch {
+      setMessage({ type: 'error', text: '通信エラーで端末を削除できませんでした' });
+    }
   }
 
   async function triggerAndroidInstall() {
@@ -202,32 +209,32 @@ export default function PushSettingsSection() {
 
   const status = permissionStatus();
   const iosVersion = installState?.startsWith('ios') ? getIOSVersion() : null;
-  const iosTooOld = iosVersion !== null && iosVersion !== null && iosVersion < 16;
+  const iosTooOld = iosVersion !== null && iosVersion < 16;
 
   return (
-    <FoldCard id="notifications" title="プッシュ通知とアプリのインストール" label="プッシュ通知とアプリのインストール" className="rounded-xl border border-gray-200 p-4" bodyClass="space-y-4">
+    <FoldCard id="notifications" title="プッシュ通知とアプリのインストール" label="プッシュ通知とアプリのインストール" className="card rounded-2xl p-5" bodyClass="space-y-4">
       {message && (
-        <div className={`p-4 rounded-xl text-sm flex items-start gap-3 ${
+        <div role={message.type === 'error' ? 'alert' : 'status'} aria-live="polite" className={`p-4 rounded-xl text-sm flex items-start gap-3 ${
           message.type === 'success'
             ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
             : 'bg-red-50 text-red-800 border border-red-200'
         }`}>
-          <span className="shrink-0 mt-0.5">{message.type === 'success' ? '✓' : '!'}</span>
+          <span aria-hidden className="shrink-0 mt-0.5">{message.type === 'success' ? '✓' : '!'}</span>
           <span className="flex-1">{message.text}</span>
-          <button onClick={() => setMessage(null)} className="shrink-0 text-current opacity-50 hover:opacity-100">✕</button>
+          <button type="button" onClick={() => setMessage(null)} aria-label="メッセージを閉じる" className="shrink-0 rounded p-1 text-current opacity-60 hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-current">✕</button>
         </div>
       )}
 
       {/* Install guide */}
       {installState && installState !== 'already-installed' && (
-        <div className="rounded-xl border border-gray-200 p-4">
-          <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">ホーム画面に追加</h2>
+        <div className="rounded-xl border border-gray-200 bg-gray-50/40 p-4">
+          <h3 className="text-sm font-semibold text-gray-600 tracking-wide mb-4">ホーム画面に追加</h3>
 
           {installState === 'ios-safari' && (
             <div className="space-y-3">
               {iosTooOld && (
                 <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
-                  iOS 16以降でプッシュ通知が利用できます（現在のiOSバージョン: {iosVersion}）。
+                  iOS 16.4以降でプッシュ通知が利用できます（現在のiOSバージョン: {iosVersion}）。
                 </div>
               )}
               <p className="text-sm text-gray-600">iPhoneでプッシュ通知を受け取るには、まずホーム画面に追加してください。</p>
@@ -298,8 +305,8 @@ export default function PushSettingsSection() {
       )}
 
       {/* Push notification settings */}
-      <div className="rounded-xl border border-gray-200 p-4">
-        <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">プッシュ通知</h2>
+      <div className="rounded-xl border border-gray-200 bg-gray-50/40 p-4">
+        <h3 className="text-sm font-semibold text-gray-600 tracking-wide mb-4">プッシュ通知</h3>
 
         {notifSupported === null ? (
           <div className="text-sm text-gray-400 py-2">読み込み中…</div>
@@ -362,8 +369,8 @@ export default function PushSettingsSection() {
 
       {/* Registered devices */}
       {devices.length > 0 && (
-        <div className="rounded-xl border border-gray-200 p-4">
-          <h2 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-4">登録済みデバイス</h2>
+        <div className="rounded-xl border border-gray-200 bg-gray-50/40 p-4">
+          <h3 className="text-sm font-semibold text-gray-600 tracking-wide mb-4">登録済みデバイス</h3>
           <div className="space-y-2">
             {devices.map(dev => (
               <div key={dev.id} className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 border border-gray-100">
@@ -383,8 +390,9 @@ export default function PushSettingsSection() {
                 </div>
                 <button
                   onClick={() => removeDevice(dev.id)}
-                  className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                  className="shrink-0 rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-hidden focus:ring-2 focus:ring-red-400"
                   title="削除"
+                  aria-label={`${platformLabel(dev.platform)}の端末を削除`}
                 >
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />

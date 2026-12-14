@@ -10,16 +10,25 @@ export default function FoldCard({ id: anchor, title, label, badge, action, defa
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const id = useId();
-  // a link such as /profile#bank opens this card (on a phone) and scrolls to it
+  const titleId = `${id}-title`;
+  // a link such as /profile#bank opens this card (on a phone) and scrolls to it (also when the hash changes on the same page)
   useEffect(() => {
-    if (anchor && window.location.hash === `#${anchor}`) { setOpen(true); requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start' })); }
+    const openFromHash = () => {
+      if (anchor && window.location.hash === `#${anchor}`) {
+        setOpen(true);
+        requestAnimationFrame(() => document.getElementById(anchor)?.scrollIntoView({ block: 'start' }));
+      }
+    };
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
+    return () => window.removeEventListener('hashchange', openFromHash);
   }, [anchor]);
   return (
-    <section id={anchor} aria-label={label} className={`${className} relative max-md:p-0 scroll-mt-4`}>
+    <section id={anchor} aria-label={label} aria-labelledby={label ? undefined : titleId} className={`${className} relative max-md:p-0 scroll-mt-4`}>
       <h2 className="font-semibold text-gray-900 md:mb-3">
         <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(v => !v)}
-          className="flex w-full items-center gap-2 p-4 text-left active:bg-gray-50 md:cursor-default md:p-0 md:active:bg-transparent">
-          <span className="min-w-0 flex-1">{title}</span>
+          className="flex w-full items-center gap-2 p-4 text-left active:bg-gray-50 md:cursor-default md:p-0 md:active:bg-transparent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg">
+          <span id={titleId} className={`min-w-0 flex-1 ${action ? 'pr-12 md:pr-10' : ''}`}>{title}</span>
           {badge && <span className="shrink-0 text-xs font-normal text-gray-500 md:hidden">{badge}</span>}
           <svg aria-hidden className={`h-4 w-4 shrink-0 text-gray-400 transition-transform md:hidden ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
         </button>
