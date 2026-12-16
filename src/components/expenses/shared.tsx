@@ -6,6 +6,7 @@ export type Receipt = { id: string; filename: string; content_type: string; size
 export type Claim = {
   id: string; user: { id: string; name: string }; expense_date: string; category: string; title: string; amount: number;
   payment_method: 'personal' | 'company'; description: string | null; status: 'pending' | 'approved' | 'rejected' | 'paid';
+  can_edit?: boolean; edit_until?: string | null;
   reviewer: string | null; review_comment: string | null; reimbursed_at: string | null; reimburse_note: string | null; receipts: Receipt[];
   payslip: { id: string; pay_month: string; title: string; status: string } | null;
   trip: { id: string; destination: string; start_date: string; end_date: string } | null;
@@ -81,6 +82,11 @@ export function ClaimDetail({ c }: { c: Claim }) {
           {c.pay_plan.late
             ? `申請の期限を過ぎたため、${Number(c.pay_plan.period.slice(5))}月分（締め ${shortDate(c.pay_plan.closing_date)}）として扱われ、${shortDate(c.pay_plan.pay_date)}の返金予定です。`
             : `返金の予定: ${shortDate(c.pay_plan.pay_date)}（${Number(c.pay_plan.period.slice(5))}月分・締め ${shortDate(c.pay_plan.closing_date)}。この分の申請期限は ${shortDate(c.pay_plan.deadline)}）`}
+        </p>
+      )}
+      {c.status === 'approved' && c.can_edit && c.edit_until && (
+        <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+          締め日（{dateLabel(c.edit_until)}）までは、内容を変更して再度承認を依頼できます。変更すると承認待ちに戻ります。
         </p>
       )}
       {c.status === 'approved' && c.payslip && (

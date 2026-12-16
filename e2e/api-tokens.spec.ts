@@ -296,6 +296,26 @@ test.describe('APIトークン', () => {
     expect((await db.expense_claims.findUniqueOrThrow({ where: { id: claimId } })).trip_id).toBe(tripId);
   });
 
+  test('承認済みの経費も、締め日を過ぎていなければトークンから変更して再承認待ちにできる', async ({ as }) => {
+    const { token, item } = await issue(as, 'sato');
+    const api = await bearer(token);
+    const open = await makeClaim({ role: 'sato', status: 'approved', title: '承認済みを修正', amount: 1000 });
+    const res = await api.patch(`/api/token/expenses/${open.id}`, { data: {
+      expense_date: today(), category: '交通費', title: '承認済みを修正（更新）', amount: 1400, payment_method: 'personal',
+    } });
+    expect(res.status()).toBe(200);
+    expect(await db.expense_claims.findUniqueOrThrow({ where: { id: open.id } })).toMatchObject({
+      title: '承認済みを修正（更新）', amount: 1400, status: 'pending', reviewed_by_id: null, reviewed_at: null, review_comment: null,
+    });
+    const audit = await db.audit_logs.findFirst({ where: { action_type: 'expense_update', target_id: open.id } });
+    expect(JSON.parse(audit!.metadata_json)).toMatchObject({ via: 'api_token', token_id: item.id });
+
+    const closed = await makeClaim({ role: 'sato', status: 'approved', date: '2020-05-10' });
+    expect((await api.patch(`/api/token/expenses/${closed.id}`, { data: {
+      expense_date: '2020-05-10', category: '交通費', title: '締め日後', amount: 500, payment_method: 'personal',
+    } })).status()).toBe(409);
+  });
+
   test('他人の経費は、見えないし、取り下げられない（404）', async ({ as }) => {
     const { token } = await issue(as, 'sato');
     const other = await makeClaim({ role: 'tanaka' });

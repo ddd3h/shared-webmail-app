@@ -88,12 +88,33 @@ test.describe('経費の申請（画面）', () => {
     expect(await db.expense_claims.findUnique({ where: { id: c.id } })).toMatchObject({ status: 'pending', review_comment: null, reviewed_by_id: null });
   });
 
-  test('承認済みの申請には編集・取り下げの操作が出ない', async ({ page }) => {
-    await makeClaim({ title: '承認済みの申請', status: 'approved' });
+  test('締め日を過ぎた承認済みの申請には編集・取り下げの操作が出ない', async ({ page }) => {
+    await makeClaim({ title: '承認済みの申請', status: 'approved', date: '2020-05-10' });
     await page.goto('/expenses');
     await page.getByRole('button', { name: /承認済みの申請/ }).click();
     await expect(page.getByRole('button', { name: '編集', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '変更して再承認' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '取り下げ' })).toHaveCount(0);
+  });
+
+  test('締め日を過ぎていなければ、承認済みの申請を変更して再度承認を依頼できる', async ({ page, as }) => {
+    const c = await makeClaim({ role: 'sato', title: '承認後の修正', status: 'approved', amount: 1200 });
+    await page.goto('/expenses');
+    await page.getByRole('button', { name: /承認後の修正/ }).click();
+    await expect(page.getByText(/締め日（.*）までは、内容を変更して再度承認を依頼できます/)).toBeVisible();
+    await expect(page.getByRole('button', { name: '取り下げ' })).toHaveCount(0);
+    await page.getByRole('button', { name: '変更して再承認' }).click();
+    await expect(page.getByText('承認済みの申請です。保存すると承認待ちに戻り、再度承認が必要になります。')).toBeVisible();
+    await page.getByPlaceholder(/A社訪問/).fill('承認後の修正（更新）');
+    await page.locator('input[type=number]').fill('1500');
+    await page.getByRole('button', { name: '変更を保存して再承認' }).click();
+    await expect(page.getByText('申請を更新しました。再度承認が必要です')).toBeVisible();
+    const row = await db.expense_claims.findUniqueOrThrow({ where: { id: c.id } });
+    expect(row).toMatchObject({ title: '承認後の修正（更新）', amount: 1500, status: 'pending', reviewed_by_id: null, review_comment: null });
+    expect(row.reviewed_at).toBeNull();
+    // the approver approves it again
+    expect((await (await as('admin')).post(`/api/expenses/${c.id}/review`, { data: { action: 'approve' } })).status()).toBe(200);
+    expect(await db.expense_claims.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({ status: 'approved' });
   });
 
   test('状態の絞り込み（承認待ち／返金待ち／返金済／却下）が効く', async ({ page }) => {
@@ -210,11 +231,20 @@ test.describe('経費の申請（API・入力検証）', () => {
     expect(await db.expense_receipts.count({ where: { claim_id: id } })).toBe(5);
   });
 
-  test('承認済みの申請には領収書を追加できない（409）。他人の申請も403', async ({ as }) => {
-    const approved = await makeClaim({ status: 'approved' });
+  test('締め日後の承認済みには領収書を追加できない（409）。他人の申請も403', async ({ as }) => {
+    const approved = await makeClaim({ status: 'approved', date: '2020-05-10' });
     expect((await (await as('sato')).post(`/api/expenses/${approved.id}/receipts`, { multipart: { file: PNG } })).status()).toBe(409);
     const pending = await makeClaim({ status: 'pending' });
     expect((await (await as('tanaka')).post(`/api/expenses/${pending.id}/receipts`, { multipart: { file: PNG } })).status()).toBe(403);
+  });
+
+  test('締め日前の承認済みには領収書を追加・削除できる', async ({ as }) => {
+    const approved = await makeClaim({ status: 'approved' });
+    const sato = await as('sato');
+    expect((await sato.post(`/api/expenses/${approved.id}/receipts`, { multipart: { file: PNG } })).status()).toBe(201);
+    const rid = (await db.expense_receipts.findFirstOrThrow({ where: { claim_id: approved.id } })).id;
+    expect((await sato.delete(`/api/expenses/receipts/${rid}`)).status()).toBe(200);
+    expect(await db.expense_receipts.count({ where: { claim_id: approved.id } })).toBe(0);
   });
 });
 
@@ -227,12 +257,29 @@ test.describe('経費の編集・取り下げ（API・権限）', () => {
     expect((await (await as('tanaka')).delete(`/api/expenses/${c.id}`)).status()).toBe(403);
   });
 
-  for (const status of ['approved', 'paid'] as const) {
-    test(`${status === 'approved' ? '承認済' : '返金済'}の申請は編集できない（409）`, async ({ as }) => {
-      const c = await makeClaim({ status });
-      expect((await (await as('sato')).patch(`/api/expenses/${c.id}`, { data: body })).status()).toBe(409);
+  test('締め日を過ぎた承認済み・返金済みの申請は編集できない（409）', async ({ as }) => {
+    const closed = await makeClaim({ status: 'approved', date: '2020-05-10' });
+    expect((await (await as('sato')).patch(`/api/expenses/${closed.id}`, { data: body })).status()).toBe(409);
+    const paid = await makeClaim({ status: 'paid' });
+    expect((await (await as('sato')).patch(`/api/expenses/${paid.id}`, { data: body })).status()).toBe(409);
+  });
+
+  test('承認済みでも締め日を過ぎていなければ編集でき、承認待ちに戻って再承認される', async ({ as }) => {
+    const c = await makeClaim({ role: 'sato', status: 'approved', comment: 'OK' });
+    const sato = await as('sato');
+    expect((await sato.patch(`/api/expenses/${c.id}`, { data: { ...body, title: '修正後', amount: 900 } })).status()).toBe(200);
+    expect(await db.expense_claims.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({
+      title: '修正後', amount: 900, status: 'pending', reviewed_by_id: null, reviewed_at: null, review_comment: null,
     });
-  }
+    expect((await (await as('admin')).post(`/api/expenses/${c.id}/review`, { data: { action: 'approve' } })).status()).toBe(200);
+    expect(await db.expense_claims.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({ status: 'approved', amount: 900 });
+  });
+
+  test('給与明細に合算済みの承認済みは締め日前でも編集できない（409）', async ({ as }) => {
+    const slip = await makePayslip({ role: 'sato' });
+    const c = await makeClaim({ role: 'sato', status: 'approved', payslipId: slip.id });
+    expect((await (await as('sato')).patch(`/api/expenses/${c.id}`, { data: body })).status()).toBe(409);
+  });
 
   test('承認済み・返金済みの申請は本人でも取り下げできない', async ({ as }) => {
     for (const status of ['approved', 'paid'] as const) {
@@ -325,11 +372,11 @@ test.describe('領収書のダウンロード権限', () => {
     expect((await (await as('admin')).get('/api/expenses/receipts/nope')).status()).toBe(404);
   });
 
-  test('領収書は本人が承認待ちの間だけ削除できる', async ({ as }) => {
+  test('領収書は本人が編集できる申請の間だけ削除できる（締め日後の承認済みは409）', async ({ as }) => {
     const { id, rid } = await claimWithReceipt(as);
     expect((await (await as('tanaka')).delete(`/api/expenses/receipts/${rid}`)).status()).toBe(403);
     expect((await (await as('admin')).delete(`/api/expenses/receipts/${rid}`)).status()).toBe(403);
-    await db.expense_claims.update({ where: { id }, data: { status: 'approved' } });
+    await db.expense_claims.update({ where: { id }, data: { status: 'approved', expense_date: new Date('2020-05-10T00:00:00Z') } });
     expect((await (await as('sato')).delete(`/api/expenses/receipts/${rid}`)).status()).toBe(409);
     await db.expense_claims.update({ where: { id }, data: { status: 'pending' } });
     expect((await (await as('sato')).delete(`/api/expenses/receipts/${rid}`)).status()).toBe(200);

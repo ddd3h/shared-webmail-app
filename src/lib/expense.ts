@@ -1,5 +1,6 @@
 // Pure helpers for expense claims (no I/O so they are easy to test).
 import { isBonusTitle } from '@/lib/work';
+import { closingDate, periodOf, type PaySchedule } from '@/lib/pay-schedule';
 
 export const EXPENSE_CATEGORIES = ['交通費', '自家用車', '出張・宿泊費', '交際費', '会議費', '消耗品費', '通信費', '書籍・研修費', 'その他'] as const;
 /** The category whose amount is worked out from the distance (src/lib/mileage.ts), not typed in. */
@@ -34,9 +35,26 @@ export function isReimbursable(c: Pick<Claim, 'status' | 'payment_method'>) {
   return c.status === 'approved' && c.payment_method === 'personal';
 }
 
-// Only pending or rejected (resubmit) claims may be edited by the claimant.
+// Pending or rejected claims may be edited or withdrawn by the claimant (a rejected one is a resubmission).
 export function isEditable(c: Pick<Claim, 'status'>) {
   return c.status === 'pending' || c.status === 'rejected';
+}
+
+/** The closing date of the period an expense date belongs to (for deciding whether an approved claim may still be changed). */
+export const claimClosingDate = (expenseDate: string, schedule: PaySchedule) => closingDate(periodOf(expenseDate, schedule), schedule);
+
+/**
+ * May the claimant change this claim? Pending and rejected claims yes; an approved claim only until the closing date of
+ * the period its expense date belongs to, and only while it is not already in a pay statement or a transfer batch.
+ */
+export function canEditClaim(
+  c: { status: string; payslip_id?: string | null; batch_id?: string | null; expense_date: string; payment_method?: string },
+  schedule: PaySchedule,
+  today: string,
+): boolean {
+  if (c.status === 'pending' || c.status === 'rejected') return true;
+  if (c.status !== 'approved' || c.payslip_id || c.batch_id) return false;
+  return today <= claimClosingDate(c.expense_date, schedule);
 }
 
 export function summarize(claims: Claim[]) {

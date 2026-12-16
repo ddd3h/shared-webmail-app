@@ -5,11 +5,11 @@ import { getActor, isFinance } from '@/lib/work-auth';
 import { fileResponse } from '@/lib/file-response';
 import { canReviewRequest } from '@/lib/org-server';
 import { deleteStoredFiles } from '@/lib/attachment-storage';
-import { isEditable } from '@/lib/expense';
+import { claimCanBeEdited } from '@/lib/expense-actions';
 
 async function load(rid: string, userId: string) {
   const actor = await getActor(userId);
-  const receipt = await prisma.expense_receipts.findUnique({ where: { id: rid }, include: { claim: true } });
+  const receipt = await prisma.expense_receipts.findUnique({ where: { id: rid }, include: { claim: { include: { user: { select: { worker_type: true } } } } } });
   return { actor, receipt };
 }
 
@@ -25,7 +25,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ rid
   return fileResponse(receipt);
 }
 
-// DELETE /api/expenses/receipts/:rid - remove a receipt from your own pending/rejected claim
+// DELETE /api/expenses/receipts/:rid - remove a receipt from your own editable claim (pending/rejected, or approved before the closing date)
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ rid: string }> }) {
   const { rid } = await params;
   const session = await getSession();
@@ -33,7 +33,7 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
   const { actor, receipt } = await load(rid, session.userId);
   if (!actor || !receipt) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   if (receipt.claim.user_id !== actor.id) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-  if (!isEditable(receipt.claim)) return NextResponse.json({ error: 'not_editable' }, { status: 409 });
+  if (!(await claimCanBeEdited(receipt.claim))) return NextResponse.json({ error: 'not_editable' }, { status: 409 });
   await prisma.expense_receipts.delete({ where: { id: rid } });
   await deleteStoredFiles([receipt.storage_key]);
   return NextResponse.json({ ok: true });

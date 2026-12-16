@@ -117,6 +117,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
 
   async function save() {
     if (!form) return;
+    const wasApproved = editing?.status === 'approved';
     setSaving(true);
     try {
       let id = form.id;
@@ -147,7 +148,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
           throw new Error(MILEAGE_ERRORS[e.error] ?? (e.error === 'invalid_file_type' ? '領収書は画像かPDFのみ添付できます' : e.error === 'file_too_large' ? '領収書は1枚10MBまでです' : ''));
         }
       }
-      setForm(null); setFiles([]); flash('success', form.id ? '申請を更新しました' : '申請しました'); load();
+      setForm(null); setFiles([]); flash('success', form.id ? (wasApproved ? '申請を更新しました。再度承認が必要です' : '申請を更新しました') : '申請しました'); load();
     } catch (e: any) {
       flash('error', e?.message || '保存に失敗しました。入力内容（金額は1円以上の整数）を確認してください');
     } finally { setSaving(false); }
@@ -184,12 +185,12 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
             {open === c.id && (
               <div className="border-t border-gray-100 p-3 space-y-3">
                 <ClaimDetail c={c} />
-                {(c.status === 'pending' || c.status === 'rejected') && (
-                  <div className="flex gap-3 text-xs">
+                {(c.can_edit ?? (c.status === 'pending' || c.status === 'rejected')) && (
+                  <div className="flex flex-wrap gap-3 text-xs">
                     <button className="text-blue-600 hover:underline" onClick={() => openForm({ id: c.id, trip_id: c.trip?.id ?? '', unit_id: c.unit?.id ?? units?.[0]?.id ?? '', expense_date: c.expense_date, category: c.category, title: c.title, amount: String(c.amount), payment_method: c.payment_method, description: c.description || '', destination: c.mileage?.destination ?? '', origin: c.mileage?.origin ?? '', manual_km: '', transit_from: c.transit?.from ?? '', transit_to: c.transit?.to ?? '', transit_time: '', transit_summary: c.transit?.summary ?? '' }, c)}>
-                      {c.status === 'rejected' ? '修正して再申請' : '編集'}
+                      {c.status === 'rejected' ? '修正して再申請' : c.status === 'approved' ? '変更して再承認' : '編集'}
                     </button>
-                    <button className="text-red-600 hover:underline" onClick={() => withdraw(c.id)}>取り下げ</button>
+                    {(c.status === 'pending' || c.status === 'rejected') && <button className="text-red-600 hover:underline" onClick={() => withdraw(c.id)}>取り下げ</button>}
                   </div>
                 )}
               </div>
@@ -199,8 +200,13 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
       </div>
 
       {form && (
-        <Modal title={form.id ? (editing?.status === 'rejected' ? '修正して再申請' : '申請を編集') : '経費を申請'} onClose={() => setForm(null)}>
+        <Modal title={form.id ? (editing?.status === 'rejected' ? '修正して再申請' : editing?.status === 'approved' ? '変更して再承認' : '申請を編集') : '経費を申請'} onClose={() => setForm(null)}>
           <div className="space-y-3">
+            {editing?.status === 'approved' && (
+              <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+                承認済みの申請です。保存すると承認待ちに戻り、再度承認が必要になります。
+              </p>
+            )}
             <div className="grid grid-cols-2 gap-2">
               <div><label className="text-xs text-gray-600">利用日</label><input type="date" className={inp} value={form.expense_date} onChange={e => setForm({ ...form, expense_date: e.target.value })} /></div>
               <div><label className="text-xs text-gray-600">勘定科目</label>
@@ -328,7 +334,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
               {files.length > 0 && <p className="mt-1 text-xs text-gray-500">{files.length}枚を添付します</p>}
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-4"><button className={btn} onClick={() => setForm(null)}>閉じる</button><button className={btnPrimary} disabled={saving || (isMileage && !est)} onClick={save}>{saving ? '送信中…' : form.id ? '更新して申請' : '申請する'}</button></div>
+          <div className="flex justify-end gap-2 pt-4"><button className={btn} onClick={() => setForm(null)}>閉じる</button><button className={btnPrimary} disabled={saving || (isMileage && !est)} onClick={save}>{saving ? '送信中…' : form.id ? (editing?.status === 'approved' ? '変更を保存して再承認' : '更新して申請') : '申請する'}</button></div>
         </Modal>
       )}
     </div>

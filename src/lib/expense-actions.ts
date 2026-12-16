@@ -7,12 +7,13 @@ import { logAudit } from '@/lib/audit';
 import { type Actor, isAdmin, isFinance } from '@/lib/work-auth';
 import { saveUploadedFiles, deleteStoredFiles } from '@/lib/attachment-storage';
 import { MAX_ATTACHMENT_BYTES } from '@/lib/attachment-limits';
-import { isValidDateString, isValidMonth, monthRange, toDbDate } from '@/lib/work';
+import { isValidDateString, isValidMonth, jstDateString, monthRange, toDbDate, type WorkerType } from '@/lib/work';
 import { notifyExpenseReviewed, notifyExpenseSubmitted } from '@/lib/work-notify';
 import { checkTripLink } from '@/lib/trip-server';
-import { EXPENSE_CATEGORIES, MAX_AMOUNT, MAX_RECEIPTS, MILEAGE_CATEGORY, isEditable, isReceiptType } from '@/lib/expense';
+import { EXPENSE_CATEGORIES, MAX_AMOUNT, MAX_RECEIPTS, MILEAGE_CATEGORY, canEditClaim, claimClosingDate, isEditable, isReceiptType } from '@/lib/expense';
 import { homeAddressOf, isMileageError, resolveMileage } from '@/lib/mileage-server';
 import { loadSchedules, planOf } from '@/lib/pay-schedule-server';
+import { DEFAULT_SCHEDULES, type PaySchedule } from '@/lib/pay-schedule';
 import { googleTransitLink, yahooTransitLink } from '@/lib/transit';
 import { MAX_ADDRESS_LENGTH, mapsLink, metersToKm } from '@/lib/mileage';
 import { approverIdsFor, canReviewRequest, loadReviewCtx, menuAccessOf, resolveUnit } from '@/lib/org-server';
@@ -33,7 +34,31 @@ export const claimInclude = {
   receipts: { select: { id: true, filename: true, content_type: true, size: true }, orderBy: { created_at: 'asc' as const } },
 };
 
+const scheduleFor = (schedules: Record<string, PaySchedule>, workerType: string) => schedules[workerType] ?? DEFAULT_SCHEDULES[(workerType as WorkerType)] ?? DEFAULT_SCHEDULES.employee;
+
+/** Whether the claimant may still change an approved claim, using the closing date of the period its expense date falls in. */
+export async function claimCanBeEdited(
+  claim: { status: string; payslip_id?: string | null; batch_id?: string | null; expense_date: Date; user: { worker_type: string } },
+  now = new Date(),
+): Promise<boolean> {
+  if (claim.status === 'pending' || claim.status === 'rejected') return true;
+  if (claim.status !== 'approved' || claim.payslip_id || claim.batch_id) return false;
+  const { schedules } = await loadSchedules();
+  return canEditClaim(
+    { status: claim.status, payslip_id: claim.payslip_id, batch_id: claim.batch_id, expense_date: ymd(claim.expense_date) },
+    scheduleFor(schedules, claim.user.worker_type),
+    jstDateString(now),
+  );
+}
+
 export function serializeClaim(c: any, schedules: Awaited<ReturnType<typeof loadSchedules>>['schedules']) {
+  const today = jstDateString(new Date());
+  const schedule = scheduleFor(schedules, c.user.worker_type);
+  const expenseDate = ymd(c.expense_date);
+  const canEdit = canEditClaim(
+    { status: c.status, payslip_id: c.payslip_id, batch_id: c.batch_id, expense_date: expenseDate },
+    schedule, today,
+  );
   // when a claim still waiting or approved (and not yet in a pay statement) will be paid back, by the 締め日・振込日 of the claimant's kind of worker
   const open = c.payment_method === 'personal' && !c.payslip_id && (c.status === 'pending' || c.status === 'approved');
   return {
@@ -48,6 +73,8 @@ export function serializeClaim(c: any, schedules: Awaited<ReturnType<typeof load
     payment_method: c.payment_method,
     description: c.description,
     status: c.status,
+    can_edit: canEdit,
+    edit_until: canEdit && c.status === 'approved' ? claimClosingDate(expenseDate, schedule) : null,
     reviewer: c.reviewer?.name ?? null,
     reviewed_at: c.reviewed_at,
     review_comment: c.review_comment,
@@ -149,12 +176,12 @@ const updateSchema = z.object({
   manual_one_way_km: z.number().positive().max(1000).optional(),
 });
 
-/** The claimant edits a pending or rejected claim (editing a rejected one resubmits it). */
+/** The claimant edits a pending/rejected claim (editing a rejected one resubmits it), or an approved one before its period's closing date (it goes back to pending for re-approval). */
 export async function updateOwnClaim(userId: string, id: string, input: unknown, via?: TokenVia): Promise<ActionResult<{ ok: true }>> {
-  const claim = await prisma.expense_claims.findUnique({ where: { id } });
+  const claim = await prisma.expense_claims.findUnique({ where: { id }, include: { user: { select: { worker_type: true } } } });
   if (!claim) return fail(404, 'not_found');
   if (claim.user_id !== userId) return via ? fail(404, 'not_found') : fail(403, 'forbidden');
-  if (!isEditable(claim)) return fail(409, 'not_editable');
+  if (!(await claimCanBeEdited(claim))) return fail(409, 'not_editable');
   const parsed = updateSchema.safeParse(input);
   if (!parsed.success) return fail(400, 'invalid_body');
   const d = parsed.data;
@@ -197,7 +224,7 @@ export async function updateOwnClaim(userId: string, id: string, input: unknown,
     },
   });
   if (via) await logAudit({ actorUserId: userId, actionType: 'expense_update', targetType: 'expense_claims', targetId: id, metadata: { amount, ...via } });
-  if (claim.status === 'rejected') void notifyExpenseSubmitted(id, true);
+  if (claim.status === 'rejected' || claim.status === 'approved') void notifyExpenseSubmitted(id, true);
   return done({ ok: true as const });
 }
 

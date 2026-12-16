@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { isEditable, isReceiptType, isReimbursable, pickPayslip, summarize } from '@/lib/expense';
+import { canEditClaim, claimClosingDate, isEditable, isReceiptType, isReimbursable, pickPayslip, summarize } from '@/lib/expense';
+import { DEFAULT_SCHEDULE } from '@/lib/pay-schedule';
 
 describe('isReimbursable', () => {
   it('承認済みの立替だけが返金対象', () => {
@@ -11,8 +12,35 @@ describe('isReimbursable', () => {
 });
 
 describe('isEditable', () => {
-  it('承認待ちと却下だけ編集できる', () => {
+  it('取り下げできるのは承認待ちと却下だけ', () => {
     expect(['pending', 'rejected', 'approved', 'paid'].map(status => isEditable({ status }))).toEqual([true, true, false, false]);
+  });
+});
+
+describe('canEditClaim / claimClosingDate', () => {
+  const s = DEFAULT_SCHEDULE; // 末日締め
+  it('承認待ち・却下は締め日に関係なく編集できる', () => {
+    expect(canEditClaim({ status: 'pending', expense_date: '2020-01-01' }, s, '2026-12-16')).toBe(true);
+    expect(canEditClaim({ status: 'rejected', expense_date: '2020-01-01' }, s, '2026-12-16')).toBe(true);
+  });
+  it('承認済みは経費の期間の締め日まで編集できる。締め日当日は可、翌日は不可', () => {
+    expect(claimClosingDate('2026-12-01', s)).toBe('2026-12-31');
+    expect(canEditClaim({ status: 'approved', expense_date: '2026-12-01' }, s, '2026-12-31')).toBe(true);
+    expect(canEditClaim({ status: 'approved', expense_date: '2026-12-01' }, s, '2027-01-01')).toBe(false);
+  });
+  it('15日締め: 15日まではその月、16日以降は翌月分。締め日を過ぎた分は編集できない', () => {
+    const mid = { ...s, closing_day: 15 };
+    expect(claimClosingDate('2026-12-15', mid)).toBe('2026-12-15');
+    expect(claimClosingDate('2026-12-16', mid)).toBe('2027-01-15');
+    expect(canEditClaim({ status: 'approved', expense_date: '2026-12-15' }, mid, '2026-12-15')).toBe(true);
+    expect(canEditClaim({ status: 'approved', expense_date: '2026-12-15' }, mid, '2026-12-16')).toBe(false);
+    expect(canEditClaim({ status: 'approved', expense_date: '2026-12-16' }, mid, '2026-12-16')).toBe(true);
+  });
+  it('給与明細に合算済み・全銀データ入り・返金済みは編集できない', () => {
+    const today = '2026-12-16';
+    expect(canEditClaim({ status: 'approved', expense_date: '2026-12-01', payslip_id: 'p1' }, s, today)).toBe(false);
+    expect(canEditClaim({ status: 'approved', expense_date: '2026-12-01', batch_id: 'b1' }, s, today)).toBe(false);
+    expect(canEditClaim({ status: 'paid', expense_date: '2026-12-01' }, s, today)).toBe(false);
   });
 });
 

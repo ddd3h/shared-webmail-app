@@ -3,17 +3,18 @@ import { prisma } from '@/lib/db';
 import { getSession, requireAuth } from '@/lib/auth';
 import { saveUploadedFiles, deleteStoredFiles } from '@/lib/attachment-storage';
 import { MAX_ATTACHMENT_BYTES } from '@/lib/attachment-limits';
-import { MAX_RECEIPTS, isEditable, isReceiptType } from '@/lib/expense';
+import { MAX_RECEIPTS, isReceiptType } from '@/lib/expense';
+import { claimCanBeEdited } from '@/lib/expense-actions';
 
-// POST /api/expenses/:id/receipts - add receipts to your own pending/rejected claim (multipart)
+// POST /api/expenses/:id/receipts - add receipts to your own claim (pending/rejected, or approved before the closing date)
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await getSession();
   requireAuth(session);
-  const claim = await prisma.expense_claims.findUnique({ where: { id }, include: { _count: { select: { receipts: true } } } });
+  const claim = await prisma.expense_claims.findUnique({ where: { id }, include: { _count: { select: { receipts: true } }, user: { select: { worker_type: true } } } });
   if (!claim) return NextResponse.json({ error: 'not_found' }, { status: 404 });
   if (claim.user_id !== session.userId) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
-  if (!isEditable(claim)) return NextResponse.json({ error: 'not_editable' }, { status: 409 });
+  if (!(await claimCanBeEdited(claim))) return NextResponse.json({ error: 'not_editable' }, { status: 409 });
 
   let fd: FormData;
   try { fd = await req.formData(); } catch { return NextResponse.json({ error: 'file_too_large' }, { status: 413 }); }

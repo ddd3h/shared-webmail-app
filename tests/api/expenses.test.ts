@@ -35,7 +35,8 @@ import { notifyExpenseReviewed, notifyExpenseReimbursed, notifyExpenseSubmitted 
 const actor = (role = 'user') => ({ id: 'u1', name: '田中', role, worker_type: 'employee' });
 const json = (body: object) => new Request('http://x', { method: 'POST', body: JSON.stringify(body) }) as any;
 const ctx = { params: Promise.resolve({ id: 'c1' }) };
-const claim = (o: object = {}) => ({ id: 'c1', user_id: 'u2', status: 'pending', payment_method: 'personal', amount: 1200, ...o });
+const claim = (o: object = {}) => ({ id: 'c1', user_id: 'u2', status: 'pending', payment_method: 'personal', amount: 1200, expense_date: new Date(), created_at: new Date(), payslip_id: null, batch_id: null, user: { worker_type: 'employee' }, ...o });
+const oldDate = new Date('2020-05-10T00:00:00Z');
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -59,9 +60,27 @@ describe('編集', () => {
     (prisma.expense_claims.findUnique as any).mockResolvedValue(claim({ user_id: 'u2' }));
     expect((await patch()).status).toBe(403);
   });
-  it('承認済みは編集できない', async () => {
-    (prisma.expense_claims.findUnique as any).mockResolvedValue(claim({ user_id: 'u1', status: 'approved' }));
+  it('締め日を過ぎた承認済みは編集できない', async () => {
+    (prisma.expense_claims.findUnique as any).mockResolvedValue(claim({ user_id: 'u1', status: 'approved', expense_date: oldDate }));
     expect((await patch()).status).toBe(409);
+    expect(prisma.expense_claims.update).not.toHaveBeenCalled();
+  });
+  it('承認済みでも締め日を過ぎていなければ編集でき、承認待ちに戻って再承認になる', async () => {
+    (prisma.expense_claims.findUnique as any).mockResolvedValue(claim({
+      user_id: 'u1', status: 'approved', reviewed_by_id: 'admin', reviewed_at: new Date(), review_comment: 'OK',
+    }));
+    expect((await patch()).status).toBe(200);
+    expect((prisma.expense_claims.update as any).mock.calls[0][0].data).toMatchObject({
+      status: 'pending', reviewed_by_id: null, reviewed_at: null, review_comment: null,
+    });
+    expect(notifyExpenseSubmitted).toHaveBeenCalledWith('c1', true);
+  });
+  it('給与明細に合算済み・全銀データ入りの承認済みは締め日前でも編集できない', async () => {
+    for (const extra of [{ payslip_id: 'p1' }, { batch_id: 'b1' }]) {
+      (prisma.expense_claims.findUnique as any).mockResolvedValue(claim({ user_id: 'u1', status: 'approved', ...extra }));
+      expect((await patch()).status).toBe(409);
+    }
+    expect(prisma.expense_claims.update).not.toHaveBeenCalled();
   });
   it('却下された申請を編集すると承認待ちに戻る', async () => {
     (prisma.expense_claims.findUnique as any).mockResolvedValue(claim({ user_id: 'u1', status: 'rejected' }));
