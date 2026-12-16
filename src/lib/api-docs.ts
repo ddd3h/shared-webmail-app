@@ -33,12 +33,12 @@ export const API_DOC_ENDPOINTS: Record<ApiTokenScope, DocEndpoint[]> = {
       example: 'curl -H "Authorization: Bearer $TOKEN" \\\n  -F expense_date=2026-12-01 -F category=交通費 -F title=新幹線 -F amount=12000 -F payment_method=personal \\\n  -F trip_id=TRIP_ID -F file=@receipt.jpg "$HOST/api/token/expenses"',
     },
     {
-      method: 'PATCH', path: '/:id', summary: '自分の待ち中・却下された申請を直す（却下されたものは出し直しになる）',
-      input: 'JSON。POST と同じ項目（expense_date、category、title、payment_method は必須。amount は自家用車以外で必須）。description、trip_id、transit_* は null で消せる（trip_id を送らない場合は今の紐付けのまま）',
+      method: 'PATCH', path: '/:id', summary: '自分の待ち中・却下された申請を直す（却下されたものは出し直しになる）。承認済みでも、利用日の期間の締め日を過ぎていなければ変更して再承認待ちにできる',
+      input: 'JSON。POST と同じ項目（expense_date、category、title、payment_method は必須。amount は自家用車以外で必須）。description、trip_id、transit_* は null で消せる（trip_id を送らない場合は今の紐付けのまま）。承認済みの変更は承認待ちに戻る（給与明細合算済み・全銀データ入り・締め日後は 409 not_editable）',
       output: '{ "ok": true }',
     },
     {
-      method: 'DELETE', path: '/:id', summary: '自分の待ち中・却下された申請を取り下げる',
+      method: 'DELETE', path: '/:id', summary: '自分の待ち中・却下された申請を取り下げる（承認済み・返金済みは不可）',
       output: '{ "ok": true }',
     },
     {

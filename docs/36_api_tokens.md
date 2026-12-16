@@ -79,8 +79,8 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 | `GET /api/token/expenses?month=YYYY-MM` | 自分の経費の一覧（`month` は任意。省くと新しい順に500件まで） |
 | `GET /api/token/expenses/:id` | 自分の経費1件（他人のものは 404） |
 | `POST /api/token/expenses` | 新規申請（`multipart/form-data`。項目は画面と同じ。領収書は `file`、最大5枚・1枚10MB） |
-| `PATCH /api/token/expenses/:id` | 自分の待ち中・却下された申請を直す（JSON。却下されたものは出し直しになる） |
-| `DELETE /api/token/expenses/:id` | 自分の待ち中・却下された申請を取り下げる |
+| `PATCH /api/token/expenses/:id` | 自分の待ち中・却下された申請を直す（JSON。却下されたものは出し直しになる）。承認済みでも、利用日の期間の締め日を過ぎていなければ変更でき、承認待ちに戻る（給与明細合算済み・全銀データ入りは不可） |
+| `DELETE /api/token/expenses/:id` | 自分の待ち中・却下された申請を取り下げる（承認済み・返金済みは不可） |
 | `GET /api/token/expenses/reviews` | 自分が承認できる待ち中の申請（承認者でなければ空） |
 | `POST /api/token/expenses/:id/review` | `{ "action": "approve" \| "reject", "comment": "…" }`（却下にはコメントが要る。1000文字まで） |
 | `GET /api/token/expenses/categories` | 選べる区分（`categories`）、申請できる部署（`units`）、紐付けられる自分の承認済み出張（`trips`） |
@@ -91,6 +91,7 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 - 部署（`unit_id`）は、所属が複数あれば必須、1つなら自動、所属なしなら null です（選べるのは自分が所属する部署だけ）。
 - 任意: `description`、`trip_id`（出張に紐付ける。自分の承認済みの出張だけ）、`unit_id`（部署）、`destination` / `origin` / `manual_one_way_km`（自家用車）、`transit_from` / `transit_to` / `transit_summary`（交通費）、領収書 `file`。
 - 修正（PATCH）の JSON は同じ項目が必須です（`amount` は自家用車以外で必須）。`description`、`trip_id`、`transit_*` は `null` で消せます。`trip_id` を送らない場合は今の紐付けのままです。
+- 承認済みの経費は、利用日が属する期間の締め日を過ぎていなければ PATCH で変更できます（承認待ちに戻り、承認者・承認日時・コメントはクリアされる）。締め日を過ぎたもの、給与明細に合算済みのもの、全銀データに入ったものは 409 `not_editable` です。承認済みの経費は取り下げできません。
 - ルールは画面と同じです（`src/lib/expense-actions.ts` を共有しています）。
 - 自分の経費の取得・修正・取り下げで他人の申請の id を指定すると、404 になります。承認・却下（`/review`）は承認者が他人の申請に対して行えます（権限がなければ 403 `forbidden`）。
 - 返金、振込、経理の操作（立替金の返金・給与明細への合算など）はできません。
