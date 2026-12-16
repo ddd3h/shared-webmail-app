@@ -1,6 +1,6 @@
 # API仕様
 
-> 最終更新: 2026-12-14
+> 最終更新: 2026-12-16
 > 実装ファイル基準: `src/app/api/` 配下の全 `route.ts`（62ファイル）
 
 ---
@@ -47,6 +47,7 @@
 | GET | `/api/profile/api-tokens` | 自分のAPIトークン一覧（スコープ・状態を含む） | 必要 | — |
 | POST | `/api/profile/api-tokens` | APIトークン発行（`scopes` を1つ以上指定。要ステップアップ認証） | 必要 | — |
 | DELETE | `/api/profile/api-tokens/[id]` | APIトークン取り消し | 必要 | — |
+| PATCH | `/api/profile/api-tokens/[id]` | APIトークンのスコープ変更（`scopes` を1つ以上。有効なトークンのみ。要ステップアップ認証） | 必要 | — |
 | GET/POST | `/api/token/expenses` | APIトークン（スコープ `expenses`）: 自分の経費の一覧・申請（multipart） | Bearer（`expenses`） | — |
 | GET/PATCH/DELETE | `/api/token/expenses/[id]` | APIトークン（`expenses`）: 自分の経費1件の取得・修正・取り下げ | Bearer（`expenses`） | — |
 | GET | `/api/token/expenses/categories` | APIトークン（`expenses`）: 区分・部署・紐付け可能な承認済み出張 | Bearer（`expenses`） | — |

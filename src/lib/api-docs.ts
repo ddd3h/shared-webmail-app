@@ -146,6 +146,7 @@ export function buildApiDocsMarkdown(origin: string): string {
   out.push('', '## 認証', '');
   out.push('- トークン（`swa_…`）は、人がプロフィールの「APIトークン」で発行します。発行時に許可するアクセス（経費申請 / 出張申請）を1つ以上選びます。1本のトークンに複数のアクセスを許可できます。');
   out.push('- トークン本体は発行直後に1回だけ表示されます。環境変数 `TOKEN` などで渡し、会話や文書に書き写さないでください。');
+  out.push('- 許可するアクセスは、発行後にプロフィール画面の「アクセスを変更」から変更できます（有効なトークンのみ。有効期限は延びません）。');
   out.push('- `Authorization: Bearer $TOKEN` を付けて、`/api/token/<アクセス>/…` を呼びます。');
   out.push('- トークンで呼べるのは、許可したアクセスの `/api/token/<アクセス>/` だけです。許可していないアクセスを呼ぶと 403 `scope_not_allowed` になります。画面用のAPI（`/api/expenses` など）や Cookie は使えません。');
   out.push('- 接続元（IP / CIDR）は人ごと・トークンごとに決められます。未設定ならどこからでも使えます。');
