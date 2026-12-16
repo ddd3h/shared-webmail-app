@@ -74,12 +74,12 @@ export const API_DOC_ENDPOINTS: Record<ApiTokenScope, DocEndpoint[]> = {
       example: 'curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \\\n  -d \'{"destination":"名古屋（A社 本社）","purpose":"導入立ち会い","start_date":"2026-12-10","end_date":"2026-12-12","daily_type_id":"RATE_ID","addon_type_ids":[]}\' \\\n  "$HOST/api/token/trips"',
     },
     {
-      method: 'PATCH', path: '/:id', summary: '自分の待ち中・却下された出張を直す（却下されたものは再申請になる）',
-      input: 'JSON。POST と同じ項目（destination、purpose、start_date、end_date が必須。daily_type_id、addon_type_ids、unit_id は任意）',
+      method: 'PATCH', path: '/:id', summary: '自分の待ち中・却下された出張を直す（却下されたものは再申請になる）。承認済みでも、出張開始日の期間の締め日を過ぎていなければ変更して再承認待ちにできる',
+      input: 'JSON。POST と同じ項目（destination、purpose、start_date、end_date が必須。daily_type_id、addon_type_ids、unit_id は任意）。承認済みの変更は承認待ちに戻る（締め日後は 409 not_editable）',
       output: '{ "ok": true }',
     },
     {
-      method: 'DELETE', path: '/:id', summary: '自分の待ち中・却下された出張を取り下げる（承認済みは取り消しを使う）',
+      method: 'DELETE', path: '/:id', summary: '自分の待ち中・却下された出張を取り下げる（承認済みは変更して再承認、または取り消しを使う）',
       output: '{ "ok": true }',
     },
     {

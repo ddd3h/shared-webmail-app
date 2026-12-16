@@ -103,7 +103,7 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 | `GET /api/token/trips?status=pending\|approved\|rejected\|cancelled` | 自分の出張申請の一覧（`status` は任意）。`pending_count` も返す |
 | `GET /api/token/trips/:id` | 自分の出張申請1件。手当、紐付いた経費、合計を含む（他人のものは 404） |
 | `POST /api/token/trips` | 新規申請（JSON） |
-| `PATCH /api/token/trips/:id` | 自分の待ち中・却下された出張を直す（JSON。却下されたものは再申請になる） |
+| `PATCH /api/token/trips/:id` | 自分の待ち中・却下された出張を直す（JSON。却下されたものは再申請になる）。承認済みでも、出張開始日の期間の締め日を過ぎていなければ変更でき、承認待ちに戻る |
 | `DELETE /api/token/trips/:id` | 自分の待ち中・却下された出張を取り下げる |
 | `POST /api/token/trips/:id/cancel` | 自分の承認済みの出張を取り消す（紐付いた経費はそのまま残る） |
 | `GET /api/token/trips/reviews` | 自分が承認できる待ち中の出張（承認者でなければ空） |
@@ -116,7 +116,7 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 - 任意: `daily_type_id`（日当を1つ。なしは `null`。`kind: "daily"` の手当だけ）、`addon_type_ids`（加算金の配列。`kind: "addon"` の手当だけ、最大30件）、`unit_id`（部署。所属が複数なら必須、所属が1つなら自動、所属なしなら null。選べるのは自分が所属する部署だけ）。
 - 期間が自分の別の承認待ち・承認済みの出張と重なると 409 `{ "error": "overlap", "destination": "…" }`。却下・取消済みとは重なってよい。
 - 日当・加算金は申請時点の単価・数量・金額を保存します（後で手当マスタの金額を変えても既存の申請は変わらない）。日数は出発日〜帰着日を含む日数、泊数は日数−1です。
-- 修正（PATCH）は POST と同じ項目が必須です。却下された出張を修正すると承認待ちに戻ります。承認済みの出張は本人は編集できません（取消のみ）。
+- 修正（PATCH）は POST と同じ項目が必須です。却下された出張を修正すると承認待ちに戻ります。承認済みの出張も、出張開始日が属する期間の締め日（当日以前）を過ぎていなければ変更でき、承認待ちに戻ります（承認者・承認日時・コメントはクリア）。締め日を過ぎた承認済みの出張は 409 `not_editable` で、取り消し（`POST /:id/cancel`）のみできます。承認済みの出張は取り下げ（`DELETE`）できません。
 - 承認・却下は画面と同じルールです（管理者、または申請した部署の承認者。自分の申請の扱い・1つ上の部署への回覧・二重承認防止・Mattermost通知を含む）。承認済みの出張を却下すると承認の取り消しになり、監査ログは `trip_reject_approved` になります。
 - トークンAPIでは、他人の出張の閲覧・修正・取り下げ・取消と、経理・管理者向けの「手当の調整」はできません（自分の申請に限定）。
 - トークン経由の出張の作成・修正・取り下げ・取消・承認・却下は、監査ログに `via: "api_token"` と `token_id` を残します。Mattermost 通知は画面と同じです（申請・再申請は承認者へ、承認・却下は申請者へ。修正・取り下げ・取消では通知しません）。
