@@ -287,6 +287,7 @@ test.describe('盗まれたとき・なりすまし', () => {
     expect(await status('PUT', '/api/bank-accounts/me', {})).toMatchObject({ status: 403, body: { error: 'reauth_required' } });
     expect(await status('POST', '/api/passkeys/register', {})).toMatchObject({ status: 403, body: { error: 'reauth_required' } });
     expect(await status('POST', '/api/profile/api-tokens', { scopes: ['expenses'], name: 'アプリから' })).toMatchObject({ status: 403, body: { error: 'reauth_required' } });
+    expect(await status('PATCH', '/api/profile/api-tokens/nope', { scopes: ['expenses'] })).toMatchObject({ status: 403, body: { error: 'reauth_required' } });
     // the session cookie refreshed by later requests is still "resumed"
     expect(await status('PUT', '/api/bank-accounts/me', {})).toMatchObject({ status: 403 });
     await ctx.close();

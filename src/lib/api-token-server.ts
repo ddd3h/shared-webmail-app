@@ -72,6 +72,18 @@ export async function issueApiToken(
   return { ok: true, token: g.token, item: view(row, now) };
 }
 
+/** Change which scopes a live token allows (the token itself and its expiry stay the same). */
+export async function updateApiTokenScopes(
+  userId: string, id: string, scopes: ApiTokenScope[], now = new Date(),
+): Promise<{ ok: true; item: TokenView; previous_scopes: ApiTokenScope[] } | { ok: false; error: 'not_found' | 'not_active' }> {
+  const select = { id: true, scopes: true, name: true, prefix: true, allowed_ips: true, created_at: true, last_used_at: true, revoked_at: true } as const;
+  const row = await prisma.api_tokens.findFirst({ where: { id, user_id: userId }, select });
+  if (!row) return { ok: false, error: 'not_found' };
+  if (tokenStatus(row, now) !== 'active') return { ok: false, error: 'not_active' };
+  const updated = await prisma.api_tokens.update({ where: { id }, data: { scopes }, select });
+  return { ok: true, item: view(updated, now), previous_scopes: row.scopes as ApiTokenScope[] };
+}
+
 /** The person's tokens, newest first. Rows expired or revoked more than 30 days ago are deleted on the way (there is no cleanup job). */
 export async function listApiTokens(userId: string, now = new Date()): Promise<TokenView[]> {
   const rows = await prisma.api_tokens.findMany({ where: { user_id: userId }, orderBy: { created_at: 'desc' } });

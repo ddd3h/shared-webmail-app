@@ -95,6 +95,46 @@ test.describe('APIトークン', () => {
     expect((await tripApi.get('/api/token/expenses')).status()).toBe(403);
   });
 
+  test('発行したトークンの許可するアクセスをあとから変更できる。他人・失効・期限切れは変更できない', async ({ as }) => {
+    const { token, item } = await issue(as, 'sato', { scopes: ['expenses'], name: 'あとから変更' });
+    const sato = await as('sato');
+    const api = await bearer(token);
+    expect((await api.get('/api/token/expenses')).status()).toBe(200);
+    expect((await api.get('/api/token/trips')).status()).toBe(403);
+
+    const changed = await sato.patch(`/api/profile/api-tokens/${item.id}`, { data: { scopes: ['trips'] } });
+    expect(changed.status()).toBe(200);
+    expect((await changed.json()).item.scopes).toEqual(['trips']);
+    expect((await db.api_tokens.findUniqueOrThrow({ where: { id: item.id } })).scopes).toEqual(['trips']);
+    expect((await api.get('/api/token/expenses')).status()).toBe(403);
+    expect((await api.get('/api/token/trips')).status()).toBe(200);
+    const audit = await db.audit_logs.findFirst({ where: { action_type: 'api_token_scopes_update', target_id: item.id } });
+    expect(JSON.parse(audit!.metadata_json)).toMatchObject({ scopes: ['trips'], previous_scopes: ['expenses'], name: 'あとから変更' });
+
+    // back to both scopes
+    const both = await sato.patch(`/api/profile/api-tokens/${item.id}`, { data: { scopes: ['expenses', 'trips'] } });
+    expect(both.status()).toBe(200);
+    expect((await api.get('/api/token/expenses')).status()).toBe(200);
+    expect((await api.get('/api/token/trips')).status()).toBe(200);
+
+    // invalid scopes and other people's tokens
+    expect((await sato.patch(`/api/profile/api-tokens/${item.id}`, { data: { scopes: [] } })).status()).toBe(400);
+    expect((await sato.patch(`/api/profile/api-tokens/${item.id}`, { data: { scopes: ['evaluations'] } })).status()).toBe(400);
+    expect((await (await as('tanaka')).patch(`/api/profile/api-tokens/${item.id}`, { data: { scopes: ['expenses'] } })).status()).toBe(404);
+
+    // revoked and expired tokens cannot be changed
+    const revoked = await issue(as, 'sato', { name: '失効済み' });
+    await sato.delete(`/api/profile/api-tokens/${revoked.item.id}`);
+    const rev = await sato.patch(`/api/profile/api-tokens/${revoked.item.id}`, { data: { scopes: ['trips'] } });
+    expect(rev.status()).toBe(409);
+    expect(await rev.json()).toEqual({ error: 'not_active' });
+
+    const expired = await issue(as, 'sato', { name: '期限切れ' });
+    const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000);
+    await db.api_tokens.update({ where: { id: expired.item.id }, data: { created_at: old, last_used_at: old } });
+    expect((await sato.patch(`/api/profile/api-tokens/${expired.item.id}`, { data: { scopes: ['trips'] } })).status()).toBe(409);
+  });
+
   test('出張申請の一覧・申請・詳細・修正・取り下げ・取消ができる。監査ログに via が残る', async ({ as }) => {
     const { token, item } = await issue(as, 'sato', { scopes: ['trips'], name: '出張エージェント' });
     const api = await bearer(token);
@@ -421,10 +461,23 @@ test.describe('APIトークン', () => {
 
       // exact: the list row shows the bare prefix; the curl example below it also contains it
       await expect(page.getByText(token.slice(0, 12) + '…', { exact: true })).toBeVisible();
+      // change the scopes later from the row: expenses -> trips only
+      const row = page.locator('li', { hasText: '画面から' });
+      await row.getByRole('button', { name: 'アクセスを変更' }).click();
+      const editGroup = row.getByRole('group', { name: '画面からの許可するアクセス' });
+      await expect(editGroup).toBeVisible();
+      await editGroup.getByRole('checkbox', { name: '経費申請' }).uncheck();
+      await row.getByRole('button', { name: '変更を保存' }).click();
+      await expect(page.getByText('「画面から」の許可するアクセスを変更しました')).toBeVisible();
+      await expect(row.getByText('経費申請', { exact: true })).toHaveCount(0);
+      await expect(row.getByText('出張申請', { exact: true })).toBeVisible();
+      expect((await (await bearer(token)).get('/api/token/expenses')).status()).toBe(403);
+      expect((await (await bearer(token)).get('/api/token/trips')).status()).toBe(200);
+
       page.once('dialog', d => d.accept());
       await page.getByRole('button', { name: '取り消す' }).click();
       await expect(page.getByText('取り消し済み')).toBeVisible();
-      expect((await (await bearer(token)).get('/api/token/expenses')).status()).toBe(401);
+      expect((await (await bearer(token)).get('/api/token/trips')).status()).toBe(401);
     } finally {
       await ctx.close();
     }
