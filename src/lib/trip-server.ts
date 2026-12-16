@@ -3,7 +3,7 @@ import { prisma } from '@/lib/db';
 import { computeLines, datesOverlap, linesTotal, tripDays, tripNights, validateSelection, type AllowanceType } from '@/lib/trip';
 
 export const tripInclude = {
-  user: { select: { id: true, name: true } },
+  user: { select: { id: true, name: true, worker_type: true } },
   unit: { select: { id: true, name: true } },
   reviewer: { select: { name: true } },
   allowances: { orderBy: { sort: 'asc' as const } },
@@ -15,11 +15,11 @@ export const tripInclude = {
 
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-export function serializeTrip(t: any) {
+export function serializeTrip(t: any, edit: { can_edit: boolean; edit_until: string | null } = { can_edit: false, edit_until: null }) {
   const start = ymd(t.start_date), end = ymd(t.end_date);
   return {
     id: t.id,
-    user: t.user,
+    user: { id: t.user.id, name: t.user.name },
     unit: t.unit ?? null, // the 部署 applied for (its approvers decide)
     destination: t.destination,
     purpose: t.purpose,
@@ -28,6 +28,8 @@ export function serializeTrip(t: any) {
     days: tripDays(start, end),
     nights: tripNights(start, end),
     status: t.status,
+    can_edit: edit.can_edit,
+    edit_until: edit.edit_until,
     cancelled_at: t.cancelled_at ?? null,
     reviewer: t.reviewer?.name ?? null,
     reviewed_at: t.reviewed_at,

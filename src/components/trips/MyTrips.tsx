@@ -13,7 +13,7 @@ export default function MyTrips({ types }: { types: RateType[] }) {
   const [loaded, setLoaded] = useState(false);   // the first answer has arrived (until then: a placeholder, not "nothing here")
   const [filter, setFilter] = useState('');
   const [open, setOpen] = useState<string | null>(null);
-  const [form, setForm] = useState<{ draft: TripDraft; resubmit: boolean } | null>(null);
+  const [form, setForm] = useState<{ draft: TripDraft; resubmit: boolean; approvedEdit?: boolean } | null>(null);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const seq = useRef(0);
 
@@ -61,6 +61,9 @@ export default function MyTrips({ types }: { types: RateType[] }) {
                       <button className="text-red-600 hover:underline" onClick={() => withdraw(t.id)}>取り下げ</button>
                     </>
                   )}
+                  {t.status === 'approved' && t.can_edit && (
+                    <button className="text-blue-600 hover:underline" onClick={() => setForm({ draft: draftFromTrip(t), resubmit: false, approvedEdit: true })}>変更して再承認</button>
+                  )}
                   {t.status === 'approved' && <button className="text-red-600 hover:underline" onClick={() => cancel(t.id)}>出張を取り消す</button>}
                 </div>
               </div>
@@ -69,7 +72,7 @@ export default function MyTrips({ types }: { types: RateType[] }) {
         ))}
       </div>
 
-      {form && <TripForm initial={form.draft} types={types} resubmit={form.resubmit} onClose={() => setForm(null)} onSaved={m => { setForm(null); flash('success', m); load(); }} />}
+      {form && <TripForm initial={form.draft} types={types} resubmit={form.resubmit} approvedEdit={form.approvedEdit} onClose={() => setForm(null)} onSaved={m => { setForm(null); flash('success', m); load(); }} />}
     </div>
   );
 }

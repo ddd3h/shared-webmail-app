@@ -6,7 +6,7 @@ export type Line = { id?: string; type_id: string | null; name: string; kind: 'd
 export type TripExpense = { id: string; title: string; amount: number; payment_method: 'personal' | 'company'; status: string; expense_date: string };
 export type Trip = {
   id: string; user: { id: string; name: string }; unit?: { id: string; name: string } | null; destination: string; purpose: string; start_date: string; end_date: string;
-  days: number; nights: number; status: TripStatus; reviewer: string | null; review_comment: string | null;
+  days: number; nights: number; status: TripStatus; can_edit?: boolean; edit_until?: string | null; reviewer: string | null; review_comment: string | null;
   allowances: Line[]; allowance_total: number; expenses: TripExpense[]; expenses_total: number;
 };
 export type RateType = AllowanceType & { description: string | null; is_active: boolean; sort: number };
@@ -74,6 +74,11 @@ export function TripDetail({ t }: { t: Trip }) {
         )}
       </div>
       <div className="flex justify-between rounded-lg bg-blue-50 px-3 py-2 font-bold text-blue-900"><span>出張費の合計（手当＋経費）</span><span className="tabular-nums">{yen(t.allowance_total + t.expenses_total)}</span></div>
+      {t.status === 'approved' && t.can_edit && t.edit_until && (
+        <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+          締め日（{dateLabel(t.edit_until)}）までは、内容を変更して再度承認を依頼できます。変更すると承認待ちに戻ります。
+        </p>
+      )}
       {t.review_comment && (
         <p className={`rounded-lg px-3 py-2 text-xs ${t.status === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-gray-50 text-gray-600'}`}>{t.reviewer ?? '管理者'} のコメント: {t.review_comment}</p>
       )}

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { computeLines, datesOverlap, linesTotal, quantityFor, tripDays, tripNights, validateSelection, withinTrip, type AllowanceType } from '@/lib/trip';
+import { canEditTrip, computeLines, datesOverlap, linesTotal, quantityFor, tripClosingDate, tripDays, tripNights, validateSelection, withinTrip, type AllowanceType } from '@/lib/trip';
+import { DEFAULT_SCHEDULE } from '@/lib/pay-schedule';
 
 const t = (o: Partial<AllowanceType> & { id: string }): AllowanceType => ({ name: o.id, kind: 'addon', unit: 'per_day', amount: 1000, ...o });
 
@@ -62,5 +63,25 @@ describe('期間', () => {
   it('出張期間内かどうか', () => {
     expect(withinTrip('2026-10-28', '2026-10-28', '2026-10-30')).toBe(true);
     expect(withinTrip('2026-10-27', '2026-10-28', '2026-10-30')).toBe(false);
+  });
+});
+
+describe('承認済みの出張の編集期限', () => {
+  const s = DEFAULT_SCHEDULE; // 末日締め
+  it('承認待ち・却下は締め日に関係なく編集できる', () => {
+    expect(canEditTrip({ status: 'pending', start_date: '2020-01-01' }, s, '2026-12-16')).toBe(true);
+    expect(canEditTrip({ status: 'rejected', start_date: '2020-01-01' }, s, '2026-12-16')).toBe(true);
+  });
+  it('承認済みは出張開始日の期間の締め日まで編集できる。締め日当日は可、翌日は不可', () => {
+    expect(tripClosingDate('2026-12-01', s)).toBe('2026-12-31');
+    expect(canEditTrip({ status: 'approved', start_date: '2026-12-01' }, s, '2026-12-31')).toBe(true);
+    expect(canEditTrip({ status: 'approved', start_date: '2026-12-01' }, s, '2027-01-01')).toBe(false);
+  });
+  it('取消・その他の状態は編集できない。15日締めの境界も判定する', () => {
+    const mid = { ...s, closing_day: 15 };
+    expect(canEditTrip({ status: 'cancelled', start_date: '2026-12-01' }, s, '2026-12-16')).toBe(false);
+    expect(canEditTrip({ status: 'approved', start_date: '2026-12-15' }, mid, '2026-12-15')).toBe(true);
+    expect(canEditTrip({ status: 'approved', start_date: '2026-12-15' }, mid, '2026-12-16')).toBe(false);
+    expect(canEditTrip({ status: 'approved', start_date: '2026-12-16' }, mid, '2026-12-16')).toBe(true);
   });
 });

@@ -5,8 +5,10 @@ import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { type Actor, isAdmin, isFinance } from '@/lib/work-auth';
-import { isValidDateString, toDbDate } from '@/lib/work';
-import { MAX_TRIP_DAYS, tripDays } from '@/lib/trip';
+import { isValidDateString, jstDateString, toDbDate, type WorkerType } from '@/lib/work';
+import { MAX_TRIP_DAYS, canEditTrip, tripClosingDate, tripDays } from '@/lib/trip';
+import { loadSchedules } from '@/lib/pay-schedule-server';
+import { DEFAULT_SCHEDULES, type PaySchedule } from '@/lib/pay-schedule';
 import { findOverlap, linesData, loadSelection, serializeTrip, tripInclude } from '@/lib/trip-server';
 import { notifyTripSubmitted, notifyTripReviewed } from '@/lib/work-notify';
 import { approverIdsFor, canReviewRequest, loadReviewCtx, menuAccessOf, resolveUnit, unitsOf } from '@/lib/org-server';
@@ -18,6 +20,33 @@ const done = <T>(body: T, status = 200): ActionResult<T> => ({ ok: true, status,
 const fail = (status: number, error: string, extra?: Record<string, unknown>): ActionResult<never> => ({ ok: false, status, error, extra });
 export const toResponse = (r: ActionResult) => (r.ok ? NextResponse.json(r.body, { status: r.status }) : NextResponse.json({ error: r.error, ...(r.extra ?? {}) }, { status: r.status }));
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const scheduleFor = (schedules: Record<string, PaySchedule>, workerType: string) => schedules[workerType] ?? DEFAULT_SCHEDULES[(workerType as WorkerType)] ?? DEFAULT_SCHEDULES.employee;
+
+/** May the applicant still change this trip? Approved trips are editable until the closing date of the period their start date falls in. */
+export async function tripCanBeEdited(
+  trip: { status: string; start_date: Date; user?: { worker_type: string } | null },
+  now = new Date(),
+): Promise<boolean> {
+  if (trip.status === 'pending' || trip.status === 'rejected') return true;
+  if (trip.status !== 'approved') return false;
+  const { schedules } = await loadSchedules();
+  const schedule = scheduleFor(schedules, trip.user?.worker_type ?? 'employee');
+  return canEditTrip({ status: trip.status, start_date: ymd(trip.start_date) }, schedule, jstDateString(now));
+}
+
+async function serializeTripsWithEdit(rows: any[], now = new Date()) {
+  const { schedules } = await loadSchedules();
+  const today = jstDateString(now);
+  return rows.map(t => {
+    const start = ymd(t.start_date);
+    const schedule = scheduleFor(schedules, t.user.worker_type);
+    const canEdit = canEditTrip({ status: t.status, start_date: start }, schedule, today);
+    return serializeTrip(t, {
+      can_edit: canEdit,
+      edit_until: canEdit && t.status === 'approved' ? tripClosingDate(start, schedule) : null,
+    });
+  });
+}
 
 const tripFields = {
   destination: z.string().trim().min(1).max(200),
@@ -57,14 +86,14 @@ export async function listTrips(actor: Actor, query: TripListQuery = {}): Promis
     }),
     prisma.business_trips.count({ where: { ...scope, status: 'pending' } }),
   ]);
-  return done({ items: rows.map(serializeTrip), pending_count: pending });
+  return done({ items: await serializeTripsWithEdit(rows), pending_count: pending });
 }
 
 /** One of my own trips (another's is 404). */
 export async function getOwnTrip(actor: Actor, id: string): Promise<ActionResult<{ item: unknown }>> {
   const row = await prisma.business_trips.findFirst({ where: { id, user_id: actor.id }, include: tripInclude });
   if (!row) return fail(404, 'not_found');
-  return done({ item: serializeTrip(row) });
+  return done({ item: (await serializeTripsWithEdit([row]))[0] });
 }
 
 /** Submit a new business trip request. */
@@ -93,16 +122,19 @@ export async function createTrip(actor: Actor, input: unknown, via?: TokenVia): 
 }
 
 /**
- * The applicant edits a pending or rejected request (a rejected one is resubmitted); finance staff may also adjust
- * only the allowances (日当・加算金) of a pending or approved request on the screen.
- * With `ownOnly` (API tokens), only the person's own pending/rejected request can be edited; another's is 404.
+ * The applicant edits a pending or rejected request (a rejected one is resubmitted), or an approved one before the
+ * closing date of the period its start date belongs to (it goes back to pending for re-approval).
+ * Finance staff may also adjust only the allowances (日当・加算金) of a pending or approved request on the screen.
+ * With `ownOnly` (API tokens), only the person's own request can be edited; another's is 404.
  */
 export async function updateTrip(actor: Actor, id: string, input: unknown, opts: { ownOnly?: boolean; via?: TokenVia } = {}): Promise<ActionResult<{ ok: true }>> {
-  const trip = await prisma.business_trips.findUnique({ where: { id } });
+  const trip = await prisma.business_trips.findUnique({ where: { id }, include: { user: { select: { worker_type: true } } } });
   if (!trip) return fail(404, 'not_found');
   if (opts.ownOnly && trip.user_id !== actor.id) return fail(404, 'not_found');
 
-  const ownerEdit = trip.user_id === actor.id && (trip.status === 'pending' || trip.status === 'rejected');
+  const ownerEdit = trip.user_id === actor.id && (
+    trip.status === 'pending' || trip.status === 'rejected' || (trip.status === 'approved' && await tripCanBeEdited(trip))
+  );
   const adminAdjust = !opts.ownOnly && !ownerEdit && isFinance(actor) && (trip.status === 'pending' || trip.status === 'approved');
   if (!ownerEdit && !adminAdjust) {
     if (opts.ownOnly) return fail(409, 'not_editable');
@@ -141,7 +173,7 @@ export async function updateTrip(actor: Actor, id: string, input: unknown, opts:
       }),
     ]);
     if (opts.via) await logAudit({ actorUserId: actor.id, actionType: 'trip_update', targetType: 'business_trips', targetId: id, metadata: { ...opts.via } });
-    if (trip.status === 'rejected') void notifyTripSubmitted(id, true);
+    if (trip.status === 'rejected' || trip.status === 'approved') void notifyTripSubmitted(id, true);
     return done({ ok: true as const });
   }
 

@@ -207,9 +207,6 @@ test.describe('APIトークン', () => {
     const audit = await db.audit_logs.findFirst({ where: { action_type: 'trip_approve', target_id: id } });
     expect(JSON.parse(audit!.metadata_json)).toMatchObject({ via: 'api_token', token_id: admin.item.id });
 
-    // approved trips cannot be edited by the applicant through the token
-    expect((await satoApi.patch(`/api/token/trips/${id}`, { data: tripBody() })).status()).toBe(409);
-
     // an approver can take the approval back by rejecting an approved request
     expect((await adminApi.post(`/api/token/trips/${id}/review`, { data: { action: 'reject', comment: '日程を調整してください' } })).status()).toBe(200);
     expect(await db.business_trips.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: 'rejected', review_comment: '日程を調整してください' });
@@ -225,6 +222,28 @@ test.describe('APIトークン', () => {
     const third = await (await satoApi.post('/api/token/trips', { data: tripBody({ start_date: addDays(today(), 50), end_date: addDays(today(), 51) }) })).json();
     expect((await adminApi.delete(`/api/token/trips/${third.id}`)).status()).toBe(404);
     expect((await adminApi.post(`/api/token/trips/${third.id}/cancel`)).status()).toBe(404);
+  });
+
+  test('承認済みの出張も、締め日を過ぎていなければトークンから変更して再承認待ちにできる', async ({ as }) => {
+    const sato = await issue(as, 'sato', { scopes: ['trips'], name: '出張変更' });
+    const tripApi = await bearer(sato.token);
+    const admin = await issue(as, 'admin', { scopes: ['trips'], name: '出張承認' });
+    const adminApi = await bearer(admin.token);
+
+    const { id } = await (await tripApi.post('/api/token/trips', { data: tripBody() })).json();
+    expect((await adminApi.post(`/api/token/trips/${id}/review`, { data: { action: 'approve' } })).status()).toBe(200);
+    const changed = await tripApi.patch(`/api/token/trips/${id}`, { data: tripBody({ destination: '承認後の出張（更新）' }) });
+    expect(changed.status()).toBe(200);
+    expect(await db.business_trips.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      destination: '承認後の出張（更新）', status: 'pending', reviewed_by_id: null, reviewed_at: null, review_comment: null,
+    });
+    const audit = await db.audit_logs.findFirst({ where: { action_type: 'trip_update', target_id: id } });
+    expect(JSON.parse(audit!.metadata_json)).toMatchObject({ via: 'api_token', token_id: sato.item.id });
+
+    const oldBody = tripBody({ start_date: '2020-05-10', end_date: '2020-05-11' });
+    const closedId = (await (await tripApi.post('/api/token/trips', { data: oldBody })).json()).id;
+    await adminApi.post(`/api/token/trips/${closedId}/review`, { data: { action: 'approve' } });
+    expect((await tripApi.patch(`/api/token/trips/${closedId}`, { data: oldBody })).status()).toBe(409);
   });
 
   test('承認者でない人のトークンでは出張を承認できない', async ({ as }) => {

@@ -63,6 +63,9 @@ export function periodOf(date: string, s: PaySchedule): string {
   return date <= closingDate(ym, s) ? ym : addMonths(ym, 1);
 }
 
+/** The closing date of the period a date falls in (e.g. 2026-12-10 with month-end closing -> 2026-12-31). */
+export const closingDateForDate = (date: string, s: PaySchedule) => closingDate(periodOf(date, s), s);
+
 /** The day the period is paid: moved off a weekend as the schedule says. */
 export function payDate(period: string, s: PaySchedule): string {
   const raw = dayOfMonth(addMonths(period, s.pay_month_offset), s.pay_day);

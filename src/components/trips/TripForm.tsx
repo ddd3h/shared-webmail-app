@@ -22,8 +22,8 @@ const ERRORS: Record<string, string> = {
 };
 
 // New / edit request. With `allowancesOnly` (admin adjusting) only the 日当・加算金 can be changed.
-export default function TripForm({ initial, types, allowancesOnly = false, resubmit = false, onClose, onSaved }: {
-  initial: TripDraft; types: RateType[]; allowancesOnly?: boolean; resubmit?: boolean; onClose: () => void; onSaved: (msg: string) => void;
+export default function TripForm({ initial, types, allowancesOnly = false, resubmit = false, approvedEdit = false, onClose, onSaved }: {
+  initial: TripDraft; types: RateType[]; allowancesOnly?: boolean; resubmit?: boolean; approvedEdit?: boolean; onClose: () => void; onSaved: (msg: string) => void;
 }) {
   const [d, setD] = useState(() => {
     const active = new Set(types.map(t => t.id));
@@ -48,16 +48,21 @@ export default function TripForm({ initial, types, allowancesOnly = false, resub
       const res = await fetch(d.id ? `/api/trips/${d.id}` : '/api/trips', {
         method: d.id ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       });
-      if (res.ok) { onSaved(allowancesOnly ? '手当を更新しました' : d.id ? (resubmit ? '再申請しました' : '申請を更新しました') : '出張を申請しました'); return; }
+      if (res.ok) { onSaved(allowancesOnly ? '手当を更新しました' : d.id ? (approvedEdit ? '変更を保存しました。再度承認が必要です' : resubmit ? '再申請しました' : '申請を更新しました') : '出張を申請しました'); return; }
       const e = await res.json().catch(() => ({}));
       setError(ERRORS[e.error] ?? '保存に失敗しました。入力内容を確認してください');
     } finally { setSaving(false); }
   }
 
-  const title = allowancesOnly ? '手当を調整' : d.id ? (resubmit ? '修正して再申請' : '出張申請を編集') : '出張を申請';
+  const title = allowancesOnly ? '手当を調整' : d.id ? (approvedEdit ? '変更して再承認' : resubmit ? '修正して再申請' : '出張申請を編集') : '出張を申請';
   return (
     <Modal title={title} onClose={onClose}>
       <div className="space-y-3">
+        {approvedEdit && (
+          <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">
+            承認済みの出張申請です。保存すると承認待ちに戻り、再度承認が必要になります。
+          </p>
+        )}
         {allowancesOnly ? (
           <p className="text-sm text-gray-700">{d.destination}（{d.start_date} 〜 {d.end_date}）の日当・加算金を調整します。日付や行き先は変更できません。</p>
         ) : (
@@ -86,7 +91,7 @@ export default function TripForm({ initial, types, allowancesOnly = false, resub
       <div className="flex justify-end gap-2 pt-4">
         <button className={btn} onClick={onClose}>閉じる</button>
         <button className={btnPrimary} disabled={saving || (!allowancesOnly && (!d.destination.trim() || !d.purpose.trim() || !d.start_date || !d.end_date))} onClick={save}>
-          {saving ? '送信中…' : allowancesOnly ? '手当を更新' : d.id ? (resubmit ? '再申請する' : '更新する') : '申請する'}
+          {saving ? '送信中…' : allowancesOnly ? '手当を更新' : d.id ? (approvedEdit ? '変更を保存して再承認' : resubmit ? '再申請する' : '更新する') : '申請する'}
         </button>
       </div>
     </Modal>

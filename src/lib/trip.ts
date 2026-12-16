@@ -1,4 +1,5 @@
 // Pure helpers for business trips (no I/O so they are easy to test and usable in the browser).
+import { closingDateForDate, type PaySchedule } from '@/lib/pay-schedule';
 
 export type AllowanceKind = 'daily' | 'addon';
 export type AllowanceUnit = 'per_day' | 'per_night' | 'per_trip';
@@ -58,4 +59,17 @@ export function datesOverlap(aStart: string, aEnd: string, bStart: string, bEnd:
 // Is `date` (YYYY-MM-DD) inside the trip? Used to hint when an expense falls outside its trip.
 export function withinTrip(date: string, start: string, end: string): boolean {
   return date >= start && date <= end;
+}
+
+/** The closing date of the period the trip's start date belongs to. */
+export const tripClosingDate = (startDate: string, schedule: PaySchedule) => closingDateForDate(startDate, schedule);
+
+/**
+ * May the applicant change this trip? Pending and rejected requests yes; an approved one only until the closing date
+ * of the period its start date belongs to (then it goes back to pending for re-approval).
+ */
+export function canEditTrip(t: { status: string; start_date: string }, schedule: PaySchedule, today: string): boolean {
+  if (t.status === 'pending' || t.status === 'rejected') return true;
+  if (t.status !== 'approved') return false;
+  return today <= tripClosingDate(t.start_date, schedule);
 }

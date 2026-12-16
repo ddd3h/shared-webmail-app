@@ -233,11 +233,23 @@ test.describe('出張の承認フロー（API）', () => {
 });
 
 test.describe('出張の編集と手当の調整（API）', () => {
-  test('本人は承認待ちの間だけ編集でき、承認済みは編集できない（409）', async ({ as }) => {
+  test('本人は承認待ちの間は編集でき、締め日を過ぎた承認済みは編集できない（409）', async ({ as }) => {
     const pending = await makeTrip({ role: 'sato', status: 'pending' });
     expect((await (await as('sato')).patch(`/api/trips/${pending.id}`, { data: body() })).status()).toBe(200);
-    const approved = await makeTrip({ role: 'sato', status: 'approved', start: addDays(today(), 50), end: addDays(today(), 51) });
+    const approved = await makeTrip({ role: 'sato', status: 'approved', start: '2020-05-10', end: '2020-05-11' });
     expect((await (await as('sato')).patch(`/api/trips/${approved.id}`, { data: body() })).status()).toBe(409);
+  });
+
+  test('承認済みでも締め日を過ぎていなければ編集でき、承認待ちに戻って再承認される', async ({ as }) => {
+    const t = await makeTrip({ role: 'sato', status: 'approved', destination: '承認後の出張', start: addDays(today(), 20), end: addDays(today(), 22) });
+    const sato = await as('sato');
+    const data = body({ destination: '承認後の出張（更新）', start_date: addDays(today(), 20), end_date: addDays(today(), 21) });
+    expect((await sato.patch(`/api/trips/${t.id}`, { data })).status()).toBe(200);
+    expect(await db.business_trips.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({
+      destination: '承認後の出張（更新）', status: 'pending', reviewed_by_id: null, reviewed_at: null, review_comment: null,
+    });
+    expect((await (await as('admin')).post(`/api/trips/${t.id}/review`, { data: { action: 'approve' } })).status()).toBe(200);
+    expect(await db.business_trips.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({ status: 'approved' });
   });
 
   test('他人の出張は編集できない（403）', async ({ as }) => {
@@ -422,9 +434,9 @@ test.describe('出張申請（画面）', () => {
     await expect(page.getByRole('link', { name: '＋ この出張の経費を申請' })).toHaveAttribute('href', `/expenses?trip=${t.id}`);
   });
 
-  test('承認待ちは編集・取り下げ、承認済みは「出張を取り消す」だけが出る', async ({ page }) => {
+  test('承認待ちは編集・取り下げ、締め日後の承認済みは「出張を取り消す」だけが出る', async ({ page }) => {
     await makeTrip({ role: 'sato', status: 'pending', destination: '待ちの出張', start: addDays(today(), 10) });
-    await makeTrip({ role: 'sato', status: 'approved', destination: '済みの出張', start: addDays(today(), 30) });
+    await makeTrip({ role: 'sato', status: 'approved', destination: '済みの出張', start: '2020-05-10', end: '2020-05-11' });
     await page.goto('/trips');
     await page.getByRole('button', { name: /待ちの出張/ }).click();
     await expect(page.getByRole('button', { name: '編集', exact: true })).toBeVisible();
@@ -432,6 +444,24 @@ test.describe('出張申請（画面）', () => {
     await expect(page.getByRole('button', { name: '出張を取り消す' })).toHaveCount(0);
     await page.getByRole('button', { name: /済みの出張/ }).click();
     await expect(page.getByRole('button', { name: '出張を取り消す' })).toBeVisible();
+    await expect(page.getByRole('button', { name: '変更して再承認' })).toHaveCount(0);
+  });
+
+  test('締め日を過ぎていなければ、承認済みの出張を変更して再度承認を依頼できる', async ({ page, as }) => {
+    const t = await makeTrip({ role: 'sato', status: 'approved', destination: '承認後の出張', start: addDays(today(), 20), end: addDays(today(), 22) });
+    await page.goto('/trips');
+    await page.getByRole('button', { name: /承認後の出張/ }).click();
+    await expect(page.getByText(/締め日（.*）までは、内容を変更して再度承認を依頼できます/)).toBeVisible();
+    await page.getByRole('button', { name: '変更して再承認' }).click();
+    await expect(page.getByText('承認済みの出張申請です。保存すると承認待ちに戻り、再度承認が必要になります。')).toBeVisible();
+    await page.getByPlaceholder(/名古屋/).fill('承認後の出張（更新）');
+    await page.getByRole('button', { name: '変更を保存して再承認' }).click();
+    await expect(page.getByText('変更を保存しました。再度承認が必要です')).toBeVisible();
+    expect(await db.business_trips.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({
+      destination: '承認後の出張（更新）', status: 'pending', reviewed_by_id: null, reviewed_at: null, review_comment: null,
+    });
+    expect((await (await as('admin')).post(`/api/trips/${t.id}/review`, { data: { action: 'approve' } })).status()).toBe(200);
+    expect(await db.business_trips.findUniqueOrThrow({ where: { id: t.id } })).toMatchObject({ status: 'approved' });
   });
 
   test('出張を取り消すと「取消」になる', async ({ page }) => {

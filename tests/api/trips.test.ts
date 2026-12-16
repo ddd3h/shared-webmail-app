@@ -5,6 +5,7 @@ vi.mock('@/lib/db', () => ({
     business_trips: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn(), count: vi.fn(), delete: vi.fn() },
     trip_allowance_types: { findMany: vi.fn(), findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
     trip_allowance_lines: { deleteMany: vi.fn(), createMany: vi.fn(), count: vi.fn() },
+    pay_schedules: { findMany: vi.fn(), findUnique: vi.fn() },
     users: { count: vi.fn() },
     $transaction: vi.fn(async (ops: any) => (Array.isArray(ops) ? Promise.all(ops) : ops({}))),
   },
@@ -34,7 +35,7 @@ const actor = (role = 'user') => ({ id: 'u1', name: '田中', role, worker_type:
 const json = (b: object, method = 'POST') => new Request('http://x', { method, body: JSON.stringify(b) }) as any;
 const ctx = { params: Promise.resolve({ id: 't1' }) };
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
-const trip = (o: object = {}) => ({ id: 't1', user_id: 'u1', status: 'pending', start_date: d('2026-10-28'), end_date: d('2026-10-30'), ...o });
+const trip = (o: object = {}) => ({ id: 't1', user_id: 'u1', status: 'pending', start_date: d('2026-10-28'), end_date: d('2026-10-30'), user: { id: 'u1', name: '田中', worker_type: 'employee' }, ...o });
 const daily = { id: 'd1', name: '国内出張日当', kind: 'daily', unit: 'per_day', amount: 3000, is_active: true };
 const lodging = { id: 'a1', name: '宿泊手当', kind: 'addon', unit: 'per_night', amount: 2000, is_active: true };
 const body = (o: object = {}) => ({ destination: '名古屋', purpose: 'A社 システム導入', start_date: '2026-10-28', end_date: '2026-10-30', daily_type_id: 'd1', addon_type_ids: ['a1'], ...o });
@@ -44,6 +45,7 @@ beforeEach(() => {
   (prisma.$transaction as any).mockImplementation(async (ops: any) => (Array.isArray(ops) ? Promise.all(ops) : ops({})));
   (getActor as any).mockResolvedValue(actor());
   (prisma.business_trips.findMany as any).mockResolvedValue([]);
+  (prisma.pay_schedules.findMany as any).mockResolvedValue([]);
 });
 
 describe('出張申請', () => {
@@ -177,9 +179,22 @@ describe('承認', () => {
 });
 
 describe('編集・取り下げ・取消', () => {
-  it('本人は承認済みの出張を編集できない', async () => {
-    (prisma.business_trips.findUnique as any).mockResolvedValue(trip({ status: 'approved' }));
+  it('締め日を過ぎた承認済みの出張は編集できない', async () => {
+    (prisma.business_trips.findUnique as any).mockResolvedValue(trip({ status: 'approved', start_date: d('2020-05-10'), end_date: d('2020-05-11') }));
     expect((await patch(json(body(), 'PATCH'), ctx)).status).toBe(409);
+    expect(prisma.business_trips.update).not.toHaveBeenCalled();
+  });
+  it('承認済みでも締め日を過ぎていなければ編集でき、承認待ちに戻って再申請通知が飛ぶ', async () => {
+    (prisma.business_trips.findUnique as any).mockResolvedValue(trip({
+      status: 'approved', start_date: d('2030-01-01'), end_date: d('2030-01-03'), reviewed_by_id: 'admin', reviewed_at: new Date(), review_comment: 'OK',
+    }));
+    (prisma.trip_allowance_types.findMany as any).mockResolvedValue([daily, lodging]);
+    const res = await patch(json(body({ start_date: '2030-01-01', end_date: '2030-01-03', destination: '大阪' }), 'PATCH'), ctx);
+    expect(res.status).toBe(200);
+    expect((prisma.business_trips.update as any).mock.calls[0][0].data).toMatchObject({
+      destination: '大阪', status: 'pending', reviewed_by_id: null, reviewed_at: null, review_comment: null,
+    });
+    expect(notifyTripSubmitted).toHaveBeenCalledWith('t1', true);
   });
   it('他人の出張は編集できない', async () => {
     (prisma.business_trips.findUnique as any).mockResolvedValue(trip({ user_id: 'u2' }));

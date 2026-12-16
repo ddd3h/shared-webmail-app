@@ -1,6 +1,6 @@
 // Pure helpers for expense claims (no I/O so they are easy to test).
 import { isBonusTitle } from '@/lib/work';
-import { closingDate, periodOf, type PaySchedule } from '@/lib/pay-schedule';
+import { closingDateForDate, type PaySchedule } from '@/lib/pay-schedule';
 
 export const EXPENSE_CATEGORIES = ['交通費', '自家用車', '出張・宿泊費', '交際費', '会議費', '消耗品費', '通信費', '書籍・研修費', 'その他'] as const;
 /** The category whose amount is worked out from the distance (src/lib/mileage.ts), not typed in. */
@@ -41,7 +41,7 @@ export function isEditable(c: Pick<Claim, 'status'>) {
 }
 
 /** The closing date of the period an expense date belongs to (for deciding whether an approved claim may still be changed). */
-export const claimClosingDate = (expenseDate: string, schedule: PaySchedule) => closingDate(periodOf(expenseDate, schedule), schedule);
+export const claimClosingDate = (expenseDate: string, schedule: PaySchedule) => closingDateForDate(expenseDate, schedule);
 
 /**
  * May the claimant change this claim? Pending and rejected claims yes; an approved claim only until the closing date of
