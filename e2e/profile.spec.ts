@@ -38,17 +38,64 @@ test.describe('プロフィール: 個人情報と受取口座をここにまと
     expect(info).toMatchObject({ name: '管理者', is_admin: true, worker_type: '従業員' });
   });
 
-  test('画面は「個人情報と口座」「ログインとセキュリティ」「メール」の順にまとまり、個人情報の中に受取口座がある', async ({ page }) => {
+  test('画面はタブに分かれ、選んだ項目だけが表示される。URLのタブとディープリンクが効く', async ({ page }) => {
     await page.goto('/profile');
+    await expect(page.getByRole('tab', { name: '基本情報' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('region', { name: '個人情報' })).toBeVisible();
-    const titles = await page.locator('h2').filter({ hasText: /^(個人情報と口座|ログインとセキュリティ|メール)$/ }).allTextContents();
-    expect(titles).toEqual(['個人情報と口座', 'ログインとセキュリティ', 'メール']);
+    await expect(page.getByRole('region', { name: '受取口座' })).toHaveCount(0); // not on the basic tab
+    await expect(page.getByText('パスワード変更')).toHaveCount(0);
+
+    await page.getByRole('tab', { name: '口座・年末調整' }).click();
+    await expect(page).toHaveURL(/\/profile\?tab=money$/);
+    await expect(page.getByRole('tab', { name: '口座・年末調整' })).toHaveAttribute('aria-selected', 'true');
     const bank = page.getByRole('region', { name: '受取口座' });
     await expect(bank).toBeVisible();
-    // the order: personal info, then the account, then the security cards
+    await expect(page.getByText('パスワード変更')).toHaveCount(0);
     const y = async (name: string) => (await page.getByRole('region', { name }).boundingBox())!.y;
-    expect(await y('個人情報')).toBeLessThan(await y('受取口座'));
-    expect(await y('受取口座')).toBeLessThan((await page.getByRole('heading', { name: 'パスワード変更' }).boundingBox())!.y);
+    expect(await y('受取口座')).toBeLessThan(await y('年末調整'));
+
+    await page.getByRole('tab', { name: 'セキュリティ' }).click();
+    await expect(page.getByRole('heading', { name: 'パスワード変更' })).toBeVisible();
+    await expect(page.getByRole('region', { name: '受取口座' })).toHaveCount(0);
+
+    await page.getByRole('tab', { name: 'APIトークン' }).click();
+    await expect(page.getByRole('region', { name: 'APIトークン' })).toBeVisible();
+
+    await page.getByRole('tab', { name: '通知・アプリ' }).click();
+    await expect(page.getByLabel('プッシュ通知とアプリのインストール', { exact: true })).toBeVisible();
+    await expect(page.getByRole('tab', { name: '通知・アプリ' })).toHaveAttribute('aria-selected', 'true');
+
+    await page.getByRole('tab', { name: 'メール' }).click();
+    await expect(page.getByRole('region', { name: 'メールアカウント' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'メール署名' })).toBeVisible();
+
+    // legacy deep links open the tab and the card
+    await page.goto('/profile#bank');
+    await expect(page.getByRole('tab', { name: '口座・年末調整' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByPlaceholder('みずほ銀行')).toBeVisible();
+
+    // ?tab= stays after reload
+    await page.goto('/profile?tab=security');
+    await expect(page.getByRole('tab', { name: 'セキュリティ' })).toHaveAttribute('aria-selected', 'true');
+    await page.reload();
+    await expect(page.getByRole('tab', { name: 'セキュリティ' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'パスワード変更' })).toBeVisible();
+  });
+
+  test('タブはキーボードで移動でき、入力途中の内容はタブを切り替えても残る', async ({ page }) => {
+    await page.goto('/profile');
+    await page.getByRole('tab', { name: '基本情報' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('tab', { name: '口座・年末調整' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: '口座・年末調整' })).toBeFocused();
+    await page.keyboard.press('End');
+    await expect(page.getByRole('tab', { name: 'メール' })).toHaveAttribute('aria-selected', 'true');
+
+    const sig = page.locator('#profile-signature');
+    await sig.fill('一時的な署名');
+    await page.getByRole('tab', { name: '基本情報' }).click();
+    await page.getByRole('tab', { name: 'メール' }).click();
+    await expect(sig).toHaveValue('一時的な署名');
   });
 
   test('勤怠・給与には受取口座のタブはなく、給与明細に「プロフィール › 受取口座」へのリンクがある', async ({ page }) => {
@@ -57,6 +104,7 @@ test.describe('プロフィール: 個人情報と受取口座をここにまと
     await page.getByRole('button', { name: '給与明細', exact: true }).click();
     await page.getByRole('link', { name: 'プロフィール › 受取口座' }).click();
     await expect(page).toHaveURL(/\/profile#bank/);
+    await expect(page.getByRole('tab', { name: '口座・年末調整' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByPlaceholder('みずほ銀行')).toBeVisible();
   });
 

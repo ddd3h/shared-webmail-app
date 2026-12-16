@@ -19,7 +19,7 @@ export default function ApiDocsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <Link href="/profile" className="text-sm text-blue-600 hover:underline">← プロフィールに戻る</Link>
+        <Link href="/profile?tab=tokens" className="text-sm text-blue-600 hover:underline">← プロフィールに戻る</Link>
         <h1 className="mt-2 text-xl font-bold text-gray-900">APIドキュメント</h1>
         <p className="mt-1 text-sm text-gray-600">
           AIエージェントやスクリプトから、自分の代わりに許可したアクセス（スコープ）の操作だけを行うためのAPIです。プロフィールの「APIトークン」で発行した鍵を使います。
@@ -31,7 +31,7 @@ export default function ApiDocsPage() {
       <section className="card rounded-2xl space-y-3 p-5">
         <h2 className="font-semibold text-gray-900">はじめかた</h2>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-gray-700">
-          <li>プロフィール → ログインとセキュリティ → 「APIトークン」で、<strong>許可するアクセス</strong>（経費申請・出張申請）を1つ以上選び、名前を付けて発行します（直近の確認から時間が経っていればパスワードの入れ直しを求めます）。</li>
+          <li>プロフィールの「APIトークン」タブで、<strong>許可するアクセス</strong>（経費申請・出張申請）を1つ以上選び、名前を付けて発行します（直近の確認から時間が経っていればパスワードの入れ直しを求めます）。</li>
           <li>表示されたトークン（<code className="text-xs">swa_…</code>）は、その場で1回しか見られません。安全な場所に保存してください。許可するアクセスは、発行後にプロフィールの一覧の「アクセスを変更」から変更できます（有効なトークンのみ・有効期限は延びません）。</li>
           <li><code className="text-xs">Authorization: Bearer</code> に付けて、<code className="text-xs">/api/token/&lt;アクセス&gt;/…</code> を呼びます。</li>
         </ol>

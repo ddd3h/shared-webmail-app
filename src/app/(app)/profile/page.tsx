@@ -1,7 +1,7 @@
 'use client';
 import SecuritySection from '@/components/security/SecuritySection';
 import TwoFactorSection from '@/components/security/TwoFactorSection';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { startRegistration } from '@simplewebauthn/browser';
 import FoldCard from '@/components/mobile/FoldCard';
 import { canRegisterPasskey, needsPasskeyCleanup } from '@/lib/passkey-policy';
@@ -133,7 +133,7 @@ function MailboxSection() {
   }
 
   return (
-    <FoldCard title="メールアカウント" label="メールアカウント" className="card rounded-2xl p-5" bodyClass="space-y-4">
+    <FoldCard title="メールアカウント" label="メールアカウント" defaultOpen className="card rounded-2xl p-5" bodyClass="space-y-4">
       <div>
         <p className="text-xs text-gray-500 mt-0.5">割り当てられているメールアカウントの同期・接続テストができます</p>
       </div>
@@ -379,22 +379,38 @@ function PasskeySection() {
 }
 
 
-const GroupTitle = ({ title, description }: { title: string; description: string }) => (
-  <div className="flex items-start gap-2.5 px-1 pt-4">
-    <span aria-hidden className="mt-1 h-4 w-1 shrink-0 rounded-full bg-blue-500" />
-    <div>
-      <h2 className="text-sm font-bold tracking-wide text-gray-700">{title}</h2>
-      <p className="mt-0.5 text-xs text-gray-400">{description}</p>
-    </div>
-  </div>
+type ProfileTab = 'basic' | 'money' | 'security' | 'tokens' | 'notify' | 'mail';
+
+const Icon = ({ d }: { d: string }) => (
+  <svg aria-hidden className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d={d} />
+  </svg>
 );
 
-const PROFILE_GROUPS = [
-  { id: 'group-personal', label: '個人情報と口座' },
-  { id: 'group-security', label: 'ログインとセキュリティ' },
-  { id: 'group-notifications', label: '通知とアプリ' },
-  { id: 'group-mail', label: 'メール' },
+const PROFILE_TABS: { key: ProfileTab; label: string; short: string; description: string; icon: React.ReactNode }[] = [
+  { key: 'basic', label: '基本情報', short: '基本', description: '個人情報・自宅', icon: <Icon d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" /> },
+  { key: 'money', label: '口座・年末調整', short: '口座', description: '受取口座・年末調整', icon: <Icon d="M3 10h18M5 6h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2zm2 8h4" /> },
+  { key: 'security', label: 'セキュリティ', short: 'セキュリティ', description: 'パスワード・認証・端末', icon: <Icon d="M12 3l7 3v6c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V6l7-3zm0 6v4m0 0v4m0-4h4m-4 0H8" /> },
+  { key: 'tokens', label: 'APIトークン', short: 'API', description: '外部連携・APIドキュメント', icon: <Icon d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" /> },
+  { key: 'notify', label: '通知・アプリ', short: '通知', description: 'プッシュ通知・インストール', icon: <Icon d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0a3 3 0 11-6 0m6 0H9" /> },
+  { key: 'mail', label: 'メール', short: 'メール', description: 'メールアカウント・署名', icon: <Icon d="M3 8l9 6 9-6M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /> },
 ];
+
+const HASH_TAB: Record<string, ProfileTab> = {
+  '#bank': 'money', '#year-end': 'money', '#home': 'basic',
+  '#notifications': 'notify', '#api-tokens': 'tokens', '#api-token': 'tokens', '#tokens': 'tokens',
+  '#security': 'security', '#password': 'security', '#passkey': 'security', '#mfa': 'security',
+  '#mailbox': 'mail', '#signature': 'mail',
+  '#group-personal': 'basic', '#group-security': 'security', '#group-notifications': 'notify', '#group-mail': 'mail',
+};
+
+function tabFromLocation(): ProfileTab {
+  const hash = window.location.hash;
+  if (HASH_TAB[hash]) return HASH_TAB[hash];
+  const q = new URLSearchParams(window.location.search).get('tab');
+  if (q && PROFILE_TABS.some(t => t.key === q)) return q as ProfileTab;
+  return 'basic';
+}
 
 // ── Main page ────────────────────────────────────────────────────────────────
 export default function ProfilePage() {
@@ -405,6 +421,9 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [tab, setTab] = useState<ProfileTab>('basic');
+  const [visited, setVisited] = useState<ProfileTab[]>(['basic']);
+  const tabRefs = useRef<Partial<Record<ProfileTab, HTMLButtonElement | null>>>({});
 
   useEffect(() => {
     let alive = true;
@@ -427,6 +446,54 @@ export default function ProfilePage() {
     })();
     return () => { alive = false; };
   }, []);
+
+  // tab from ?tab=... or legacy deep links (#bank, #home, #notifications, #year-end ...)
+  useEffect(() => {
+    const applyFromLocation = () => {
+      const next = tabFromLocation();
+      setTab(next);
+      setVisited(cur => (cur.includes(next) ? cur : [...cur, next]));
+    };
+    applyFromLocation();
+    window.addEventListener('hashchange', applyFromLocation);
+    window.addEventListener('popstate', applyFromLocation);
+    return () => {
+      window.removeEventListener('hashchange', applyFromLocation);
+      window.removeEventListener('popstate', applyFromLocation);
+    };
+  }, []);
+
+  // after a deep link switches tab (and after loading), bring the target card into view
+  useEffect(() => {
+    if (loading) return;
+    const raw = window.location.hash.slice(1);
+    if (!raw) return;
+    const id = decodeURIComponent(raw);
+    const timer = requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }));
+    return () => cancelAnimationFrame(timer);
+  }, [loading, tab]);
+
+  function selectTab(next: ProfileTab) {
+    setTab(next);
+    setVisited(cur => (cur.includes(next) ? cur : [...cur, next]));
+    const url = new URL(window.location.href);
+    if (next === 'basic') url.searchParams.delete('tab'); else url.searchParams.set('tab', next);
+    url.hash = '';
+    window.history.replaceState(null, '', url.pathname + url.search);
+  }
+
+  function onTabKeyDown(e: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    if (!['ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    let nextIndex = index;
+    if (e.key === 'Home') nextIndex = 0;
+    else if (e.key === 'End') nextIndex = PROFILE_TABS.length - 1;
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') nextIndex = (index + 1) % PROFILE_TABS.length;
+    else nextIndex = (index - 1 + PROFILE_TABS.length) % PROFILE_TABS.length;
+    const next = PROFILE_TABS[nextIndex].key;
+    selectTab(next);
+    requestAnimationFrame(() => tabRefs.current[next]?.focus());
+  }
 
   async function saveSig() {
     setSaving(true);
@@ -454,17 +521,18 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4" aria-busy="true" aria-label="プロフィールを読み込み中">
+      <div className="mx-auto max-w-5xl space-y-4" aria-busy="true" aria-label="プロフィールを読み込み中">
         <div className="h-40 animate-pulse rounded-2xl border border-gray-200 bg-white" />
-        <div className="flex gap-2"><div className="h-7 w-28 animate-pulse rounded-full bg-gray-200" /><div className="h-7 w-32 animate-pulse rounded-full bg-gray-200" /><div className="h-7 w-24 animate-pulse rounded-full bg-gray-200" /></div>
-        <div className="h-56 animate-pulse rounded-2xl border border-gray-200 bg-white" />
-        <div className="h-32 animate-pulse rounded-2xl border border-gray-200 bg-white" />
+        <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+          <div className="grid grid-cols-2 gap-2 lg:grid-cols-1"><div className="h-14 animate-pulse rounded-xl bg-gray-200" /><div className="h-14 animate-pulse rounded-xl bg-gray-200" /><div className="h-14 animate-pulse rounded-xl bg-gray-200" /></div>
+          <div className="h-64 animate-pulse rounded-2xl border border-gray-200 bg-white" />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-5">
       {msg && (
         <div role="status" className={`fixed inset-x-4 top-4 z-50 rounded-xl px-4 py-3 text-sm font-medium shadow-lg sm:inset-x-auto sm:right-4 ${msg.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
           {msg.text}
@@ -472,103 +540,166 @@ export default function ProfilePage() {
       )}
 
       <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs">
-        <div className="relative h-24 bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-500">
+        <div className="relative h-16 bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-500 sm:h-24">
           <div aria-hidden className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10" />
           <div aria-hidden className="absolute right-20 top-6 h-16 w-16 rounded-full bg-white/10" />
         </div>
-        <div className="px-5 pb-5">
-          <div className="flex flex-wrap items-end gap-4">
-            <div className="relative -mt-8 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-blue-50 text-2xl font-bold text-blue-700 shadow-sm">
+        <div className="px-4 pb-4 sm:px-5 sm:pb-5">
+          <div className="flex flex-wrap items-end gap-3 sm:gap-4">
+            <div className="relative -mt-7 flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-blue-50 text-2xl font-bold text-blue-700 shadow-sm sm:-mt-8 sm:h-16 sm:w-16">
               <span aria-hidden>{(name || '?').slice(0, 1).toUpperCase()}</span>
               {email && <img src={`/api/user/avatar?u=${encodeURIComponent(email)}`} alt="" className="absolute inset-0 h-full w-full object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />}
             </div>
             <div className="min-w-0 flex-1 pb-1">
-              <h1 className="text-xl font-bold text-gray-900">プロフィール設定</h1>
+              <h1 className="text-lg font-bold text-gray-900 sm:text-xl">プロフィール設定</h1>
               <p className="mt-0.5 truncate text-sm text-gray-500">
                 {name || 'アカウント'}{email ? ` ・ ${email}` : ''}
               </p>
             </div>
+            <span className="mb-1 hidden rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600 sm:inline-flex">アカウント設定</span>
           </div>
-          <p className="mt-3 text-xs leading-relaxed text-gray-500">
-            個人情報・セキュリティ・通知・メールの設定をまとめて管理できます。変更内容は各カードの操作で確定します。
+          <p className="mt-2 text-xs leading-relaxed text-gray-500">
+            項目ごとに設定を分けています。変更内容は各カードの操作で確定します。
           </p>
         </div>
       </div>
 
-      <nav aria-label="プロフィールの項目" className="flex flex-wrap gap-2 px-0.5 pb-1">
-        {PROFILE_GROUPS.map(g => (
-          <a key={g.id} href={`#${g.id}`} className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full border border-gray-200 bg-white px-3.5 py-2 text-xs font-medium text-gray-600 transition-colors hover:border-blue-300 hover:text-blue-700 focus:outline-hidden focus:ring-2 focus:ring-blue-500">
-            {g.label}
-          </a>
-        ))}
-      </nav>
-
-      <section id="group-personal" className="scroll-mt-20 space-y-3">
-        <GroupTitle title="個人情報と口座" description="会社に登録されている情報、住所、受取口座、年末調整" />
-        <PersonalInfoSection />
-        <HomeAddressSection />
-        <BankAccountSection />
-        <YearEndSection />
-      </section>
-
-      <section id="group-security" className="scroll-mt-20 space-y-3">
-        <GroupTitle title="ログインとセキュリティ" description="パスワード・パスキー・2段階認証・端末・APIトークン" />
-        <PasswordSection />
-        <PasskeySection />
-        <TwoFactorSection />
-        <SecuritySection />
-        <ApiTokenSection />
-      </section>
-
-      <section id="group-notifications" className="scroll-mt-20 space-y-3">
-        <GroupTitle title="通知とアプリ" description="プッシュ通知とホーム画面へのインストール" />
-        <PushSettingsSection />
-      </section>
-
-      <section id="group-mail" className="scroll-mt-20 space-y-3">
-        <GroupTitle title="メール" description="割り当てられたメールアカウントと署名" />
-        <MailboxSection />
-
-        {/* Signature */}
-        <FoldCard title="メール署名" label="メール署名" className="card rounded-2xl p-5" bodyClass="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs text-gray-500 mt-0.5">返信フォームを開いたとき、本文末尾に自動で挿入されます</p>
-          </div>
-          {isDirty && (
-            <span className="text-xs text-amber-600 bg-amber-50 px-2 py-1 rounded-sm">未保存の変更</span>
-          )}
-        </div>
-        <div>
-          <label htmlFor="profile-signature" className="sr-only">メール署名</label>
-          <textarea
-            id="profile-signature"
-            className="input resize-y font-mono text-sm"
-            rows={5}
-            value={signature}
-            onChange={e => setSignature(e.target.value)}
-            placeholder={`${name}\n${email}`}
-          />
-        </div>
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-gray-400">プレーンテキスト形式</p>
-          <div className="flex gap-2">
-            <button onClick={() => setSignature(savedSignature)} disabled={!isDirty} className="btn btn-secondary btn-sm">リセット</button>
-            <button onClick={saveSig} disabled={saving || !isDirty} className="btn btn-primary btn-sm">
-              {saving ? '保存中…' : '署名を保存'}
-            </button>
+      <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
+        <div className="lg:sticky lg:top-20">
+          <div role="tablist" aria-label="プロフィールの項目" className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+            {PROFILE_TABS.map((t, i) => {
+              const active = tab === t.key;
+              return (
+                <button
+                  key={t.key}
+                  ref={el => { tabRefs.current[t.key] = el; }}
+                  type="button"
+                  role="tab"
+                  id={`profile-tab-${t.key}`}
+                  aria-selected={active}
+                  aria-controls={`profile-panel-${t.key}`}
+                  aria-label={t.label}
+                  aria-describedby={`profile-tab-desc-${t.key}`}
+                  tabIndex={active ? 0 : -1}
+                  onClick={() => selectTab(t.key)}
+                  onKeyDown={e => onTabKeyDown(e, i)}
+                  className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 lg:gap-3 ${active ? 'border-blue-200 bg-blue-50 text-blue-900 shadow-xs' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50'}`}
+                >
+                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'}`}>{t.icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium leading-tight">
+                      <span className="lg:hidden">{t.short}</span>
+                      <span className="hidden lg:inline">{t.label}</span>
+                    </span>
+                    <span id={`profile-tab-desc-${t.key}`} className="mt-0.5 hidden text-[11px] leading-tight text-gray-500 lg:block">{t.description}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
-        {signature && (
-          <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-            <p className="text-xs text-gray-400 mb-2">プレビュー</p>
-            <div className="border-t border-gray-300 pt-2">
-              <pre className="text-xs text-gray-600 font-sans whitespace-pre-wrap">{signature}</pre>
-            </div>
-          </div>
-        )}
-        </FoldCard>
-      </section>
+
+        <div className="min-w-0">
+          {PROFILE_TABS.map(t => (
+            <section
+              key={t.key}
+              role="tabpanel"
+              id={`profile-panel-${t.key}`}
+              aria-labelledby={`profile-tab-${t.key}`}
+              hidden={tab !== t.key}
+              tabIndex={tab === t.key ? 0 : undefined}
+              className={`${tab === t.key ? 'tab-fade' : ''} min-w-0 space-y-3 rounded-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2`}
+            >
+              {visited.includes(t.key) && (
+                <>
+                  <div className="flex items-start gap-2.5 px-1">
+                    <span aria-hidden className="mt-1 h-4 w-1 shrink-0 rounded-full bg-blue-500" />
+                    <div>
+                      <h2 className="text-sm font-bold tracking-wide text-gray-700">{t.label}</h2>
+                      <p className="mt-0.5 text-xs text-gray-400">{t.description}</p>
+                    </div>
+                  </div>
+
+                  {t.key === 'basic' && (
+                    <>
+                      <PersonalInfoSection />
+                      <HomeAddressSection />
+                    </>
+                  )}
+
+                  {t.key === 'money' && (
+                    <>
+                      <BankAccountSection />
+                      <YearEndSection />
+                    </>
+                  )}
+
+                  {t.key === 'security' && (
+                    <>
+                      <div className="pt-1 text-[11px] font-semibold tracking-wide text-gray-400">ログイン方法</div>
+                      <PasswordSection />
+                      <PasskeySection />
+                      <TwoFactorSection />
+                      <div className="pt-1 text-[11px] font-semibold tracking-wide text-gray-400">端末と履歴</div>
+                      <SecuritySection />
+                    </>
+                  )}
+
+                  {t.key === 'tokens' && <ApiTokenSection />}
+
+                  {t.key === 'notify' && <PushSettingsSection />}
+
+                  {t.key === 'mail' && (
+                    <>
+                      <MailboxSection />
+
+              {/* Signature */}
+              <FoldCard title="メール署名" label="メール署名" className="card rounded-2xl p-5" bodyClass="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs text-gray-500 mt-0.5">返信フォームを開いたとき、本文末尾に自動で挿入されます</p>
+                  </div>
+                  {isDirty && (
+                    <span className="text-xs text-amber-600 bg-amber-50 px-2 py-1 rounded-sm">未保存の変更</span>
+                  )}
+                </div>
+                <div>
+                  <label htmlFor="profile-signature" className="sr-only">メール署名</label>
+                  <textarea
+                    id="profile-signature"
+                    className="input resize-y font-mono text-sm"
+                    rows={5}
+                    value={signature}
+                    onChange={e => setSignature(e.target.value)}
+                    placeholder={`${name}\n${email}`}
+                  />
+                </div>
+                <div className="flex items-center justify-between">
+                  <p className="text-xs text-gray-400">プレーンテキスト形式</p>
+                  <div className="flex gap-2">
+                    <button onClick={() => setSignature(savedSignature)} disabled={!isDirty} className="btn btn-secondary btn-sm">リセット</button>
+                    <button onClick={saveSig} disabled={saving || !isDirty} className="btn btn-primary btn-sm">
+                      {saving ? '保存中…' : '署名を保存'}
+                    </button>
+                  </div>
+                </div>
+                {signature && (
+                  <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
+                    <p className="text-xs text-gray-400 mb-2">プレビュー</p>
+                    <div className="border-t border-gray-300 pt-2">
+                      <pre className="text-xs text-gray-600 font-sans whitespace-pre-wrap">{signature}</pre>
+                    </div>
+                  </div>
+                )}
+              </FoldCard>
+                    </>
+                  )}
+                </>
+              )}
+            </section>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }

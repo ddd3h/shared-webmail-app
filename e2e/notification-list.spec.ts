@@ -125,6 +125,7 @@ test.describe('通知の画面', () => {
     await expect(page.getByText('プッシュ通知とアプリのインストール')).toBeHidden();
     await page.getByRole('link', { name: '通知の設定' }).click();
     await expect(page).toHaveURL(/\/profile#notifications/);
+    await expect(page.getByRole('tab', { name: '通知・アプリ' })).toHaveAttribute('aria-selected', 'true');
     const section = page.getByLabel('プッシュ通知とアプリのインストール', { exact: true });
     await expect(section).toBeVisible();
     await expect(section.getByText(/ホーム画面|プッシュ通知|このブラウザ/).first()).toBeVisible();

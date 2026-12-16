@@ -212,7 +212,7 @@ export default function PushSettingsSection() {
   const iosTooOld = iosVersion !== null && iosVersion < 16;
 
   return (
-    <FoldCard id="notifications" title="プッシュ通知とアプリのインストール" label="プッシュ通知とアプリのインストール" className="card rounded-2xl p-5" bodyClass="space-y-4">
+    <FoldCard id="notifications" title="プッシュ通知とアプリのインストール" label="プッシュ通知とアプリのインストール" defaultOpen className="card rounded-2xl p-5" bodyClass="space-y-4">
       {message && (
         <div role={message.type === 'error' ? 'alert' : 'status'} aria-live="polite" className={`p-4 rounded-xl text-sm flex items-start gap-3 ${
           message.type === 'success'

@@ -14,9 +14,12 @@ test.describe('スマホ', () => {
   });
   test.describe('一般ユーザー', () => {
     test.use({ storageState: AUTH.sato });
-    test('プロフィールのセキュリティ欄が横にはみ出さない', async ({ page }) => {
+    test('プロフィールのタブとセキュリティ欄が横にはみ出さない', async ({ page }) => {
       await page.goto('/profile');
-      await expect(page.getByLabel('セキュリティ', { exact: true })).toBeVisible();
+      await expect(page.getByRole('tablist', { name: 'プロフィールの項目' })).toBeVisible();
+      expect(await hasHorizontalOverflow(page)).toBe(false);
+      await page.getByRole('tab', { name: 'セキュリティ' }).click();
+      await expect(page.getByRole('region', { name: 'セキュリティ' })).toBeVisible();
       await page.waitForTimeout(500);
       expect(await hasHorizontalOverflow(page)).toBe(false);
     });

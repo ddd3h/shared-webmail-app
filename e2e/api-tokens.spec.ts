@@ -447,8 +447,8 @@ test.describe('APIトークン', () => {
     try {
       const page = await ctx.newPage();
       await page.goto('/profile');
-      // FoldCard: open it only when it starts folded (a click on an open one would fold it)
-      if (!(await page.getByLabel('名前').isVisible())) await page.getByText('APIトークン', { exact: true }).click();
+      await page.getByRole('tab', { name: 'APIトークン' }).click();
+      await expect(page.getByRole('region', { name: 'APIトークン' })).toBeVisible();
       await page.getByRole('checkbox', { name: '経費申請' }).check();
       await page.getByRole('checkbox', { name: '出張申請' }).check();
       await page.getByLabel('名前').fill('画面から');
@@ -487,6 +487,7 @@ test.describe('APIトークン', () => {
     try {
       const page = await ctx.newPage();
       await page.goto('/profile');
+      await page.getByRole('tab', { name: 'APIトークン' }).click();
       await page.getByRole('link', { name: 'APIドキュメントを開く' }).click();
       await expect(page).toHaveURL(/\/profile\/api-docs$/);
       await expect(page.getByRole('heading', { name: 'APIドキュメント' })).toBeVisible();
@@ -501,7 +502,8 @@ test.describe('APIトークン', () => {
       expect(md).toContain('### POST /api/token/trips/:id/review');
       expect(md).not.toMatch(/swa_[A-Za-z0-9_-]{10,}/);
       await page.getByRole('link', { name: '← プロフィールに戻る' }).click();
-      await expect(page).toHaveURL(/\/profile$/);
+      await expect(page).toHaveURL(/\/profile\?tab=tokens$/);
+      await expect(page.getByRole('tab', { name: 'APIトークン' })).toHaveAttribute('aria-selected', 'true');
     } finally {
       await ctx.close();
     }

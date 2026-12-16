@@ -49,7 +49,7 @@ export default function BankAccountSection() {
 
   const badge = saved ? (saved.verified ? '経理確認済' : '確認待ち') : '未登録';
   return (
-    <FoldCard id="bank" title="受取口座" label="受取口座" badge={loaded ? badge : undefined} className="card rounded-2xl p-5" bodyClass="space-y-3">
+    <FoldCard id="bank" title="受取口座" label="受取口座" badge={loaded ? badge : undefined} defaultOpen className="card rounded-2xl p-5" bodyClass="space-y-3">
       {!loaded ? <p className="text-sm text-gray-400">読み込み中…</p> : (
         <>
           <div className="flex flex-wrap items-center gap-2">

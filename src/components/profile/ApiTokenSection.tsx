@@ -188,6 +188,7 @@ export default function ApiTokenSection() {
     <FoldCard
       title="APIトークン"
       label="APIトークン"
+      defaultOpen
       className="card rounded-2xl p-5"
       bodyClass="space-y-4"
       action={

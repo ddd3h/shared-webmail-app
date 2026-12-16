@@ -72,8 +72,11 @@ test.describe('スマホ: 長い画面は項目ごとに折りたたむ', () => 
     await expect(field).toHaveValue('321'); // what was typed is kept while folded
   });
 
-  test('プロフィール: 項目ごとに折りたたまれ、パスワード変更を開ける', async ({ page }) => {
+  test('プロフィール: タブで項目を選び、項目ごとに折りたたまれ、パスワード変更を開ける', async ({ page }) => {
     await page.goto('/profile');
+    await expect(page.getByRole('tablist', { name: 'プロフィールの項目' })).toBeVisible();
+    expect(await hasHorizontalOverflow(page)).toBe(false);
+    await page.getByRole('tab', { name: 'セキュリティ' }).click();
     const pw = page.getByRole('button', { name: /パスワード変更/ });
     await expect(pw).toHaveAttribute('aria-expanded', 'false');
     await pw.click();

@@ -671,6 +671,7 @@ test.describe('画面', () => {
     await page.click('button[type=submit]');
     await expect(page).toHaveURL(/\/threads/);
     await page.goto('/profile');
+    await page.getByRole('tab', { name: 'セキュリティ' }).click();
     const section = page.getByLabel('セキュリティ', { exact: true });
     await expect(section.getByText('この端末')).toBeVisible();
     await expect(section.getByText('Safari（iOS）').first()).toBeVisible();

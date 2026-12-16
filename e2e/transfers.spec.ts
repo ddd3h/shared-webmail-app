@@ -568,6 +568,7 @@ test.describe('画面', () => {
 
     test('プロフィールの「受取口座」から口座を登録でき、カナ以外はエラーになる', async ({ page }) => {
       await page.goto('/profile#bank');
+      await expect(page.getByRole('tab', { name: '口座・年末調整' })).toHaveAttribute('aria-selected', 'true');
       await page.getByPlaceholder('みずほ銀行').fill('みずほ銀行');
       await page.getByPlaceholder('0001').fill('0001');
       await page.getByPlaceholder('新宿支店').fill('新宿支店');
@@ -581,6 +582,7 @@ test.describe('画面', () => {
       await expect(page.getByText('保存しました')).toBeVisible();
       await expect(page.getByText('確認待ち').locator('visible=true').first()).toBeVisible();
       await page.goto('/profile#bank');
+      await expect(page.getByRole('tab', { name: '口座・年末調整' })).toHaveAttribute('aria-selected', 'true');
       await expect(page.getByPlaceholder('1234567')).toHaveValue('1234567');
     });
   });

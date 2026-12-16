@@ -485,6 +485,7 @@ test.describe('画面', () => {
     await page.getByRole('button', { name: '確認する' }).click();
     await expect(page).toHaveURL(/\/threads/);
     await page.goto('/profile');
+    await page.getByRole('tab', { name: 'セキュリティ' }).click();
     const section = page.getByLabel('2段階認証', { exact: true });
     await expect(section.getByText('有効', { exact: true })).toBeVisible();
     await expect(section.getByText('回復コードの残り 10 個')).toBeVisible();

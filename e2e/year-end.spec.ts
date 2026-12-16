@@ -179,7 +179,7 @@ test.describe('年末調整（画面）', () => {
     const ctx = await browser.newContext({ storageState: AUTH.sato, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
     const page = await ctx.newPage();
     await page.goto('/profile');
-    await page.getByRole('button', { name: /^年末調整/ }).first().click();
+    await page.getByRole('tab', { name: '口座・年末調整' }).click();
     const card = page.getByRole('region', { name: '年末調整' });
     await expect(card.getByTestId('year-end-status')).toHaveText('未入力');
     await expect(card.getByRole('button', { name: '提出する' })).toBeDisabled();
@@ -210,7 +210,7 @@ test.describe('年末調整（画面）', () => {
 
     // reloading shows what was saved
     await page.reload();
-    await page.getByRole('button', { name: /^年末調整/ }).first().click();
+    await expect(page.getByRole('tab', { name: '口座・年末調整' })).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#ye-sp-name')).toHaveValue('佐藤花子');
     await expect(page.locator('#ye-life')).toHaveValue('60000');
     await ctx.close();
@@ -220,7 +220,7 @@ test.describe('年末調整（画面）', () => {
     const ctx = await browser.newContext({ storageState: AUTH.sato, locale: 'ja-JP' });
     const page = await ctx.newPage();
     await page.goto('/profile');
-    await page.getByRole('button', { name: /^年末調整/ }).first().click();
+    await page.getByRole('tab', { name: '口座・年末調整' }).click();
     const card = page.getByRole('region', { name: '年末調整' });
     await card.getByLabel('配偶者がいる').check();
     await card.getByRole('button', { name: '下書きを保存' }).click();
@@ -235,6 +235,8 @@ test.describe('年末調整（画面）', () => {
     const page = await ctx.newPage();
     await page.goto('/profile');
     await expect(page.getByRole('region', { name: '個人情報' })).toBeVisible();
+    await page.getByRole('tab', { name: '口座・年末調整' }).click();
+    await expect(page.getByRole('region', { name: '受取口座' })).toBeVisible();
     await expect(page.getByRole('region', { name: '年末調整' })).toHaveCount(0);
     await ctx.close();
   });
