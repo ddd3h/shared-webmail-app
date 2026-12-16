@@ -15,8 +15,10 @@ const ERRORS: Record<string, string> = {
   invalid_allowed_ips: '接続元の書き方が正しくありません（例: 203.0.113.5、203.0.113.0/24）。10件までです。',
   invalid_scopes: '許可するアクセスを1つ以上選んでください。',
   invalid_body: '名前を入れてください（50文字まで）。許可するアクセスも1つ以上選んでください。',
-  reauth_required: 'アプリの自動ログインでは発行できません。パスワードまたはパスキーでログインし直してから発行してください。',
-  recent_login_required: 'パスワードの確認が必要です。確認できなかったため発行できませんでした。',
+  reauth_required: 'アプリの自動ログインでは発行・変更できません。パスワードまたはパスキーでログインし直してから操作してください。',
+  recent_login_required: 'パスワードの確認が必要です。確認できなかったため操作を完了できませんでした。',
+  not_found: 'トークンが見つかりませんでした。一覧を読み込み直してください。',
+  not_active: '失効・取り消し済みのトークンは変更できません。',
 };
 const day = (s: string) => new Date(s).toLocaleDateString('ja-JP');
 const STATUS_LABEL: Record<Item['status'], string> = { active: '有効', expired: '失効', revoked: '取り消し済み' };
@@ -25,6 +27,36 @@ const STATUS_STYLE: Record<Item['status'], string> = {
   expired: 'bg-amber-50 text-amber-700 border-amber-200',
   revoked: 'bg-gray-100 text-gray-500 border-gray-200',
 };
+
+function ScopePicker({ selected, onToggle, idPrefix, groupLabel = '許可するアクセス', disabled = false }: {
+  selected: ApiTokenScope[]; onToggle: (scope: ApiTokenScope) => void; idPrefix: string; groupLabel?: string; disabled?: boolean;
+}) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label={groupLabel}>
+      {API_TOKEN_SCOPE_LIST.map(s => {
+        const checked = selected.includes(s.scope);
+        return (
+          <label key={s.scope}
+            className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${checked ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200 bg-white hover:border-gray-300'} ${disabled ? 'opacity-60' : ''}`}>
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              checked={checked}
+              disabled={disabled}
+              onChange={() => onToggle(s.scope)}
+              aria-label={s.label}
+              aria-describedby={`${idPrefix}-${s.scope}`}
+            />
+            <span className="min-w-0">
+              <span className="block text-sm font-medium text-gray-900">{s.label}</span>
+              <span id={`${idPrefix}-${s.scope}`} className="block text-[11px] leading-relaxed text-gray-500">{s.description}</span>
+            </span>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function ApiTokenSection() {
   const [items, setItems] = useState<Item[]>([]);
@@ -37,6 +69,11 @@ export default function ApiTokenSection() {
   const [issued, setIssued] = useState<Issued | null>(null);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editScopes, setEditScopes] = useState<ApiTokenScope[]>([]);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -109,6 +146,40 @@ export default function ApiTokenSection() {
     }
   }
 
+  function startEdit(t: Item) {
+    setEditingId(t.id); setEditScopes([...t.scopes]); setEditError(null); setNotice(null);
+  }
+
+  function cancelEdit() {
+    if (editBusy) return;
+    setEditingId(null); setEditError(null);
+  }
+
+  function toggleEditScope(scope: ApiTokenScope) {
+    setEditScopes(cur => (cur.includes(scope) ? cur.filter(s => s !== scope) : [...cur, scope]));
+  }
+
+  async function saveEdit(t: Item) {
+    setEditError(null);
+    if (editScopes.length === 0) { setEditError('許可するアクセスを1つ以上選んでください。'); return; }
+    setEditBusy(true);
+    try {
+      const res = await fetch(`/api/profile/api-tokens/${t.id}`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scopes: editScopes }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { setEditError(ERRORS[d.error] ?? '変更できませんでした。時間をおいてもう一度お試しください'); return; }
+      setEditingId(null);
+      setNotice(`「${t.name}」の許可するアクセスを変更しました`);
+      await load();
+    } catch {
+      setEditError('変更できませんでした（通信エラー）。接続を確認してもう一度お試しください');
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
   const exampleScope = issued?.scopes[0] ?? scopes[0] ?? 'expenses';
   const activeCount = items.filter(t => t.status === 'active').length;
@@ -128,36 +199,15 @@ export default function ApiTokenSection() {
     >
       <div className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3">
         <p className="text-xs leading-relaxed text-blue-900">
-          AIエージェントやスクリプトから、本人として操作するための鍵です。発行時に <strong>許可するアクセス</strong> を選び、選んだAPIだけを呼べるようにします。1週間使わないと自動で失効します。
+          AIエージェントやスクリプトから、本人として操作するための鍵です。発行時に <strong>許可するアクセス</strong> を選び、選んだAPIだけを呼べるようにします。発行後も「アクセスを変更」から変更できます。1週間使わないと自動で失効します。
         </p>
       </div>
 
       <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50/70 p-4">
         <div>
           <p className="label mb-1.5">許可するアクセス <span className="text-xs font-normal text-gray-500">（1つ以上）</span></p>
-          <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="許可するアクセス">
-            {API_TOKEN_SCOPE_LIST.map(s => {
-              const checked = scopes.includes(s.scope);
-              return (
-                <label key={s.scope}
-                  className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${checked ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200 bg-white hover:border-gray-300'}`}>
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-                    checked={checked}
-                    onChange={() => toggleScope(s.scope)}
-                    aria-label={s.label}
-                    aria-describedby={`api-scope-desc-${s.scope}`}
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-gray-900">{s.label}</span>
-                    <span id={`api-scope-desc-${s.scope}`} className="block text-[11px] leading-relaxed text-gray-500">{s.description}</span>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-          <p className="mt-1.5 text-[11px] text-gray-500">複数選ぶと、1本のトークンで両方のAPIを利用できます。選ばなかったAPIにはアクセスできません。</p>
+          <ScopePicker selected={scopes} onToggle={toggleScope} idPrefix="api-token-new" />
+          <p className="mt-1.5 text-[11px] text-gray-500">複数選ぶと、1本のトークンで両方のAPIを利用できます。選ばなかったAPIにはアクセスできません。発行後も変更できます。</p>
         </div>
         <div>
           <label className="label" htmlFor="api-token-name">名前</label>
@@ -194,6 +244,7 @@ export default function ApiTokenSection() {
         <h3 className="text-sm font-semibold text-gray-900">発行済みのトークン</h3>
         {!loading && !loadError && <span className="text-xs text-gray-500">有効 {activeCount}本 / 5本</span>}
       </div>
+      {notice && <p role="status" aria-live="polite" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{notice}</p>}
       {loading ? (
         <p className="text-sm text-gray-400">読み込み中…</p>
       ) : loadError ? (
@@ -217,21 +268,45 @@ export default function ApiTokenSection() {
                 </div>
                 <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLE[t.status]}`}>{STATUS_LABEL[t.status]}</span>
               </div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {t.scopes.map(s => (
-                  <span key={s} className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">{API_TOKEN_SCOPES[s]?.label ?? s}</span>
-                ))}
-              </div>
-              <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-gray-500 sm:grid-cols-4">
-                <div><dt className="text-gray-400">作成日</dt><dd>{day(t.created_at)}</dd></div>
-                <div><dt className="text-gray-400">最終使用</dt><dd>{t.last_used_at ? day(t.last_used_at) : 'なし'}</dd></div>
-                <div><dt className="text-gray-400">有効期限</dt><dd>{day(t.expires_at)}</dd></div>
-                <div><dt className="text-gray-400">接続元</dt><dd className="break-all">{t.allowed_ips.length > 0 ? t.allowed_ips.join(', ') : 'どこからでも'}</dd></div>
-              </dl>
-              {t.status === 'active' && (
-                <div className="mt-2.5 flex justify-end border-t border-gray-100 pt-2.5">
-                  <button onClick={() => revoke(t.id)} className="btn btn-secondary btn-sm">取り消す</button>
+              {editingId === t.id ? (
+                <div className="mt-2.5 space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3">
+                  <p className="text-xs font-semibold text-blue-900">許可するアクセスを変更</p>
+                  <ScopePicker
+                    selected={editScopes}
+                    onToggle={toggleEditScope}
+                    idPrefix={`api-token-edit-${t.id}`}
+                    groupLabel={`${t.name}の許可するアクセス`}
+                    disabled={editBusy}
+                  />
+                  <p className="text-[11px] text-gray-500">変更はすぐに反映されます。トークン本体と有効期限は変わりません。</p>
+                  {editError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{editError}</p>}
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button type="button" onClick={cancelEdit} disabled={editBusy} className="btn btn-secondary btn-sm">キャンセル</button>
+                    <button type="button" onClick={() => saveEdit(t)} disabled={editBusy || editScopes.length === 0} className="btn btn-primary btn-sm">
+                      {editBusy ? '変更中…' : '変更を保存'}
+                    </button>
+                  </div>
                 </div>
+              ) : (
+                <>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {t.scopes.map(s => (
+                      <span key={s} className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700">{API_TOKEN_SCOPES[s]?.label ?? s}</span>
+                    ))}
+                  </div>
+                  <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-gray-500 sm:grid-cols-4">
+                    <div><dt className="text-gray-400">作成日</dt><dd>{day(t.created_at)}</dd></div>
+                    <div><dt className="text-gray-400">最終使用</dt><dd>{t.last_used_at ? day(t.last_used_at) : 'なし'}</dd></div>
+                    <div><dt className="text-gray-400">有効期限</dt><dd>{day(t.expires_at)}</dd></div>
+                    <div><dt className="text-gray-400">接続元</dt><dd className="break-all">{t.allowed_ips.length > 0 ? t.allowed_ips.join(', ') : 'どこからでも'}</dd></div>
+                  </dl>
+                  {t.status === 'active' && (
+                    <div className="mt-2.5 flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-2.5">
+                      <button type="button" onClick={() => startEdit(t)} disabled={editingId !== null || editBusy} className="btn btn-secondary btn-sm">アクセスを変更</button>
+                      <button type="button" onClick={() => revoke(t.id)} disabled={editingId !== null || editBusy} className="btn btn-secondary btn-sm">取り消す</button>
+                    </div>
+                  )}
+                </>
               )}
             </li>
           ))}
