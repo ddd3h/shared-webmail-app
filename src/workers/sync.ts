@@ -3,6 +3,8 @@ import { queues } from '@/lib/queue';
 import { prisma } from '@/lib/db';
 import { decrypt } from '@/lib/crypto';
 import { findOrCreateThread, ParsedMessage } from '@/lib/threading';
+import { bulkFromHeaders } from '@/lib/importance';
+import { scoreThreadImportanceSafe } from '@/lib/importance-server';
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
 import { APP_ROOT } from '@/lib/app-root';
@@ -97,7 +99,8 @@ async function main() {
                 sent_at: pm.date,
                 received_at: date,
                 raw_headers: null,
-                has_attachments: pm.hasAttachments
+                has_attachments: pm.hasAttachments,
+                is_bulk: bulkFromHeaders(parsed?.headers)
               }
             });
             // Save attachments (local fs) if present
@@ -117,6 +120,8 @@ async function main() {
               }
             }
             await prisma.threads.update({ where: { id: threadId }, data: { last_message_at: pm.date, last_received_at: pm.date, unread_count: { increment: 1 } } });
+            // 重要度モード: the newest incoming mail decides the thread's tier (docs/37_mail_importance.md)
+            await scoreThreadImportanceSafe(threadId);
             // Notify assigned user on team mailbox
             if (mb.type === 'team') {
               const thread = await prisma.threads.findUnique({ where: { id: threadId } });

@@ -31,3 +31,15 @@ describe('buildThreadsWhere: 検索の語', () => {
     expect(w).toContain('"from_name":{"contains":"Sato","mode":"insensitive"}');
   });
 });
+
+// 重要度モード: each panel asks for one tier
+describe('buildThreadsWhere: 重要度', () => {
+  const build = (importance?: 'high' | 'normal' | 'low') => buildThreadsWhere({ session: { userId: 'u1' }, type: 'personal', importance });
+  it('importance を渡すとその段だけに絞る', () => {
+    expect(build('high').importance).toBe('high');
+    expect(build('low').importance).toBe('low');
+  });
+  it('渡さなければ段で絞らない', () => {
+    expect(build()).not.toHaveProperty('importance');
+  });
+});

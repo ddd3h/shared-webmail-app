@@ -5,8 +5,11 @@ import { getSession, requireAuth } from '@/lib/auth';
 import { buildThreadsWhere, queryText, queryWithoutText } from '@/lib/threads-filter';
 import { findSimilarThreads } from '@/lib/semantic-search';
 import { hiddenTeamMailboxIds } from '@/lib/team-view';
+import { parseImportanceLevel } from '@/lib/importance';
 
 const PAGE_LIMIT = 50;
+// a 重要度モード panel grows 20 rows at a time, up to this many
+const MAX_LIMIT = 200;
 
 const THREAD_SELECT = {
   id: true,
@@ -14,6 +17,8 @@ const THREAD_SELECT = {
   status: true,
   last_message_at: true,
   unread_count: true,
+  importance: true,
+  importance_reason: true,
   mailbox: { select: { id: true, display_name: true, type: true } },
   assigned_user: { select: { name: true } },
   last_replied_by: { select: { name: true } },
@@ -36,6 +41,7 @@ type ThreadRow = Prisma.threadsGetPayload<{ select: typeof THREAD_SELECT }>;
 
 // GET /api/threads?status=open&type=team&q=keyword&mine=1&unread=1&cursor=<ISO>&cursor_id=<id>
 // semantic=1 (with free words in q) also lists the threads close in meaning to those words, after the keyword hits.
+// importance=high|normal|low lists one tier of 重要度モード; limit=1..200 sets the page size (a panel shows 20, 40, ... rows).
 export async function GET(req: NextRequest) {
   const session = await getSession();
   requireAuth(session);
@@ -53,6 +59,9 @@ export async function GET(req: NextRequest) {
   const mailboxId = url.searchParams.get('mailbox_id') || undefined;
   const cursorLast = url.searchParams.get('cursor') || undefined;
   const cursorId = url.searchParams.get('cursor_id') || undefined;
+  const importance = parseImportanceLevel(url.searchParams.get('importance')) ?? undefined;
+  const limitParam = parseInt(url.searchParams.get('limit') || '', 10);
+  const pageLimit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), MAX_LIMIT) : PAGE_LIMIT;
 
   let teamUnreadIds: string[] | undefined;
   if (unread && type === 'team') {
@@ -66,7 +75,7 @@ export async function GET(req: NextRequest) {
 
   // the 共有メール list leaves out the mailboxes the person chose not to see; a search looks everywhere
   const hiddenMailboxIds = type === 'team' && !q && !mailboxId ? await hiddenTeamMailboxIds(session!.userId) : undefined;
-  const filterParams = { session, status, type, mine, unread, sent, assigned, teamUnreadIds, spam, mailboxId: type === 'team' ? mailboxId : undefined, hiddenMailboxIds };
+  const filterParams = { session, status, type, mine, unread, sent, assigned, teamUnreadIds, spam, mailboxId: type === 'team' ? mailboxId : undefined, hiddenMailboxIds, importance };
   const threadsWhere = buildThreadsWhere({ ...filterParams, q });
 
   // relationLoadStrategy 'query': the 50 threads first, then their relations by id. With 'join' (the default here) Postgres builds the
@@ -82,7 +91,7 @@ export async function GET(req: NextRequest) {
       skip: 1,
     } : {}),
     // Always fetch one extra to detect next page
-    take: PAGE_LIMIT + 1,
+    take: pageLimit + 1,
     select: THREAD_SELECT,
   });
 
@@ -106,6 +115,8 @@ export async function GET(req: NextRequest) {
       status: t.status,
       last: t.last_message_at,
       unread_count: isUnreadForUser ? 1 : 0,
+      importance: t.importance,
+      importance_reason: t.importance_reason,
       mailbox: t.mailbox.display_name,
       mailbox_type: t.mailbox.type,
       mailbox_id: t.mailbox.id,
@@ -124,8 +135,8 @@ export async function GET(req: NextRequest) {
 
   // Cursor-based pagination applies to all tabs
   let nextCursor: { last: string; id: string } | null = null;
-  if (finalItems.length > PAGE_LIMIT) {
-    finalItems = finalItems.slice(0, PAGE_LIMIT);
+  if (finalItems.length > pageLimit) {
+    finalItems = finalItems.slice(0, pageLimit);
     const lastItem = finalItems[finalItems.length - 1];
     nextCursor = { last: (lastItem.last as unknown as Date).toISOString(), id: lastItem.id };
   }
@@ -162,7 +173,7 @@ export async function GET(req: NextRequest) {
 
   // Also return total count for 'Select all' UI. A first page that is not full already holds every match: counting would read
   // every mail body of a search a second time.
-  const allOnThisPage = !cursorLast && threads.length <= PAGE_LIMIT;
+  const allOnThisPage = !cursorLast && threads.length <= pageLimit;
   const totalCount = (allOnThisPage ? threads.length : await prisma.threads.count({ where: threadsWhere })) + semanticItems.length;
 
   return NextResponse.json({

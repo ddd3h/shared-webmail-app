@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import ComposeForm, { type SendPayload } from '@/components/ComposeForm';
 import { refreshMail } from '@/lib/unread-client';
+import { IMPORTANCE_LABELS, IMPORTANCE_LEVELS, importanceReasonLabel, type ImportanceLevel } from '@/lib/importance';
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -26,6 +27,9 @@ type ThreadData = {
   subject: string;
   status: string;
   is_spam: boolean;
+  importance: ImportanceLevel;
+  importance_reason: string | null;
+  importance_manual: boolean;
   permissions: { can_view: boolean; can_reply: boolean; can_assign: boolean };
   mailbox: { id: string; name: string; type: string; email_address?: string; mattermost_channel_id?: string | null };
   assigned_user: { id: string; name: string } | null;
@@ -55,6 +59,9 @@ const STATUS_CHIP: Record<string, string> = {
 const STATUS_LABELS: Record<string, string> = {
   open: '未対応', in_progress: '対応中', waiting: '対応中', done: '完了', archived: 'アーカイブ'
 };
+
+// 重要度モード: the colour of each tier, same as the panels of the list
+const IMPORTANCE_DOT: Record<ImportanceLevel, string> = { high: 'bg-rose-500', normal: 'bg-blue-500', low: 'bg-gray-400' };
 
 function formatDate(d: string) {
   return new Date(d).toLocaleString('ja-JP', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -271,6 +278,7 @@ function ThreadDetailPageInner({ params }: Props) {
   const [forwardInitialSubject, setForwardInitialSubject] = useState('');
   const [expandedMsgs, setExpandedMsgs] = useState<Set<string>>(new Set());
   const [expandedInfo, setExpandedInfo] = useState<Set<string>>(new Set());
+  const [rememberSender, setRememberSender] = useState(false);
   const [mmChannelId, setMmChannelId] = useState('');
   const [showMmPanel, setShowMmPanel] = useState(false);
   const [showMoveModal, setShowMoveModal] = useState(false);
@@ -469,6 +477,21 @@ function ThreadDetailPageInner({ params }: Props) {
     });
     if (res.ok) { flashMsg('success', 'ステータスを変更しました'); await load(); }
     else flashMsg('error', 'ステータス変更に失敗しました');
+  }
+
+  // 重要度モード: move this thread to a tier by hand; with rememberSender its sender's mail goes there from now on too
+  async function changeImportance(level: ImportanceLevel) {
+    const res = await fetch(`/api/threads/${id}/importance`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ level, remember_sender: rememberSender })
+    });
+    if (!res.ok) { flashMsg('error', '重要度を変更できませんでした'); return; }
+    const d = await res.json().catch(() => ({}));
+    setData(prev => prev ? { ...prev, importance: level, importance_reason: 'manual', importance_manual: true } : prev);
+    refreshMail();
+    flashMsg('success', d.remembered_senders > 0
+      ? `${IMPORTANCE_LABELS[level]}にしました。この差出人のメールは今後も${IMPORTANCE_LABELS[level]}になります`
+      : `${IMPORTANCE_LABELS[level]}にしました`);
   }
 
   async function markUnread() {
@@ -687,6 +710,45 @@ function ThreadDetailPageInner({ params }: Props) {
               )}
               {data.mailbox.name}
             </span>
+
+            {/* 重要度 (重要度モード): which panel of the list the thread is in */}
+            {!data.is_spam && (
+              <InlineDropdown
+                trigger={
+                  <button data-testid="importance-chip" title="重要度" className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-white text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50 cursor-pointer transition-colors">
+                    <span className={`w-2 h-2 rounded-full shrink-0 ${IMPORTANCE_DOT[data.importance]}`} aria-hidden />
+                    {IMPORTANCE_LABELS[data.importance]}
+                    <svg className="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                    </svg>
+                  </button>
+                }
+              >
+                <div className="py-1 min-w-52">
+                  <p className="px-3 py-1 text-xs font-medium text-gray-400">重要度</p>
+                  {importanceReasonLabel(data.importance_reason) && (
+                    <p className="px-3 pb-1 text-[11px] text-gray-400">
+                      {data.importance_manual ? '手で変更済み' : `自動判定: ${importanceReasonLabel(data.importance_reason)}`}
+                    </p>
+                  )}
+                  {IMPORTANCE_LEVELS.map(level => (
+                    <button
+                      key={level}
+                      data-testid={`importance-set-${level}`}
+                      onClick={() => changeImportance(level)}
+                      className={`w-full text-left px-3 py-2 text-sm transition-colors flex items-center gap-2 ${data.importance === level ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-700 hover:bg-gray-50'}`}
+                    >
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${IMPORTANCE_DOT[level]}`} aria-hidden />
+                      {IMPORTANCE_LABELS[level]}
+                    </button>
+                  ))}
+                  <label onClick={e => e.stopPropagation()} className="mt-1 flex items-center gap-2 border-t border-gray-100 px-3 pt-2 pb-1.5 text-xs text-gray-600 cursor-pointer">
+                    <input type="checkbox" data-testid="importance-remember" className="h-3.5 w-3.5" checked={rememberSender} onChange={e => setRememberSender(e.target.checked)} />
+                    この差出人のメールも今後この段にする
+                  </label>
+                </div>
+              </InlineDropdown>
+            )}
 
             {/* Status dropdown (team only) */}
             {isTeam && (

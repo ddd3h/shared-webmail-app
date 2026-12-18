@@ -10,13 +10,20 @@ import { deleteImapMessagesBulk } from '@/lib/mail/delete-utils';
 import { getSetting } from '@/lib/settings';
 import { deleteStoredFiles } from '@/lib/attachment-storage';
 import { senderAddresses, whitelistUpserts } from '@/lib/spam-whitelist';
+import { parseImportanceLevel } from '@/lib/importance';
+import { setThreadsImportance } from '@/lib/importance-server';
 
 // POST /api/threads/bulk
 export async function POST(req: NextRequest) {
   const session = await getSession();
   requireAuth(session);
 
-  const { action, status: newStatus, ids: rawIds, all, filters, validate_only } = await req.json();
+  const { action, status: newStatus, ids: rawIds, all, filters, validate_only, importance: rawImportance, remember_sender } = await req.json();
+  // action 'importance' (重要度モード): move the threads to one tier by hand, and with remember_sender remember their senders
+  const newImportance = parseImportanceLevel(rawImportance);
+  if (action === 'importance' && !newImportance) {
+    return NextResponse.json({ error: 'invalid_importance' }, { status: 400 });
+  }
   // the ids a client names are only the ones in mailboxes the person may look at (the "select all" path is scoped by buildThreadsWhere)
   const ids = Array.isArray(rawIds) ? await viewableThreadIds(session!.userId, rawIds) : rawIds;
 
@@ -191,6 +198,8 @@ export async function POST(req: NextRequest) {
           await prisma.threads.update({ where: { id }, data: { unread_count: 1 } });
         }
       }));
+    } else if (action === 'importance' && newImportance) {
+      await setThreadsImportance(chunk, newImportance, session!.userId, remember_sender === true);
     } else if (action === 'status' && newStatus) {
       await prisma.threads.updateMany({
         where: { id: { in: chunk } },

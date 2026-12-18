@@ -27,6 +27,13 @@ enum ThreadStatus {
   done
 }
 
+// 重要度モードの段: 最重要 / 重要 / その他 (docs/37_mail_importance.md)
+enum ThreadImportance {
+  high
+  normal
+  low
+}
+
 enum JobStatus {
   pending
   success
@@ -96,6 +103,7 @@ model users {
   password_reset_tokens      password_reset_tokens[]
   bulk_actions_requested     pending_bulk_actions[]
   spam_senders_created       spam_senders[]
+  importance_senders_created importance_senders[]
   sessions                   sessions[]
   image_cache                image_cache[]
   login_logs                 login_logs[]
@@ -175,6 +183,7 @@ model mailboxes {
   sync_state  mailbox_sync_states?
   drafts      drafts[]
   scheduled_sends scheduled_sends[]
+  importance_senders importance_senders[]
 }
 
 model mailbox_credentials {
@@ -241,6 +250,11 @@ model threads {
   is_spam                 Boolean      @default(false)
   spam_reason             String?
   spam_flagged_at         DateTime?
+  // 重要度モード: one tier per thread, shared by everyone who sees the mailbox (src/lib/importance.ts)
+  importance              ThreadImportance @default(normal)
+  importance_reason       String?   // why: sender / bulk / automated / urgent / conversation / internal / cc / direct / manual
+  importance_manual       Boolean   @default(false) // set by hand: new mail does not re-score it
+  importance_scored_at    DateTime? // null = not scored yet (the backfill in tick() picks it up)
   created_at              DateTime     @default(now())
   updated_at              DateTime     @updatedAt
 
@@ -297,6 +311,8 @@ model messages {
   received_at         DateTime?
   raw_headers         String?
   has_attachments     Boolean          @default(false)
+  // List-Id / List-Unsubscribe / Precedence: bulk / Auto-Submitted were on the mail (read at sync: the headers are not kept)
+  is_bulk             Boolean          @default(false)
   created_at          DateTime         @default(now())
 
   thread      threads     @relation(fields: [thread_id], references: [id])
@@ -660,6 +676,21 @@ model spam_senders {
 
   @@unique([type, address])
   @@index([type, address])
+}
+
+// 重要度モード: a sender whose mail always goes to one tier, per mailbox (a team mailbox shares it with the team)
+model importance_senders {
+  id            String           @id @default(cuid())
+  mailbox_id    String
+  address       String           // lower-case email address
+  level         ThreadImportance
+  created_by_id String?
+  created_at    DateTime         @default(now())
+
+  mailbox mailboxes @relation(fields: [mailbox_id], references: [id], onDelete: Cascade)
+  creator users?    @relation(fields: [created_by_id], references: [id], onDelete: SetNull)
+
+  @@unique([mailbox_id, address])
 }
 
 model ml_spam_model {

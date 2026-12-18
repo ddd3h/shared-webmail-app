@@ -79,9 +79,11 @@ export function buildThreadsWhere(params: {
   spam?: boolean,
   // the 共有メール view: one mailbox only (a chip), or every mailbox except the ones the person left out
   mailboxId?: string,
-  hiddenMailboxIds?: string[]
+  hiddenMailboxIds?: string[],
+  // 重要度モード: one panel (最重要 / 重要 / その他)
+  importance?: 'high' | 'normal' | 'low'
 }): Prisma.threadsWhereInput {
-  const { session, status, type, q, mine, unread, sent, assigned, teamUnreadIds, spam, mailboxId, hiddenMailboxIds } = params;
+  const { session, status, type, q, mine, unread, sent, assigned, teamUnreadIds, spam, mailboxId, hiddenMailboxIds, importance } = params;
 
   let messageWhere: Prisma.messagesWhereInput | undefined;
   const threadSearchClauses: Prisma.threadsWhereInput[] = [];
@@ -149,6 +151,7 @@ export function buildThreadsWhere(params: {
   return {
     // spam filter: show only spam tab OR exclude spam from all other tabs
     is_spam: spam ? true : false,
+    ...(importance ? { importance } : {}),
     ...(status ? { status: status as any } : {}),
     ...(mine ? { assigned_user_id: session.userId, status: { in: ['open', 'in_progress', 'waiting'] } } : {}),
     ...(assigned ? { assigned_user_id: { not: null } } : {}),

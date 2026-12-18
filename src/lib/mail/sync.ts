@@ -4,6 +4,8 @@ import { decrypt } from '@/lib/crypto';
 import { findOrCreateThread } from '@/lib/threading';
 import { sendWebPushToUser } from '@/lib/push';
 import { detectSpam } from '@/lib/spam';
+import { bulkFromHeaders } from '@/lib/importance';
+import { scoreThreadImportanceSafe } from '@/lib/importance-server';
 import { mkdir, writeFile } from 'fs/promises';
 import path from 'path';
 import { APP_ROOT } from '@/lib/app-root';
@@ -145,9 +147,11 @@ async function syncFolder(
         let html: string | null = null;
         let parsedAttachments: any[] = [];
         let receivedHeaders: string[] = [];
+        let isBulk = false;
         try {
           const { simpleParser } = (await import('mailparser')) as MailparserMod;
           const parsed = await simpleParser((msg as any).source as Buffer);
+          isBulk = bulkFromHeaders(parsed.headers);
           text = parsed.text || null;
           html = parsed.html ? (typeof parsed.html === 'string' ? parsed.html : null) : null;
           parsedAttachments = parsed.attachments || [];
@@ -200,7 +204,8 @@ async function syncFolder(
             sent_at: date,
             received_at: direction === 'incoming' ? date : null,
             raw_headers: null,
-            has_attachments: parsedAttachments.length > 0
+            has_attachments: parsedAttachments.length > 0,
+            is_bulk: isBulk
           }
         });
 
@@ -274,6 +279,11 @@ async function syncFolder(
             where: { id: threadId, status: 'done' },
             data: { status: 'open' }
           });
+        }
+
+        // 重要度モード: the newest incoming mail decides the thread's tier (docs/37_mail_importance.md)
+        if (direction === 'incoming' && !isSpam) {
+          await scoreThreadImportanceSafe(threadId);
         }
 
         // Notify only for incoming non-spam messages

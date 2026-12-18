@@ -4,7 +4,9 @@ import useSWR from 'swr';
 import { UNREAD_KEY, refreshMail } from '@/lib/unread-client';
 import { useRouter, useSearchParams } from 'next/navigation';
 import ComposeForm, { type SendPayload } from '@/components/ComposeForm';
-import SenderAvatar from '@/components/SenderAvatar';
+import ThreadRow, { SemanticDivider, mailboxDot, formatDate, type Thread } from '@/components/threads/ThreadRow';
+import ImportancePanels, { DEFAULT_COLLAPSED, PANEL_MAX, PANEL_STEP, visibleImportanceRows, type Collapsed, type Panels } from '@/components/threads/ImportancePanels';
+import { IMPORTANCE_LABELS, importanceReasonLabel, type ImportanceLevel } from '@/lib/importance';
 
 function ComposeModal({
   onClose,
@@ -68,76 +70,6 @@ function ComposeModal({
   );
 }
 
-type ThreadReader = { id: string; name: string; mattermost_user_id: string | null };
-
-type Thread = {
-  id: string;
-  subject: string;
-  status: string;
-  unread_count: number;
-  last: string;
-  mailbox: string;
-  mailbox_type: string;
-  mailbox_id: string;
-  assigned: string | null;
-  last_replied_by: string | null;
-  from_email: string | null;
-  from_name: string | null;
-  has_mattermost: boolean;
-  has_draft: boolean;
-  readers: ThreadReader[];
-  match?: 'semantic'; // found by meaning, not by the words (only in a search with 意味検索)
-  score?: number;
-};
-
-const MAILBOX_COLOR_PALETTE = [
-  'bg-violet-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500',
-  'bg-cyan-500', 'bg-pink-500', 'bg-indigo-500', 'bg-teal-500',
-];
-
-function mailboxColorIndex(id: string): number {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (Math.imul(31, h) + id.charCodeAt(i)) >>> 0;
-  return h % MAILBOX_COLOR_PALETTE.length;
-}
-
-function mailboxDot(mailboxId: string, name: string) {
-  const cls = MAILBOX_COLOR_PALETTE[mailboxColorIndex(mailboxId)];
-  return (
-    <span title={name} className={`inline-block w-2 h-2 rounded-full shrink-0 ${cls}`} />
-  );
-}
-
-const STATUS_LABELS: Record<string, string> = {
-  open: '未対応',
-  in_progress: '対応中',
-  waiting: '対応中',  // treat legacy 'waiting' same as in_progress
-  done: '完了',
-  archived: 'アーカイブ'
-};
-
-const STATUS_CHIP: Record<string, string> = {
-  open: 'bg-rose-50 text-rose-700 ring-rose-200',
-  in_progress: 'bg-blue-50 text-blue-700 ring-blue-200',
-  waiting: 'bg-blue-50 text-blue-700 ring-blue-200',
-  done: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  archived: 'bg-gray-100 text-gray-400 ring-gray-200'
-};
-
-function formatDate(d: string) {
-  const date = new Date(d);
-  const now = new Date();
-  const diff = now.getTime() - date.getTime();
-  if (diff < 60 * 60 * 1000) {
-    const m = Math.floor(diff / 60000);
-    return m <= 0 ? 'たった今' : `${m}分前`;
-  }
-  if (diff < 24 * 60 * 60 * 1000) return date.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-  if (diff < 7 * 24 * 60 * 60 * 1000) return date.toLocaleDateString('ja-JP', { weekday: 'short' });
-  if (now.getFullYear() === date.getFullYear()) return date.toLocaleDateString('ja-JP', { month: 'short', day: 'numeric' });
-  return date.toLocaleDateString('ja-JP', { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
 const PERSONAL_TABS = [
   { id: '', label: 'すべて' },
   { id: 'unread', label: '未読' },
@@ -161,6 +93,20 @@ const TEAM_TABS = [
 
 const SEARCH_HISTORY_KEY = 'threads-search-history';
 const SEMANTIC_KEY = 'threads-search-semantic';
+// 重要度モード: the list's view (時系列 / 重要度) and which panels are folded, kept on this device
+const VIEW_MODE_KEY = 'threads.view';
+const PANELS_COLLAPSED_KEY = 'threads.importance.collapsed';
+// the tabs that stay in date order: sent mail, drafts and spam are not sorted by importance
+const DATE_ONLY_TABS = ['sent', 'drafts', 'spam'];
+const START_LIMITS: Record<ImportanceLevel, number> = { high: PANEL_STEP, normal: PANEL_STEP, low: PANEL_STEP };
+
+function readCollapsed(): Collapsed {
+  try {
+    const v = JSON.parse(localStorage.getItem(PANELS_COLLAPSED_KEY) || 'null');
+    if (v && typeof v === 'object') return { high: !!v.high, normal: !!v.normal, low: !!v.low };
+  } catch {}
+  return DEFAULT_COLLAPSED;
+}
 function getSearchHistory(): string[] {
   try { return JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) || '[]'); } catch { return []; }
 }
@@ -295,6 +241,45 @@ function buildThreadsKey(view: string, tab: string, q: string, cursor?: { last: 
   return `/api/threads?${params}`;
 }
 
+// One panel of 重要度モード. 「さらに表示」 asks again with a larger limit: the rows already on screen stay while it loads,
+// but only for the same list (same view, tab, mailbox and tier). Another tab starts empty, so no row of the old tab is
+// left on screen to be clicked by mistake.
+function usePanelData(key: string | null, base: string | null) {
+  const r = useSWR(key, fetcher);
+  const last = useRef<{ base: string | null; data: any }>({ base: null, data: undefined });
+  if (r.data && key) last.current = { base, data: r.data };
+  const data = r.data ?? (base && last.current.base === base ? last.current.data : undefined);
+  return { data, isValidating: r.isValidating };
+}
+
+// The bulk bar's 「重要度」 menu (重要度モード): move the selected threads to a tier, for this mail only or for its sender too.
+function ImportanceSelect({ onPick, disabled, className, placeholder }: { onPick: (level: ImportanceLevel, rememberSender: boolean) => void; disabled: boolean; className: string; placeholder: string }) {
+  const levels: ImportanceLevel[] = ['high', 'normal', 'low'];
+  return (
+    <select
+      data-testid="bulk-importance"
+      aria-label="重要度を変える"
+      defaultValue=""
+      disabled={disabled}
+      onChange={e => {
+        const [level, remember] = e.target.value.split(':');
+        e.target.value = '';
+        if (level) onPick(level as ImportanceLevel, remember === 'sender');
+      }}
+      className={`${className} rounded-lg text-xs font-medium bg-white/15 text-white border border-white/20 cursor-pointer disabled:opacity-50 focus:outline-hidden`}
+      style={{ colorScheme: 'dark' }}
+    >
+      <option value="" className="text-gray-900 bg-white">{placeholder}</option>
+      <optgroup label="このメールだけ" className="text-gray-900 bg-white">
+        {levels.map(l => <option key={l} value={l} className="text-gray-900 bg-white">{IMPORTANCE_LABELS[l]}にする</option>)}
+      </optgroup>
+      <optgroup label="差出人も今後この段に" className="text-gray-900 bg-white">
+        {levels.map(l => <option key={l} value={`${l}:sender`} className="text-gray-900 bg-white">{IMPORTANCE_LABELS[l]}にする（差出人も）</option>)}
+      </optgroup>
+    </select>
+  );
+}
+
 function ThreadList() {
   const [initialized, setInitialized] = useState(false);
   const [showSpinner, setShowSpinner] = useState(false);
@@ -324,6 +309,9 @@ function ThreadList() {
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   // 意味検索: offered only when the server has an embedding service; the choice is remembered in this browser
   const { data: semanticStatus } = useSWR<{ enabled: boolean }>('/api/search/semantic', fetcher);
+  const [viewMode, setViewMode] = useState<'time' | 'importance'>('time');
+  const [panelLimit, setPanelLimit] = useState<Record<ImportanceLevel, number>>(START_LIMITS);
+  const [collapsed, setCollapsed] = useState<Collapsed>(DEFAULT_COLLAPSED);
   const [semanticOn, setSemanticOn] = useState(true);
   useEffect(() => { try { if (localStorage.getItem(SEMANTIC_KEY) === '0') setSemanticOn(false); } catch {} }, []);
   const semanticSearch = !!semanticStatus?.enabled && semanticOn;
@@ -373,7 +361,15 @@ function ThreadList() {
 
   const currentCursor = cursorStack[cursorStack.length - 1];
   const isSearching = search.trim().length > 0;
-  const threadsKey = initialized && tab !== 'drafts' && !isSearching ? buildThreadsKey(mailboxView, tab, search, currentCursor, false, mailboxFilter) : null;
+  const importanceMode = viewMode === 'importance' && !isSearching && !DATE_ONLY_TABS.includes(tab);
+  const threadsKey = initialized && tab !== 'drafts' && !isSearching && !importanceMode ? buildThreadsKey(mailboxView, tab, search, currentCursor, false, mailboxFilter) : null;
+  // one request per panel; the keys start with /api/threads, so refreshMail() reloads them with everything else
+  const panelBase = (level: ImportanceLevel) =>
+    initialized && importanceMode ? `${buildThreadsKey(mailboxView, tab, '', undefined, false, mailboxFilter)}&importance=${level}` : null;
+  const panelKey = (level: ImportanceLevel) => {
+    const base = panelBase(level);
+    return base ? `${base}&limit=${panelLimit[level]}` : null;
+  };
   const searchPersonalKey = initialized && isSearching ? buildThreadsKey('personal', '', search, undefined, semanticSearch) : null;
   const searchTeamKey = initialized && isSearching ? buildThreadsKey('team', '', search, undefined, semanticSearch) : null;
   const draftsKey = initialized && tab === 'drafts' ? '/api/drafts' : null;
@@ -384,6 +380,16 @@ function ThreadList() {
   const { data: searchTeamResult, isValidating: searchTeamValidating } = useSWR(searchTeamKey, fetcher);
   const { data: draftResult, isValidating: draftsValidating, mutate: mutateDrafts } = useSWR(draftsKey, fetcher);
   const { data: unreadResult } = useSWR(unreadCountsKey, fetcher);
+  const highPanel = usePanelData(panelKey('high'), panelBase('high'));
+  const normalPanel = usePanelData(panelKey('normal'), panelBase('normal'));
+  const lowPanel = usePanelData(panelKey('low'), panelBase('low'));
+  const panelOf = (r: typeof highPanel, level: ImportanceLevel) => ({
+    items: (r.data?.items || []) as Thread[],
+    total: (r.data?.totalCount || 0) as number,
+    loaded: !!r.data,
+    loadingMore: r.isValidating && (r.data?.items?.length ?? 0) < panelLimit[level],
+  });
+  const panels: Panels = { high: panelOf(highPanel, 'high'), normal: panelOf(normalPanel, 'normal'), low: panelOf(lowPanel, 'low') };
 
   const threads: Thread[] = isSearching
     ? (() => {
@@ -393,7 +399,9 @@ function ThreadList() {
         const byMeaning = all.filter(t => t.match === 'semantic').sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
         return [...byWords, ...byMeaning];
       })()
-    : threadResult?.items || [];
+    : importanceMode
+      ? visibleImportanceRows(panels, collapsed)
+      : threadResult?.items || [];
   const firstSemanticIndex = threads.findIndex(t => t.match === 'semantic');
   const semanticDown = isSearching && semanticSearch && (searchPersonalResult?.semantic?.used === false || searchTeamResult?.semantic?.used === false);
   const drafts: DraftItem[] = draftResult?.drafts || [];
@@ -403,7 +411,8 @@ function ThreadList() {
 
   const isLoading = (tab !== 'drafts' && !isSearching && !threadResult && threadsValidating) ||
                     (isSearching && (searchPersonalValidating || searchTeamValidating) && !searchPersonalResult && !searchTeamResult) ||
-                    (tab === 'drafts' && !draftResult && draftsValidating);
+                    (tab === 'drafts' && !draftResult && draftsValidating) ||
+                    (importanceMode && (!highPanel.data || !normalPanel.data || !lowPanel.data));
 
   useEffect(() => {
     if (isLoading) {
@@ -458,7 +467,9 @@ function ThreadList() {
 
   const totalCount = isSearching
     ? (searchPersonalResult?.totalCount || 0) + (searchTeamResult?.totalCount || 0)
-    : threadResult?.totalCount || 0;
+    : importanceMode
+      ? panels.high.total + panels.normal.total + panels.low.total
+      : threadResult?.totalCount || 0;
 
   async function performBulkAction(action: string, extra: any = {}) {
     const filters = {
@@ -508,6 +519,8 @@ function ThreadList() {
       body: JSON.stringify({
         action,
         status: extra.status,
+        importance: extra.importance,
+        remember_sender: extra.remember_sender,
         ids: isAllSelected ? undefined : [...selected],
         all: isAllSelected,
         filters
@@ -534,6 +547,37 @@ function ThreadList() {
   async function bulkSetStatus(status: string) { await performBulkAction('status', { status }); }
   async function bulkDelete() { await performBulkAction('delete'); }
   async function bulkMarkSpam() { await performBulkAction('spam'); }
+  async function bulkSetImportance(importance: ImportanceLevel, rememberSender: boolean) {
+    await performBulkAction('importance', { importance, remember_sender: rememberSender });
+  }
+
+  function switchViewMode(mode: 'time' | 'importance') {
+    if (mode === viewMode) return;
+    window.scrollTo(0, 0);
+    setViewMode(mode);
+    try { localStorage.setItem(VIEW_MODE_KEY, mode); } catch {}
+    setCursorStack([]);
+    setPanelLimit(START_LIMITS);
+    setSelected(new Set());
+    setIsAllSelected(false);
+    setConfirmDelete(false);
+    lastSelectedIndexRef.current = null;
+  }
+
+  function togglePanel(level: ImportanceLevel) {
+    setCollapsed(prev => {
+      const next = { ...prev, [level]: !prev[level] };
+      try { localStorage.setItem(PANELS_COLLAPSED_KEY, JSON.stringify(next)); } catch {}
+      return next;
+    });
+    // the row numbers change: a shift-click range must start again
+    setSelected(new Set());
+    lastSelectedIndexRef.current = null;
+  }
+
+  function showMore(level: ImportanceLevel) {
+    setPanelLimit(prev => ({ ...prev, [level]: Math.min(prev[level] + PANEL_STEP, PANEL_MAX) }));
+  }
   async function bulkUnspam() { await performBulkAction('unspam'); }
 
   async function bulkDeleteDrafts() {
@@ -556,7 +600,7 @@ function ThreadList() {
         sessionStorage.removeItem('threads-scroll');
       });
     }
-  }, [threadResult]);
+  }, [threadResult, highPanel.data, normalPanel.data, lowPanel.data]);
 
   useEffect(() => {
     const urlView = searchParams.get('view') as 'personal' | 'team' | null;
@@ -567,6 +611,10 @@ function ThreadList() {
     const t = savedTab ?? searchParams.get('tab') ?? 'unread';
     setMailboxView(view);
     setTab(t);
+    try {
+      if (localStorage.getItem(VIEW_MODE_KEY) === 'importance') setViewMode('importance');
+      setCollapsed(readCollapsed());
+    } catch {}
     const q = searchParams.get('q');
     if (q) { setSearch(q); setSearchInput(q); }
     setInitialized(true);
@@ -592,6 +640,7 @@ function ThreadList() {
     setMailboxFilter('');
     setTab('unread');
     setCursorStack([]);
+    setPanelLimit(START_LIMITS);
     resetFilters();
     setSelected(new Set());
     setConfirmDelete(false);
@@ -605,6 +654,7 @@ function ThreadList() {
     window.scrollTo(0, 0);
     setTab(newTab);
     setCursorStack([]);
+    setPanelLimit(START_LIMITS);
     resetFilters();
     setSelected(new Set());
     setConfirmDelete(false);
@@ -1077,8 +1127,8 @@ function ThreadList() {
       )}
 
       {/* Tab bar — hidden while searching */}
-      <div className={`border-b border-gray-200 mb-0 ${isSearching ? 'hidden' : ''}`}>
-        <nav className="flex overflow-x-auto scrollbar-none">
+      <div className={`flex items-center border-b border-gray-200 mb-0 ${isSearching ? 'hidden' : ''}`}>
+        <nav className="flex min-w-0 flex-1 overflow-x-auto scrollbar-none">
           {currentTabs.map((t) => (
             <button
               key={t.id}
@@ -1093,6 +1143,25 @@ function ThreadList() {
             </button>
           ))}
         </nav>
+        {/* 時系列 / 重要度: one tap, outside the scrolling tabs so it is always in reach (重要度モード) */}
+        {!DATE_ONLY_TABS.includes(tab) && (
+          <div role="group" aria-label="表示の切り替え" className="ml-2 mb-1 flex shrink-0 rounded-lg bg-gray-100 p-0.5">
+            {([['time', '時系列'], ['importance', '重要度']] as const).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                data-testid={`view-${mode}`}
+                aria-pressed={viewMode === mode}
+                onClick={() => switchViewMode(mode)}
+                className={`rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+                  viewMode === mode ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-700'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Bulk action bar */}
@@ -1183,6 +1252,9 @@ function ThreadList() {
                   </select>
                 )}
                 {tab !== 'spam' && (
+                  <ImportanceSelect onPick={bulkSetImportance} disabled={bulkLoading} className="px-2 py-1.5" placeholder="重要度…" />
+                )}
+                {tab !== 'spam' && (
                   <button onClick={bulkMarkSpam} disabled={bulkLoading} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-orange-500/80 text-white hover:bg-orange-500 border border-orange-400/50 transition-colors disabled:opacity-50">
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg>
                     迷惑メール
@@ -1241,6 +1313,9 @@ function ThreadList() {
                   <option value="in_progress" className="text-gray-900 bg-white">対応中</option>
                   <option value="done" className="text-gray-900 bg-white">完了</option>
                 </select>
+              )}
+              {tab !== 'spam' && (
+                <ImportanceSelect onPick={bulkSetImportance} disabled={bulkLoading} className="w-20 px-1 py-2" placeholder="重要度" />
               )}
               <button onClick={() => setConfirmDelete(true)} disabled={bulkLoading} title="削除" className="p-2 rounded-lg text-white bg-red-500/80 hover:bg-red-500 border border-red-400/50 transition-colors disabled:opacity-50">
                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
@@ -1376,6 +1451,29 @@ function ThreadList() {
               })}
             </div>
           )
+        ) : importanceMode ? (
+          <ImportancePanels
+            panels={panels}
+            collapsed={collapsed}
+            onToggle={togglePanel}
+            onMore={showMore}
+            renderRow={(t, index) => {
+              const reason = importanceReasonLabel(t.importance_reason);
+              return (
+                <ThreadRow
+                  key={t.id}
+                  t={t}
+                  index={index}
+                  isSelected={selected.has(t.id)}
+                  selectionMode={selectionMode}
+                  isSearching={false}
+                  onRowClick={handleRowClick}
+                  onCheckboxClick={handleCheckboxClick}
+                  title={reason ? (t.importance_reason === 'manual' ? reason : `自動判定: ${reason}`) : undefined}
+                />
+              );
+            }}
+          />
         ) : threads.length === 0 ? (
           <div className="py-16 text-center">
             <svg className="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
@@ -1407,190 +1505,19 @@ function ThreadList() {
                 )}
               </div>
             )}
-            {threads.map((t, index) => {
-              const isUnread = t.unread_count > 0;
-              const isSelected = selected.has(t.id);
-              return (
-                <div
-                  key={t.id}
-                  onClick={(e) => handleRowClick(e, t.id, index)}
-                  className={`group cursor-pointer transition-colors select-none ${
-                    isSelected ? 'bg-blue-50' : isUnread ? 'bg-white hover:bg-blue-50/50' : 'hover:bg-gray-50'
-                  }`}
-                >
-                  {index === firstSemanticIndex && (
-                    <div onClick={e => e.stopPropagation()} className="px-4 py-1.5 bg-violet-50 border-y border-violet-100 text-xs font-medium text-violet-700 cursor-default">
-                      意味が近いメール <span className="font-normal text-violet-500">（言葉は一致しませんが、内容が近いものです）</span>
-                    </div>
-                  )}
-                  {/* ── モバイルレイアウト (< sm) ── */}
-                  <div className="flex items-start gap-3 px-4 py-3 sm:hidden">
-                    {/* アバタータップで選択 */}
-                    <div className="relative shrink-0 mt-0.5">
-                      <div
-                        onClick={(e) => handleCheckboxClick(e, t.id, index)}
-                        className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                          isSelected ? 'bg-blue-600 text-white' : ''
-                        }`}
-                      >
-                        {isSelected ? (
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                          </svg>
-                        ) : (
-                          <SenderAvatar email={t.from_email} name={t.from_name} size={40} />
-                        )}
-                      </div>
-                      {isUnread && !isSelected && (
-                        <div className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-blue-500 border-2 border-white" />
-                      )}
-                    </div>
-                    {/* 3行コンテンツ */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5">
-                        <span className={`flex-1 min-w-0 truncate text-sm ${isUnread ? 'font-bold text-gray-900' : 'text-gray-600'}`}>
-                          {t.from_name || t.from_email?.split('@')[0] || '(不明)'}
-                        </span>
-                        {t.mailbox_type === 'team' && (
-                          <span className={`shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-medium ring-1 ring-inset ${STATUS_CHIP[t.status] || 'bg-gray-50 text-gray-500 ring-gray-200'}`}>
-                            {STATUS_LABELS[t.status] || t.status}
-                          </span>
-                        )}
-                        <span className={`shrink-0 text-xs tabular-nums ${isUnread ? 'font-semibold text-gray-700' : 'text-gray-400'}`}>
-                          {formatDate(t.last)}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        {isSearching
-                          ? <span className="shrink-0 inline-flex items-center gap-1 text-[11px] text-gray-500 font-medium">
-                              {mailboxDot(t.mailbox_id, t.mailbox)}
-                              <span className="truncate max-w-[80px]">{t.mailbox}</span>
-                            </span>
-                          : t.mailbox_type === 'team' && mailboxDot(t.mailbox_id, t.mailbox)
-                        }
-                        <span className={`flex-1 min-w-0 truncate text-sm ${isUnread ? 'font-medium text-gray-800' : 'text-gray-500'}`}>
-                          {t.subject || '(件名なし)'}
-                        </span>
-                        {t.match === 'semantic' && (
-                          <span title={`近さ ${t.score}`} className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-sm bg-violet-50 text-violet-700 font-medium">意味</span>
-                        )}
-                        {t.has_mattermost && (
-                          <span className="shrink-0 text-xs px-1.5 py-0.5 rounded-sm bg-purple-50 text-purple-600 font-medium">M</span>
-                        )}
-                        {t.has_draft && (
-                          <svg className="shrink-0 w-3 h-3 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><title>下書きあり</title>
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                          </svg>
-                        )}
-                      </div>
-                      {t.mailbox_type === 'team' && t.readers.length > 0 && (
-                        <div className="flex items-center gap-1.5 mt-1.5">
-                          <span className="text-[11px] text-gray-400 shrink-0">既読</span>
-                          <div className="flex items-center -space-x-1">
-                            {t.readers.slice(0, 8).map(r => (
-                              <div key={r.id} title={r.name} className="w-5 h-5 rounded-full border-2 border-white overflow-hidden bg-gray-200 flex items-center justify-center text-[9px] font-bold text-gray-500 shrink-0">
-                                {r.mattermost_user_id ? (
-                                  <img src={`/api/users/${r.id}/avatar`} alt={r.name} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.textContent = r.name[0]?.toUpperCase() || '?'; }} />
-                                ) : r.name[0]?.toUpperCase() || '?'}
-                              </div>
-                            ))}
-                            {t.readers.length > 8 && (
-                              <div className="w-5 h-5 rounded-full border-2 border-white bg-gray-100 flex items-center justify-center text-[9px] font-bold text-gray-400 shrink-0">+{t.readers.length - 8}</div>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* ── PCレイアウト (sm+) — 変更前のレイアウト ── */}
-                  <div className="hidden sm:flex items-center gap-3 px-4 py-3">
-                    {/* 未読ドット / チェックボックス */}
-                    <div className="shrink-0 w-5 flex items-center justify-center relative">
-                      {isUnread && !selectionMode && (
-                        <div className="w-2 h-2 rounded-full bg-blue-500 group-hover:opacity-0 transition-opacity" />
-                      )}
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => {}}
-                        onClick={(e) => handleCheckboxClick(e, t.id, index)}
-                        className={`absolute w-4 h-4 rounded text-blue-600 border-gray-300 cursor-pointer transition-opacity ${
-                          selectionMode || isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-                        }`}
-                      />
-                    </div>
-                    {/* アバター */}
-                    <SenderAvatar email={t.from_email} name={t.from_name} size={32} />
-                    {/* From */}
-                    <div className={`shrink-0 w-32 truncate text-sm ${isUnread ? 'font-bold text-gray-900' : 'text-gray-600'}`}>
-                      {t.from_name || t.from_email?.split('@')[0] || '(不明)'}
-                    </div>
-                    {/* 件名 */}
-                    <div className="flex-1 min-w-0 flex items-center gap-2">
-                      {isSearching
-                        ? <span className="shrink-0 inline-flex items-center gap-1 text-[11px] text-gray-500 font-medium whitespace-nowrap">
-                            {mailboxDot(t.mailbox_id, t.mailbox)}
-                            <span className="truncate max-w-[100px]">{t.mailbox}</span>
-                          </span>
-                        : t.mailbox_type === 'team' && mailboxDot(t.mailbox_id, t.mailbox)
-                      }
-                      <span className={`truncate text-sm ${isUnread ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
-                        {t.subject || '(件名なし)'}
-                      </span>
-                      {t.match === 'semantic' && (
-                        <span title={`近さ ${t.score}`} className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-sm bg-violet-50 text-violet-700 font-medium">意味</span>
-                      )}
-                      {t.has_mattermost && (
-                        <span className="shrink-0 text-xs px-1.5 py-0.5 rounded-sm bg-purple-50 text-purple-600 font-medium">M</span>
-                      )}
-                      {t.has_draft && (
-                        <svg className="shrink-0 w-3.5 h-3.5 text-amber-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><title>下書きあり</title>
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                        </svg>
-                      )}
-                    </div>
-                    {/* チームメール: 担当 + ステータス + 既読 */}
-                    {t.mailbox_type === 'team' && (
-                      <>
-                        <div className="shrink-0 hidden md:flex items-center gap-1.5 min-w-0 max-w-[120px]">
-                          {t.assigned ? (
-                            <span className="truncate text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5 max-w-full">
-                              {t.assigned}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-gray-400 italic">未担当</span>
-                          )}
-                        </div>
-                        <div className="shrink-0 hidden md:block">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset ${STATUS_CHIP[t.status] || 'bg-gray-50 text-gray-500 ring-gray-200'}`}>
-                            {STATUS_LABELS[t.status] || t.status}
-                          </span>
-                        </div>
-                        {t.readers.length > 0 && (
-                          <div className="shrink-0 hidden sm:flex items-center -space-x-1.5">
-                            {t.readers.slice(0, 5).map(r => (
-                              <div key={r.id} title={r.name} className="w-5 h-5 rounded-full border border-white overflow-hidden bg-gray-200 flex items-center justify-center text-[9px] font-bold text-gray-500">
-                                {r.mattermost_user_id ? (
-                                  <img src={`/api/users/${r.id}/avatar`} alt={r.name} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.textContent = r.name[0]?.toUpperCase() || '?'; }} />
-                                ) : r.name[0]?.toUpperCase() || '?'}
-                              </div>
-                            ))}
-                            {t.readers.length > 5 && (
-                              <div className="w-5 h-5 rounded-full border border-white bg-gray-100 flex items-center justify-center text-[9px] font-bold text-gray-400">+{t.readers.length - 5}</div>
-                            )}
-                          </div>
-                        )}
-                      </>
-                    )}
-                    {/* 日付 */}
-                    <div className={`shrink-0 text-xs tabular-nums w-14 text-right ${isUnread ? 'font-semibold text-gray-700' : 'text-gray-400'}`}>
-                      {formatDate(t.last)}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {threads.map((t, index) => (
+              <ThreadRow
+                key={t.id}
+                t={t}
+                index={index}
+                isSelected={selected.has(t.id)}
+                selectionMode={selectionMode}
+                isSearching={isSearching}
+                onRowClick={handleRowClick}
+                onCheckboxClick={handleCheckboxClick}
+                before={index === firstSemanticIndex ? <SemanticDivider /> : null}
+              />
+            ))}
           </div>
         )}
       </div>
@@ -1598,7 +1525,7 @@ function ThreadList() {
       {!showSpinner && tab === 'drafts' && drafts.length > 0 && (
         <p className="text-xs text-gray-400 text-right pt-2">{drafts.length} 件</p>
       )}
-      {!showSpinner && tab !== 'drafts' && threads.length > 0 && (
+      {!showSpinner && tab !== 'drafts' && !importanceMode && threads.length > 0 && (
         <div className="pt-2 flex items-center justify-between">
           <p className="text-xs text-gray-400">
             {(() => {
