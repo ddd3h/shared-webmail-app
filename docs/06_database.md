@@ -1,6 +1,6 @@
 # データベース
 
-> 最終更新: 2026-12-14
+> 最終更新: 2026-12-18
 > スキーマファイル: `prisma/schema.prisma`
 
 ---
@@ -24,6 +24,7 @@
 | `ThreadStatus` | `open`, `in_progress`, `waiting`, `done`, `archived` |
 | `JobStatus` | `pending`, `success`, `failed` |
 | `NotificationPriority` | `high`, `normal`, `low` |
+| `ThreadImportance` | `high`, `normal`, `low`（重要度モードの最重要・重要・その他。[37_mail_importance.md](37_mail_importance.md)） |
 | `AuthType` | `password`, `oauth` |
 
 ---
@@ -194,6 +195,10 @@ IMAPおよびSMTP接続情報（パスワードはAES-GCM暗号化）。
 | `last_replied_by_user_id` | String | Yes | — | FK → users |
 | `unread_count` | Int | No | 0 | 個人メール用未読カウント |
 | `is_archived` | Boolean | No | false | |
+| `importance` | ThreadImportance | No | `normal` | 重要度モードの段。スレッドごとに1つで、共有メールではチーム全員に同じ |
+| `importance_reason` | String | Yes | — | 段になった理由（`sender` / `bulk` / `automated` / `urgent` / `conversation` / `internal` / `cc` / `direct` / `manual`） |
+| `importance_manual` | Boolean | No | false | 手で変えた段。新しいメールが届いても自動判定で上書きしない |
+| `importance_scored_at` | DateTime | Yes | — | 判定した日時。null のスレッドは定期処理の `scorePendingThreads` が判定する |
 | `created_at` | DateTime | No | now() | |
 | `updated_at` | DateTime | No | updatedAt | |
 
@@ -225,7 +230,25 @@ IMAPおよびSMTP接続情報（パスワードはAES-GCM暗号化）。
 | `received_at` | DateTime | Yes | — | IMAPで受信した日時 |
 | `raw_headers` | String | Yes | — | 生ヘッダ（将来用、現在は基本null） |
 | `has_attachments` | Boolean | No | false | |
+| `is_bulk` | Boolean | No | false | 一斉配信のヘッダー（`List-Id`、`List-Unsubscribe`、`Precedence: bulk` など）があった。ヘッダーは保存しないので、同期の時点で記録する |
 | `created_at` | DateTime | No | now() | |
+
+---
+
+### `importance_senders`
+
+重要度モードで、メールボックスが覚えた差出人と段。この差出人からのメールは、その段に入る（[37_mail_importance.md](37_mail_importance.md)）。
+
+| カラム | 型 | NULL | Default | 備考 |
+|---|---|---|---|---|
+| `id` | String | No | cuid() | PK |
+| `mailbox_id` | String | No | — | FK → mailboxes（CASCADE） |
+| `address` | String | No | — | 差出人のメールアドレス（小文字） |
+| `level` | ThreadImportance | No | — | 覚えた段 |
+| `created_by_id` | String | Yes | — | FK → users（SET NULL）。最後に覚えさせた人 |
+| `created_at` | DateTime | No | now() | |
+
+`(mailbox_id, address)` で一意。
 
 ---
 

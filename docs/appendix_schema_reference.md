@@ -1,6 +1,6 @@
 # 付録: Prismaスキーマリファレンス
 
-> 最終更新: 2026-12-14
+> 最終更新: 2026-12-18
 > ソースファイル: `prisma/schema.prisma`
 
 ---
@@ -26,6 +26,7 @@ enum MessageDirection { incoming  outgoing }
 enum ThreadStatus  { open  in_progress  waiting  done  archived }
 enum JobStatus     { pending  success  failed }
 enum NotificationPriority { high  normal  low }
+enum ThreadImportance { high  normal  low }
 enum AuthType      { password  oauth }
 ```
 
@@ -51,6 +52,7 @@ enum AuthType      { password  oauth }
 | `thread_reads` | `thread_reads` | threads, users |
 | `known_devices`（追加列 `remember_until` `public_key` `key_id` `device_fp`） | `known_devices` | users（アプリのログイン維持。docs/24） |
 | `thread_embeddings` | `thread_embeddings` | threads（意味検索用のベクトル。docs/30） |
+| `importance_senders` | `importance_senders` | mailboxes, users（重要度モードで覚えた差出人。docs/37） |
 | `message_sends` | `message_sends` | messages, threads, mailboxes, users |
 | `mattermost_links` | `mattermost_links` | threads, users |
 | `mattermost_notifications` | `mattermost_notifications` | threads, users |
@@ -89,6 +91,7 @@ enum AuthType      { password  oauth }
 | `google_oauth_tokens` | `user_id` |
 | `password_reset_tokens` | `token` |
 | `api_tokens` | `token_hash` |
+| `importance_senders` | `(mailbox_id, address)` |
 
 ---
 
@@ -102,6 +105,8 @@ enum AuthType      { password  oauth }
 | `api_tokens` | `users` | CASCADE |
 | `thread_reads` | `threads` | CASCADE |
 | `thread_reads` | `users` | CASCADE |
+| `importance_senders` | `mailboxes` | CASCADE |
+| `importance_senders` | `users` | SET NULL |
 
 ---
 

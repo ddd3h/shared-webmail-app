@@ -43,6 +43,7 @@
 | GET | `/api/threads/[id]` | `src/app/api/threads/[id]/route.ts` |
 | POST | `/api/threads/[id]/assign` | `src/app/api/threads/[id]/assign/route.ts` |
 | POST | `/api/threads/[id]/status` | `src/app/api/threads/[id]/status/route.ts` |
+| PUT | `/api/threads/[id]/importance` | `src/app/api/threads/[id]/importance/route.ts` |
 | POST | `/api/threads/[id]/read` | `src/app/api/threads/[id]/read/route.ts` |
 | POST | `/api/threads/[id]/unread` | `src/app/api/threads/[id]/unread/route.ts` |
 | POST | `/api/threads/[id]/hide` | `src/app/api/threads/[id]/hide/route.ts` |

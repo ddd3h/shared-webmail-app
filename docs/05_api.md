@@ -80,6 +80,8 @@
 | GET | `/api/threads/[id]` | スレッド詳細 | 必要 | — |
 | POST | `/api/threads/[id]/assign` | 担当変更 | 必要 | — |
 | POST | `/api/threads/[id]/status` | ステータス変更 | 必要 | — |
+| POST | `/api/threads/bulk` | 選んだスレッドの一括操作（`action`: `read` / `unread` / `status` / `spam` / `unspam` / `delete` / `importance`）。`importance` では `importance` と `remember_sender` を渡す | 必要 | — |
+| PUT | `/api/threads/[id]/importance` | 重要度（最重要・重要・その他）の手動変更。差出人も覚えさせられる（[37_mail_importance.md](37_mail_importance.md)） | 必要 | — |
 | POST | `/api/threads/[id]/read` | 既読にする | 必要 | — |
 | POST | `/api/threads/[id]/unread` | 未読にする | 必要 | — |
 | POST | `/api/threads/[id]/hide` | 非表示 | 必要 | — |
@@ -211,6 +213,8 @@
 | `q` | string | フリーテキスト検索（`from:`, `to:`, `subject:`, `has:attachment`, `after:`, `before:` プレフィックス対応） |
 | `mine` | `'1'` | 自分が担当のもののみ |
 | `unread` | `'1'` | 未読のみ（クライアントサイドフィルタ） |
+| `importance` | string | 重要度モードの1つの段だけ: `high`（最重要）、`normal`（重要）、`low`（その他）。ほかの値は無視 |
+| `limit` | number | 1ページの件数。1〜200、省略時 50 |
 
 **レスポンス**:
 ```json
@@ -221,6 +225,8 @@
       "subject": "件名",
       "status": "open",
       "unread_count": 2,
+      "importance": "high",
+      "importance_reason": "conversation",
       "last_message_at": "2026-04-12T00:00:00.000Z",
       "mailbox": { "id": "...", "name": "共有メール", "type": "team" },
       "assigned_user": { "id": "...", "name": "担当者名" }

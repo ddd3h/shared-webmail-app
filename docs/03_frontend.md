@@ -1,6 +1,6 @@
 # フロントエンド
 
-> 最終更新: 2026-12-16
+> 最終更新: 2026-12-18
 
 ---
 
@@ -73,6 +73,8 @@ src/app/
 | `Nav` | `Nav.tsx` | ヘッダーナビ（デスクトップ）+ モバイルタブバー + メニューシート |
 | `RichEditor` | `RichEditor.tsx` | ContentEditable ベースのリッチテキストエディタ（返信・作成用） |
 | `DraftStatus` | `DraftStatus.tsx` | 下書き保存状態インジケータ（idle/saving/saved/error） |
+| `ThreadRow` | `threads/ThreadRow.tsx` | メール一覧の1行（スマホ用と PC 用のレイアウト）。時系列の一覧と重要度のパネルの両方で使う |
+| `ImportancePanels` | `threads/ImportancePanels.tsx` | 重要度モードの3つのパネル（最重要・重要・その他）。[37_mail_importance.md](37_mail_importance.md) |
 
 ### ページ固有コンポーネント
 
@@ -177,12 +179,15 @@ if (!res.ok) {
 - 検索プレフィックス: `from:`, `to:`, `subject:`, `has:attachment`, `after:`, `before:`
 - 複数選択: チェックボックスで選択 → 一括ステータス変更・削除
 - 新規作成: `ComposeModal` コンポーネント（インライン定義、下書き自動保存付き）
+- 表示の切り替え: タブの右端の「時系列｜重要度」で、最重要・重要・その他の3つのパネルに分けて表示できる。パネルごとに `GET /api/threads?importance=...&limit=...` を呼ぶ。送信済み・下書き・迷惑メールと検索中は時系列のまま（[37_mail_importance.md](37_mail_importance.md)）
+- 一括操作の「重要度」メニューで、選んだスレッドの段を変えられる。差出人も覚えさせられる
 
 ### `/threads/[id]` (スレッド詳細)
 
 - 権限に応じて返信ボタン・担当変更ドロップダウンの表示を制御（`data.permissions.can_reply`, `data.permissions.can_assign`）
 - チームメール: ステータス変更ドロップダウン・Mattermostボタン表示
 - 全メッセージを時系列で表示。最新メッセージのみ展開、他は折りたたみ
+- 見出しの下の段のボタンで、重要度（最重要・重要・その他）を手で変えられる。自動で決まった段なら判定の理由も出る
 
 ### `LoginForm.tsx`
 

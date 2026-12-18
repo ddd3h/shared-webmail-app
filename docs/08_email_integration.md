@@ -1,6 +1,6 @@
 # メール連携
 
-> 最終更新: 2026-04-12
+> 最終更新: 2026-12-18
 
 ---
 
@@ -48,12 +48,15 @@ syncMailbox(mailboxId)
 6. 各メッセージを処理:
    a. external_message_id（Message-ID）で重複チェック
    b. mailparser でエンベロープ解析（Subject, From, To, Cc, Date, In-Reply-To, References）
+      一斉配信のヘッダー（List-Id, List-Unsubscribe, Precedence, Auto-Submitted）があれば messages.is_bulk を true にする
    c. 本文取得（text_body, html_body）
    d. 添付ファイル取得・保存（storage/attachments/{uuid}{ext}）
    e. findOrCreateThread() でスレッド統合
    f. messages テーブルにINSERT
    g. threads.unread_count をインクリメント（個人メール）
       または thread_reads を削除（チームメール = 未読扱いに）
+   h. 迷惑メールでない受信なら scoreThreadImportance() で重要度の段を決め直す
+      （src/lib/importance-server.ts。docs/37_mail_importance.md）
 7. mailbox_sync_states を更新（last_seen_uid, last_success_at 等）
 8. 新着メッセージがあれば通知処理:
    - チームメール: can_view=true の全ユーザーに通知
