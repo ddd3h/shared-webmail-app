@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { AUTH, MAILBOX_ID } from './helpers/constants';
+import { AUTH, MAILBOX_ID, USERS } from './helpers/constants';
 import { db } from './helpers/db';
 import { hasHorizontalOverflow } from './helpers/ui';
 
@@ -77,4 +77,20 @@ test('アバターをタップして選び、「重要度」から最重要に�
   await expect(page.getByTestId('importance-count-low')).toHaveText('1 件');
   await expect(panel(page, 'low').getByText('スマホ重要度 お知らせ2').filter({ visible: true })).toBeVisible();
   expect(await db.importance_senders.count()).toBe(0);
+});
+
+test('スレッドの画面: 担当付きの共有メールでも、段のボタンが画面の中にあり、横にはみ出さない。押すと段を変えられる', async ({ page }) => {
+  const t = await db.threads.findFirstOrThrow({ where: { subject: 'スマホ重要度 見積り' } });
+  await db.threads.update({ where: { id: t.id }, data: { assigned_user_id: USERS.sato.id } });
+  await page.goto(`/threads/${t.id}`);
+  const chip = page.getByTestId('importance-chip');
+  await expect(chip).toBeVisible();
+  const box = await chip.boundingBox();
+  const width = page.viewportSize()!.width;
+  expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+  expect(await hasHorizontalOverflow(page)).toBe(false);
+  await chip.click();
+  await page.getByTestId('importance-set-high').click();
+  await expect.poll(async () => (await db.threads.findUniqueOrThrow({ where: { id: t.id } })).importance).toBe('high');
+  expect(await hasHorizontalOverflow(page)).toBe(false);
 });

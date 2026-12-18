@@ -107,8 +107,11 @@ function headerText(v: unknown): string {
 }
 
 // Mailing lists, newsletters and auto-replies mark themselves in the headers. Read at sync time: the headers are not kept.
+// mailparser folds every List-* header (List-Id, List-Unsubscribe, ...) into one `list` key: { id, unsubscribe, ... }.
 export function bulkFromHeaders(headers: { get(name: string): unknown } | null | undefined): boolean {
   if (!headers) return false;
+  const list = headers.get('list');
+  if (list && typeof list === 'object' && Object.keys(list).length > 0) return true;
   if (headers.get('list-id') != null || headers.get('list-unsubscribe') != null) return true;
   if (/^(bulk|list|junk)$/i.test(headerText(headers.get('precedence')).trim())) return true;
   const auto = lower(headerText(headers.get('auto-submitted')));

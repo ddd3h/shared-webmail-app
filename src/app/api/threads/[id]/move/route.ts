@@ -3,6 +3,7 @@ import { getSession, requireAuth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { logAudit } from '@/lib/audit';
 import { canViewMailbox } from '@/lib/rbac';
+import { scoreThreadImportanceSafe } from '@/lib/importance-server';
 
 // POST /api/threads/[id]/move
 // Moves a thread into a team mailbox: from the person's own mailbox, or from another team mailbox they are a member of.
@@ -54,6 +55,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       data: { mailbox_id: target_mailbox_id }
     }),
   ]);
+  // 重要度モード: the tier was worked out from the old mailbox's side (its address, whom it wrote to); judge again from the new one.
+  // A tier set by hand stays.
+  await scoreThreadImportanceSafe(id);
 
   await logAudit({
     actorUserId: session!.userId,

@@ -111,6 +111,7 @@ describe('hasUrgentWord', () => {
 describe('bulkFromHeaders', () => {
   const headers = (h: Record<string, unknown>) => new Map(Object.entries(h));
   it('is true for list and bulk headers', () => {
+    expect(bulkFromHeaders(headers({ list: { unsubscribe: { url: 'https://x' } } }))).toBe(true);
     expect(bulkFromHeaders(headers({ 'list-id': { id: 'news.example.com' } }))).toBe(true);
     expect(bulkFromHeaders(headers({ 'list-unsubscribe': { url: 'https://x' } }))).toBe(true);
     expect(bulkFromHeaders(headers({ precedence: 'bulk' }))).toBe(true);
@@ -121,6 +122,7 @@ describe('bulkFromHeaders', () => {
     expect(bulkFromHeaders(headers({ subject: 'hi' }))).toBe(false);
     expect(bulkFromHeaders(headers({ 'auto-submitted': 'no' }))).toBe(false);
     expect(bulkFromHeaders(headers({ precedence: 'first-class' }))).toBe(false);
+    expect(bulkFromHeaders(headers({ list: {} }))).toBe(false);
     expect(bulkFromHeaders(undefined)).toBe(false);
   });
 });

@@ -11,9 +11,11 @@ vi.mock('@/lib/db', () => ({
 vi.mock('@/lib/auth', () => ({ getSession: vi.fn(async () => ({ userId: 'u1', role: 'user' })), requireAuth: vi.fn() }));
 vi.mock('@/lib/audit', () => ({ logAudit: vi.fn() }));
 vi.mock('@/lib/rbac', () => ({ canViewMailbox: vi.fn() }));
+vi.mock('@/lib/importance-server', () => ({ scoreThreadImportanceSafe: vi.fn() }));
 
 import { prisma } from '@/lib/db';
 import { canViewMailbox } from '@/lib/rbac';
+import { scoreThreadImportanceSafe } from '@/lib/importance-server';
 import { POST } from '@/app/api/threads/[id]/move/route';
 
 const move = (target: string) => POST(new Request('http://x', { method: 'POST', body: JSON.stringify({ target_mailbox_id: target }) }) as any, { params: Promise.resolve({ id: 't1' }) });
@@ -32,6 +34,16 @@ describe('POST /api/threads/:id/move', () => {
     members({ A: ['u1', 'u9'], B: ['u1'] });
     expect((await move('B')).status).toBe(200);
     expect((prisma.threads.update as any).mock.calls[0][0].data).toEqual({ mailbox_id: 'B', assigned_user_id: null });
+  });
+  it('移したら、重要度の段を移動先のメールボックスの立場で決め直す。移せなかったときは決め直さない', async () => {
+    (prisma.threads.findUnique as any).mockResolvedValue(thread({ id: 'A', type: 'team', owner_user_id: null }));
+    members({ A: ['u1'], B: ['u1'] });
+    await move('B');
+    expect(scoreThreadImportanceSafe).toHaveBeenCalledWith('t1');
+    (scoreThreadImportanceSafe as any).mockClear();
+    members({ A: ['u1'] });
+    await move('B');
+    expect(scoreThreadImportanceSafe).not.toHaveBeenCalled();
   });
   it('担当が移動先も見られるなら、担当はそのまま', async () => {
     (prisma.threads.findUnique as any).mockResolvedValue(thread({ id: 'A', type: 'team', owner_user_id: null }, 'u9'));
