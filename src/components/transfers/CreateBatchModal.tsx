@@ -1,11 +1,14 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Modal, api, btn, btnPrimary, inp, yen } from '@/components/work/ui';
 import { todayJst } from '@/components/payments/shared';
+import TransferPreview, { type PreviewData } from './TransferPreview';
 
 type Problem = { id: string; label: string; reason: string };
 
 // Asks for the 振込指定日 and makes the 全銀 file. If any line can't go into the file, nothing is made and every problem is listed.
+// 「同じ口座への振込を合算する」 (on at first) makes lines to the same account one transfer, so one fee is paid; the
+// preview below shows, before anything is made, how much each person will receive and what it is made of.
 export default function CreateBatchModal({ kind, ids, items, total, hasBatched, suggestedDate, onClose, onCreated }: {
   kind: 'payment' | 'payroll' | 'monthly'; ids: string[]; items?: { type: string; ids: string[] }[]; total: number; hasBatched: boolean; suggestedDate?: string; onClose: () => void; onCreated: (batchId: string, fileName: string) => void;
 }) {
@@ -13,14 +16,31 @@ export default function CreateBatchModal({ kind, ids, items, total, hasBatched, 
   const [date, setDate] = useState(suggestedDate && suggestedDate >= todayJst() ? suggestedDate : todayJst());
   const [category, setCategory] = useState<'11' | '12'>('11');
   const [force, setForce] = useState(false);
+  const [merge, setMerge] = useState(true);
+  const [preview, setPreview] = useState<PreviewData | null>(null);
   const [problems, setProblems] = useState<Problem[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const source = { kind, ids: kind === 'monthly' ? [] : ids, ...(kind === 'monthly' ? { items } : {}), force, merge };
+  const sourceKey = JSON.stringify(source);
+  useEffect(() => {
+    let live = true;
+    setPreview(null);
+    api('/api/transfers/batches/preview', 'POST', JSON.parse(sourceKey)).then(async res => {
+      if (!live || !res.ok) return;
+      const p = await res.json();
+      if (!live) return;
+      setPreview(p);
+      setProblems(p.problems ?? []);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [sourceKey]);
+
   async function create() {
     setBusy(true); setError(''); setProblems([]);
     try {
-      const res = await api('/api/transfers/batches', 'POST', { kind, ids: kind === 'monthly' ? [] : ids, ...(kind === 'monthly' ? { items } : {}), transfer_date: date, force, ...(kind === 'payroll' ? { category } : {}) });
+      const res = await api('/api/transfers/batches', 'POST', { ...source, transfer_date: date, ...(kind === 'payroll' ? { category } : {}) });
       if (res.ok) { const b = await res.json(); onCreated(b.id, b.file_name); return; }
       const e = await res.json().catch(() => ({}));
       if (e.problems) setProblems(e.problems);
@@ -39,6 +59,11 @@ export default function CreateBatchModal({ kind, ids, items, total, hasBatched, 
           <div><label className="text-xs text-gray-600">種別</label>
             <select className={inp} value={category} onChange={e => setCategory(e.target.value as '11' | '12')}><option value="11">給与振込</option><option value="12">賞与振込</option></select></div>
         )}
+        <label className="flex items-start gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
+          <input type="checkbox" className="mt-0.5" checked={merge} onChange={e => setMerge(e.target.checked)} data-testid="merge-transfers" />
+          <span>同じ口座への振込を合算する（同じ人の給与と経費の立替金などを1回の振込にして、振込手数料を減らします）</span>
+        </label>
+        {preview ? <TransferPreview data={preview} /> : <p className="text-xs text-gray-400">振込の内容を計算しています…</p>}
         {hasBatched && (
           <label className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
             <input type="checkbox" className="mt-0.5" checked={force} onChange={e => setForce(e.target.checked)} />

@@ -1280,6 +1280,11 @@ model transfer_batches {
   category_code String
   transfer_date DateTime  @db.Date
   item_count    Int
+  // how many list lines (statements, requests, one person's expenses) went in; item_count is the transfers in the file.
+  // They differ when transfers to the same account were merged. Null for files made before merging existed.
+  source_count  Int?
+  // per transfer: who, bank and branch, last 4 digits, amount and what it pays (lib/transfer-merge.ts). No account number.
+  summary       Json?
   total_amount  Int
   file_name     String
   content_b64   String    @db.Text

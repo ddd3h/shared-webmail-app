@@ -3,9 +3,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const store = new Map<string, string>();
 vi.mock('@/lib/db', () => {
   const tx: any = {
-    transfer_batches: { create: vi.fn(), updateMany: vi.fn() },
+    transfer_batches: { create: vi.fn(), updateMany: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn() },
     payment_requests: { updateMany: vi.fn(), findMany: vi.fn() },
     payslips: { updateMany: vi.fn(), update: vi.fn(), findMany: vi.fn() },
+    expense_claims: { updateMany: vi.fn(), findMany: vi.fn() },
   };
   return {
     prisma: {
@@ -13,7 +14,9 @@ vi.mock('@/lib/db', () => {
       users: { findMany: vi.fn(), count: vi.fn() },
       payslips: { findMany: vi.fn(), updateMany: vi.fn() },
       payment_requests: { findMany: vi.fn(), updateMany: vi.fn() },
+      expense_claims: { findMany: vi.fn() },
       transfer_batches: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
+      audit_logs: { findMany: vi.fn(async () => []) },
       $transaction: vi.fn(async (fn: any) => fn(tx)),
       __tx: tx,
     },
@@ -45,7 +48,9 @@ import { POST as verify } from '@/app/api/bank-accounts/[userId]/verify/route';
 import { GET as getSettings, PUT as putSettings } from '@/app/api/zengin/settings/route';
 import { GET as listBatches, POST as createBatch } from '@/app/api/transfers/batches/route';
 import { POST as markPaid } from '@/app/api/transfers/batches/[id]/mark-paid/route';
-import { DELETE as cancelBatch } from '@/app/api/transfers/batches/[id]/route';
+import { DELETE as cancelBatch, GET as getBatch } from '@/app/api/transfers/batches/[id]/route';
+import { POST as previewBatch } from '@/app/api/transfers/batches/preview/route';
+import { POST as rebuildBatches } from '@/app/api/transfers/batches/rebuild/route';
 import { GET as download } from '@/app/api/transfers/batches/[id]/download/route';
 
 const db = prisma as any;
@@ -463,5 +468,200 @@ describe('ダウンロード・記録・取り消し', () => {
     expect((await cancelBatch(json({}, 'DELETE'), ctx())).status).toBe(409);
     (getActor as any).mockResolvedValue(actor());
     expect((await cancelBatch(json({}, 'DELETE'), ctx())).status).toBe(403);
+  });
+});
+
+// ---- 同じ口座への振込の合算 ----
+const SUZUKI = acctRow({ user_id: 'u3', account_number_enc: 'enc:7654321', account_holder: 'スズキ ハナコ' });
+const claim = (id: string, amount: number, o: object = {}) => ({
+  id, user_id: 'u2', amount, status: 'approved', payment_method: 'personal', payslip_id: null, batch_id: null, user: { name: '佐藤', bank_account: acctRow() }, ...o,
+});
+const dataRecords = (content_b64: string) => Buffer.from(content_b64, 'base64').toString('latin1').split('\r\n').filter(r => r.startsWith('2'));
+const MONTHLY = { kind: 'monthly', items: [{ type: 'payslip', ids: ['s1', 's2'] }, { type: 'expense', ids: ['c1', 'c2'] }] };
+const monthlyData = () => {
+  db.payslips.findMany.mockResolvedValue([slip({ id: 's1' }), slip({ id: 's2', title: '業務委託費', user: { name: '鈴木', bank_account: SUZUKI } })]);
+  db.expense_claims.findMany.mockResolvedValue([claim('c1', 5000), claim('c2', 7000)]);
+  db.__tx.transfer_batches.create.mockImplementation(async (a: any) => ({ id: 'b5', ...a.data }));
+  db.__tx.payslips.updateMany.mockResolvedValue({ count: 2 });
+  db.__tx.expense_claims.updateMany.mockResolvedValue({ count: 2 });
+};
+
+describe('同じ口座への振込の合算（作成時に選ぶ）', () => {
+  it('合算すると、佐藤の給与と経費の立替金が1件の振込になり、内訳と元の件数を保存する', async () => {
+    await configure();
+    monthlyData();
+    const res = await createBatch(json({ ...MONTHLY, merge: true, transfer_date: tomorrow() }));
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ count: 2, source_count: 3, total: 255000 * 2 + 12000 });
+    const saved = db.__tx.transfer_batches.create.mock.calls[0][0].data;
+    expect(saved).toMatchObject({ item_count: 2, source_count: 3, total_amount: 522000 });
+    const records = dataRecords(saved.content_b64);
+    expect(records).toHaveLength(2);
+    expect(records[0].slice(80, 90)).toBe('0000267000'); // 255,000 + 5,000 + 7,000
+    expect(records[1].slice(80, 90)).toBe('0000255000');
+    expect(saved.summary[0]).toEqual({
+      who: '佐藤', bank: 'みずほ銀行 新宿支店', last4: '4567', amount: 267000,
+      items: [{ what: '2026-10 給与', amount: 255000 }, { what: '経費の立替金（2件）', amount: 12000 }],
+    });
+    // the items are still claimed one by one, so 振込済 and 取り消し work as before
+    expect(db.__tx.payslips.updateMany.mock.calls[0][0].where.id).toEqual({ in: ['s1', 's2'] });
+    expect(db.__tx.expense_claims.updateMany.mock.calls[0][0].where.id).toEqual({ in: ['c1', 'c2'] });
+    expect(logAudit).toHaveBeenCalledWith(expect.objectContaining({ actionType: 'transfer_batch_create', metadata: expect.objectContaining({ merge: true, count: 2, source_count: 3 }) }));
+  });
+
+  it('合算しないと、今までどおり1件ずつ（内訳は1件ずつ保存）', async () => {
+    await configure();
+    monthlyData();
+    const res = await createBatch(json({ ...MONTHLY, merge: false, transfer_date: tomorrow() }));
+    expect(await res.json()).toMatchObject({ count: 3, source_count: 3 });
+    const saved = db.__tx.transfer_batches.create.mock.calls[0][0].data;
+    expect(dataRecords(saved.content_b64)).toHaveLength(3);
+    expect(saved.summary).toHaveLength(3);
+  });
+
+  it('merge を省くと合算しない（API の今までの動き）', async () => {
+    await configure();
+    monthlyData();
+    expect((await (await createBatch(json({ ...MONTHLY, transfer_date: tomorrow() }))).json()).count).toBe(3);
+  });
+
+  it('給与の振込のタブでも、同じ人の明細2枚を1件にまとめる', async () => {
+    await configure();
+    db.payslips.findMany.mockResolvedValue([slip({ id: 's1' }), slip({ id: 's2', title: '賞与' })]);
+    db.__tx.transfer_batches.create.mockImplementation(async (a: any) => ({ id: 'b6', ...a.data }));
+    db.__tx.payslips.updateMany.mockResolvedValue({ count: 2 });
+    const res = await createBatch(json({ kind: 'payroll', ids: ['s1', 's2'], merge: true, transfer_date: tomorrow() }));
+    expect(await res.json()).toMatchObject({ count: 1, source_count: 2, total: 510000 });
+  });
+});
+
+describe('作成前の確認（POST /api/transfers/batches/preview）', () => {
+  it('振込ごとの金額と内訳を返す。口座番号は返さず、ファイルも作らない', async () => {
+    monthlyData();
+    const res = await previewBatch(json({ ...MONTHLY, merge: true }));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body).toMatchObject({ count: 2, source_count: 3, total: 522000 });
+    expect(body.transfers[0]).toMatchObject({ who: '佐藤', amount: 267000, last4: '4567' });
+    expect(JSON.stringify(body)).not.toContain('1234567');
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('作れないものがあれば、問題を返す', async () => {
+    db.payslips.findMany.mockResolvedValue([slip({ id: 's1', user: { name: '鈴木', bank_account: null } })]);
+    const res = await previewBatch(json({ kind: 'payroll', ids: ['s1'], merge: true }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).problems[0].reason).toContain('登録されていません');
+  });
+
+  it('一般ユーザーは403', async () => {
+    (getActor as any).mockResolvedValue(actor());
+    expect((await previewBatch(json({ ...MONTHLY, merge: true }))).status).toBe(403);
+  });
+});
+
+describe('作成済みのデータを合算して作り直す（POST /api/transfers/batches/rebuild）', () => {
+  const oldBatches = [
+    { id: 'b1', kind: 'payroll', category_code: '11', transfer_date: new Date(`${tomorrow()}T00:00:00Z`), paid_at: null },
+    { id: 'b2', kind: 'monthly', category_code: '21', transfer_date: new Date(`${tomorrow()}T00:00:00Z`), paid_at: null },
+  ];
+  const setup = (batches = oldBatches) => {
+    db.transfer_batches.findMany.mockResolvedValue(batches);
+    // first the ids in the old files, then the full rows
+    db.payslips.findMany.mockImplementation(async (a: any) => (a.where.batch_id ? [{ id: 's1' }] : [slip({ id: 's1', batch_id: 'b1' })]));
+    db.payment_requests.findMany.mockResolvedValue([]);
+    db.expense_claims.findMany.mockImplementation(async (a: any) => (a.where.batch_id ? [{ id: 'c1' }, { id: 'c2' }] : [claim('c1', 5000, { batch_id: 'b2' }), claim('c2', 7000, { batch_id: 'b2' })]));
+    db.__tx.transfer_batches.findMany.mockResolvedValue(batches.map(b => ({ id: b.id })));
+    db.__tx.transfer_batches.create.mockImplementation(async (a: any) => ({ id: 'b7', ...a.data }));
+    db.__tx.payslips.updateMany.mockResolvedValue({ count: 1 });
+    db.__tx.expense_claims.updateMany.mockResolvedValue({ count: 2 });
+    db.__tx.payment_requests.updateMany.mockResolvedValue({ count: 0 });
+    db.__tx.transfer_batches.deleteMany.mockResolvedValue({ count: batches.length });
+  };
+  const body = (o: object = {}) => ({ batch_ids: ['b1', 'b2'], merge: true, transfer_date: tomorrow(), confirm_not_sent: true, ...o });
+
+  it('2つのファイルを1つにまとめ、佐藤への振込を1件にする。明細と経費は新しいファイルに移り、古いファイルは消える', async () => {
+    await configure();
+    setup();
+    const res = await rebuildBatches(json(body()));
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ id: 'b7', count: 1, source_count: 2, total: 267000 });
+    const saved = db.__tx.transfer_batches.create.mock.calls[0][0].data;
+    // a file that mixes kinds is a 月次まとめ (総合振込)
+    expect(saved).toMatchObject({ kind: 'monthly', category_code: '21', item_count: 1, source_count: 2, total_amount: 267000 });
+    expect(db.__tx.payslips.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['s1'] }, batch_id: { in: ['b1', 'b2'] } }, data: { batch_id: 'b7' } });
+    expect(db.__tx.expense_claims.updateMany).toHaveBeenCalledWith({ where: { id: { in: ['c1', 'c2'] }, batch_id: { in: ['b1', 'b2'] } }, data: { batch_id: 'b7' } });
+    expect(db.__tx.transfer_batches.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ['b1', 'b2'] }, paid_at: null } });
+    expect(logAudit).toHaveBeenCalledWith(expect.objectContaining({ actionType: 'transfer_batch_rebuild', targetId: 'b7', metadata: expect.objectContaining({ from: ['b1', 'b2'], merge: true }) }));
+  });
+
+  it('1つだけ選べば、そのファイルを合算版に作り直す。種類と種別はそのまま', async () => {
+    await configure();
+    setup([oldBatches[0]]);
+    db.payslips.findMany.mockImplementation(async (a: any) => (a.where.batch_id ? [{ id: 's1' }, { id: 's2' }] : [slip({ id: 's1', batch_id: 'b1' }), slip({ id: 's2', title: '賞与', batch_id: 'b1' })]));
+    db.expense_claims.findMany.mockResolvedValue([]);
+    db.__tx.payslips.updateMany.mockResolvedValue({ count: 2 });
+    const res = await rebuildBatches(json(body({ batch_ids: ['b1'] })));
+    expect(res.status).toBe(201);
+    expect(db.__tx.transfer_batches.create.mock.calls[0][0].data).toMatchObject({ kind: 'payroll', category_code: '11', item_count: 1, source_count: 2 });
+  });
+
+  it('振込済みのファイルは作り直せない（409）。何も変えない', async () => {
+    await configure();
+    setup([{ ...oldBatches[0], paid_at: new Date() } as any, oldBatches[1]]);
+    const res = await rebuildBatches(json(body()));
+    expect(res.status).toBe(409);
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('見つからないファイルがあれば404', async () => {
+    await configure();
+    setup([oldBatches[0]]);
+    expect((await rebuildBatches(json(body()))).status).toBe(404);
+  });
+
+  it('「銀行にまだ送っていない」の確認がなければ400', async () => {
+    await configure();
+    setup();
+    expect((await rebuildBatches(json(body({ confirm_not_sent: false })))).status).toBe(400);
+    expect((await rebuildBatches(json({ batch_ids: ['b1'], merge: true, transfer_date: tomorrow() }))).status).toBe(400);
+  });
+
+  it('作り直す途中で、誰かが振込済にした（消せた件数が足りない）なら409で、何も残さない', async () => {
+    await configure();
+    setup();
+    db.__tx.transfer_batches.deleteMany.mockResolvedValue({ count: 1 });
+    expect((await rebuildBatches(json(body()))).status).toBe(409);
+  });
+
+  it('口座が未確認になった人がいれば、問題を返して作り直さない', async () => {
+    await configure();
+    setup();
+    db.payslips.findMany.mockImplementation(async (a: any) => (a.where.batch_id ? [{ id: 's1' }] : [slip({ id: 's1', batch_id: 'b1', user: { name: '佐藤', bank_account: acctRow({ verified_at: null }) } })]));
+    const res = await rebuildBatches(json(body()));
+    expect(res.status).toBe(422);
+    expect((await res.json()).problems[0].reason).toContain('未確認');
+    expect(db.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('一般ユーザーは403', async () => {
+    (getActor as any).mockResolvedValue(actor());
+    expect((await rebuildBatches(json(body()))).status).toBe(403);
+  });
+});
+
+describe('作成履歴の内訳（GET /api/transfers/batches/:id）', () => {
+  it('保存した内訳を返す。ファイルの中身は返さない', async () => {
+    const summary = [{ who: '佐藤', bank: 'みずほ銀行 新宿支店', last4: '4567', amount: 267000, items: [] }];
+    db.transfer_batches.findUnique.mockResolvedValue({ id: 'b1', item_count: 1, source_count: 2, total_amount: 267000, summary, content_b64: 'secret' });
+    const res = await getBatch(new Request('http://x') as any, ctx());
+    expect(res.status).toBe(200);
+    const b = await res.json();
+    expect(b).toMatchObject({ id: 'b1', count: 1, source_count: 2, summary });
+    expect(JSON.stringify(b)).not.toContain('secret');
+  });
+  it('一般ユーザーは403', async () => {
+    (getActor as any).mockResolvedValue(actor());
+    expect((await getBatch(new Request('http://x') as any, ctx())).status).toBe(403);
   });
 });
