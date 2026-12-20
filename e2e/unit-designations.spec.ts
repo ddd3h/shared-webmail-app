@@ -135,13 +135,36 @@ test.describe('画面', () => {
     await page.getByRole('button', { name: '承認者・評価者' }).click();
     const unit = page.getByRole('listitem', { name: '営業部' });
     await expect(unit.getByTestId('designation-expense')).toContainText('指定なし');
+    // choosing a person saves at once (no other button to press), and says so next to the field
     await unit.getByLabel('営業部の経費の承認者に加える人').selectOption({ label: '鈴木' });
-    await unit.getByTestId('designation-expense').getByRole('button', { name: /加える/ }).click();
     await expect(unit.getByRole('button', { name: '営業部の経費の承認者から鈴木を外す' })).toBeVisible(); // the chip
-    expect(await db.org_unit_designations.count({ where: { unit_id: org.sales, kind: 'expense', user_id: USERS.suzuki.id } })).toBe(1);
+    await expect(unit.getByTestId('designation-expense').getByRole('status')).toHaveText('保存しました');
+    await expect.poll(() => db.org_unit_designations.count({ where: { unit_id: org.sales, kind: 'expense', user_id: USERS.suzuki.id } })).toBe(1);
+    await expect(unit.getByLabel('営業部の経費の承認者に加える人')).toHaveValue('');
+    // evaluators: two chosen one after the other keep that order (the first one evaluates)
+    await unit.getByLabel('営業部の評価者に加える人').selectOption({ label: '田中' });
+    await expect(unit.getByRole('button', { name: '営業部の評価者から田中を外す' })).toBeVisible();
+    await unit.getByLabel('営業部の評価者に加える人').selectOption({ label: '鈴木' });
+    await expect(unit.getByTestId('designation-evaluation')).toContainText('1.田中');
+    await expect(unit.getByTestId('designation-evaluation')).toContainText('2.鈴木');
+    await expect.poll(async () => (await db.org_unit_designations.findMany({ where: { unit_id: org.sales, kind: 'evaluation' }, orderBy: { created_at: 'asc' } })).map(d => d.user_id)).toEqual([USERS.tanaka.id, USERS.suzuki.id]);
+    // still there after opening the page again
+    await page.reload();
+    await page.getByRole('button', { name: '承認者・評価者' }).click();
+    await expect(unit.getByRole('button', { name: '営業部の経費の承認者から鈴木を外す' })).toBeVisible();
     await unit.getByRole('button', { name: '営業部の経費の承認者から鈴木を外す' }).click();
     await expect(unit.getByTestId('designation-expense').getByText('指定なし')).toBeVisible();
-    expect(await db.org_unit_designations.count({ where: { unit_id: org.sales } })).toBe(0);
+    await expect.poll(() => db.org_unit_designations.count({ where: { unit_id: org.sales, kind: 'expense' } })).toBe(0);
+  });
+  test('人事が自分を経費の承認者に選ぶと、理由が出て、保存されない', async ({ page, as }) => {
+    const org = await buildOrg(as);
+    await page.goto('/org');
+    await page.getByRole('button', { name: '承認者・評価者' }).click();
+    const unit = page.getByRole('listitem', { name: '営業部' });
+    await unit.getByLabel('営業部の経費の承認者に加える人').selectOption({ label: USERS.keiri.name });
+    await expect(unit.getByTestId('designation-expense').getByRole('status')).toContainText('自分');
+    await expect(unit.getByTestId('designation-expense')).toContainText('指定なし');
+    expect(await db.org_unit_designations.count({ where: { unit_id: org.sales, kind: 'expense' } })).toBe(0);
   });
   test('部署を指定する権限のない人には、タブが出ない', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: AUTH.sato });
