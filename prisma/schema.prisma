@@ -1285,6 +1285,8 @@ model transfer_batches {
   source_count  Int?
   // per transfer: who, bank and branch, last 4 digits, amount and what it pays (lib/transfer-merge.ts). No account number.
   summary       Json?
+  // first download of the file: it may be at the bank already (a warning before making it again)
+  downloaded_at DateTime?
   total_amount  Int
   file_name     String
   content_b64   String    @db.Text

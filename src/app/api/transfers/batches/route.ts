@@ -18,15 +18,10 @@ export async function GET() {
   if (!(await financeActor())) return forbidden();
   const rows = await prisma.transfer_batches.findMany({
     orderBy: { created_at: 'desc' }, take: 100,
-    select: { id: true, kind: true, category_code: true, transfer_date: true, item_count: true, source_count: true, total_amount: true, file_name: true, created_at: true, paid_at: true, creator: { select: { name: true } } },
+    select: { id: true, kind: true, category_code: true, transfer_date: true, item_count: true, source_count: true, total_amount: true, file_name: true, created_at: true, paid_at: true, downloaded_at: true, creator: { select: { name: true } } },
   });
-  const open = rows.filter(r => !r.paid_at).map(r => r.id);
-  const downloads = open.length
-    ? await prisma.audit_logs.findMany({ where: { action_type: 'transfer_batch_download', target_type: 'transfer_batches', target_id: { in: open } }, select: { target_id: true } })
-    : [];
-  const downloaded = new Set(downloads.map(d => d.target_id));
   return NextResponse.json({
-    items: rows.map(r => ({ ...r, transfer_date: day(r.transfer_date), paid_at: r.paid_at ? day(r.paid_at) : null, creator: r.creator?.name ?? null, downloaded: downloaded.has(r.id) })),
+    items: rows.map(({ downloaded_at, ...r }) => ({ ...r, transfer_date: day(r.transfer_date), paid_at: r.paid_at ? day(r.paid_at) : null, creator: r.creator?.name ?? null, downloaded: !!downloaded_at })),
   });
 }
 

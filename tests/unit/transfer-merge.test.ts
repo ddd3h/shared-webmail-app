@@ -38,6 +38,11 @@ describe('groupTransfers: 同じ口座への振込を1つにまとめる', () =>
     expect(groupTransfers(lines, true)).toHaveLength(6);
   });
 
+  it('alone の行（取引先が手数料を負担する振込申請）は、同じ口座でも合算しない', () => {
+    const groups = groupTransfers([line({ amount: 1 }), line({ amount: 2, alone: true }), line({ amount: 3 })], true);
+    expect(groups.map(g => g.row.amount)).toEqual([4, 2]);
+  });
+
   it('順番は、最初に出てきた順', () => {
     const b = line({ who: '鈴木', accountNumber: '7654321', amount: 5 });
     const groups = groupTransfers([b, line(), line({ who: '鈴木', accountNumber: '7654321', amount: 6 })], true);

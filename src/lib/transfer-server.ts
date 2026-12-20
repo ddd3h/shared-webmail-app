@@ -16,7 +16,7 @@ export type Problem = { id: string; label: string; reason: string };
 // `ref` (monthly files): what the line stands for, so the right rows are claimed. One expense line covers all of one person's claims.
 export type ItemRef = { type: 'payslip' | 'payment' | 'expense'; ids: string[] };
 // who / what: the person or company paid, and what the line pays (shown in the breakdown of a merged transfer)
-type Line = ZenginRow & { id: string; label: string; who: string; what: string; ref?: ItemRef };
+type Line = ZenginRow & { id: string; label: string; who: string; what: string; alone?: boolean; ref?: ItemRef };
 type Kind = 'payment' | 'payroll' | 'monthly';
 type Loaded = { lines: Line[]; problems: Problem[] };
 
@@ -68,7 +68,8 @@ async function loadPaymentLines(ids: string[], force: boolean): Promise<Loaded> 
       accountChangedSinceApproval(r, v) ? ACCOUNT_CHANGED_REASON :
       batchedReason(r.batch_id, force);
     return checkLine({
-      id, label: `${v.name} 宛「${r.title}」`, who: v.name, what: `振込申請「${r.title}」`, bankCode: v.bank_code ?? '', bankName: v.bank_name, branchCode: v.branch_code ?? '', branchName: v.branch_name,
+      // a fee the vendor bears is taken off this request's amount, so it must stay its own transfer (lib/transfer-merge.ts)
+      id, label: `${v.name} 宛「${r.title}」`, who: v.name, what: `振込申請「${r.title}」`, alone: r.fee_bearer === 'vendor' && r.fee > 0, bankCode: v.bank_code ?? '', bankName: v.bank_name, branchCode: v.branch_code ?? '', branchName: v.branch_name,
       accountType: v.account_type as ZenginRow['accountType'], accountNumber: await readAccountNumber(v.account_number_enc),
       holder: v.account_holder, amount: transferAmount(r),
     }, problem);

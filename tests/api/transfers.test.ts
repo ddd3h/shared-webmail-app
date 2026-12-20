@@ -16,7 +16,6 @@ vi.mock('@/lib/db', () => {
       payment_requests: { findMany: vi.fn(), updateMany: vi.fn() },
       expense_claims: { findMany: vi.fn() },
       transfer_batches: { findUnique: vi.fn(), findMany: vi.fn(), updateMany: vi.fn(), delete: vi.fn() },
-      audit_logs: { findMany: vi.fn(async () => []) },
       $transaction: vi.fn(async (fn: any) => fn(tx)),
       __tx: tx,
     },
@@ -408,6 +407,8 @@ describe('ダウンロード・記録・取り消し', () => {
     expect(res.headers.get('content-disposition')).toContain('f.txt');
     expect(res.headers.get('cache-control')).toBe('no-store');
     expect(logAudit).toHaveBeenCalledWith(expect.objectContaining({ actionType: 'transfer_batch_download' }));
+    // the first download is kept on the file (a warning before making it again)
+    expect(db.transfer_batches.updateMany).toHaveBeenCalledWith({ where: { id: 'b1', downloaded_at: null }, data: { downloaded_at: expect.any(Date) } });
     (getActor as any).mockResolvedValue(actor());
     expect((await download(new Request('http://x') as any, ctx())).status).toBe(403);
   });
@@ -532,6 +533,22 @@ describe('同じ口座への振込の合算（作成時に選ぶ）', () => {
     db.__tx.payslips.updateMany.mockResolvedValue({ count: 2 });
     const res = await createBatch(json({ kind: 'payroll', ids: ['s1', 's2'], merge: true, transfer_date: tomorrow() }));
     expect(await res.json()).toMatchObject({ count: 1, source_count: 2, total: 510000 });
+  });
+});
+
+describe('取引先が手数料を負担する振込申請は合算しない', () => {
+  it('同じ取引先への申請3件のうち、先方負担の手数料を引く1件は別の振込のまま。残りの2件だけを合算する', async () => {
+    await configure();
+    const vendor = { name: 'A社', verified_at: new Date(), bank_code: '0001', bank_name: 'みずほ銀行', branch_code: '123', branch_name: '新宿支店', account_type: 'ordinary', account_number_enc: 'enc:3141592', account_holder: 'カ）エー' };
+    const req = (id: string, o: object = {}) => ({ id, title: id, status: 'approved', batch_id: null, amount: 110000, deduction_amount: 0, fee: 0, fee_bearer: 'us', vendor, ...o });
+    // the fee is taken off each request that the vendor bears it for; merged, the bank would charge it once but two would be taken off
+    db.payment_requests.findMany.mockResolvedValue([req('p1', { fee: 660, fee_bearer: 'vendor' }), req('p2'), req('p3')]);
+    db.__tx.transfer_batches.create.mockImplementation(async (a: any) => ({ id: 'b4', ...a.data }));
+    db.__tx.payment_requests.updateMany.mockResolvedValue({ count: 3 });
+    const res = await createBatch(json({ kind: 'payment', ids: ['p1', 'p2', 'p3'], merge: true, transfer_date: tomorrow() }));
+    expect(await res.json()).toMatchObject({ count: 2, source_count: 3, total: 109340 + 220000 });
+    const amounts = dataRecords(db.__tx.transfer_batches.create.mock.calls[0][0].data.content_b64).map(r => Number(r.slice(80, 90)));
+    expect(amounts).toEqual([109340, 220000]);
   });
 });
 

@@ -2,8 +2,12 @@
 // several (for example a salary and an expense refund to the same person). Pure functions, no side effects.
 import { toZenginKana, type ZenginRow } from '@/lib/zengin';
 
-/** One line of the list (a pay statement, a payment request, one person's expenses) with what it is for. */
-export type MergeLine = ZenginRow & { who: string; what: string };
+/**
+ * One line of the list (a pay statement, a payment request, one person's expenses) with what it is for.
+ * `alone`: never merged. A payment request whose transfer fee the vendor bears has that fee taken off its own amount;
+ * merged with another, the bank would charge one fee while two were taken off, and the vendor would be paid short.
+ */
+export type MergeLine = ZenginRow & { who: string; what: string; alone?: boolean };
 
 /** What one transfer of a file pays, shown before the file is made and kept with the file. No account number in it. */
 export type TransferSummary = { who: string; bank: string; last4: string; amount: number; items: { what: string; amount: number }[] };
@@ -22,8 +26,8 @@ export function accountKey(r: ZenginRow): string {
 export function groupTransfers<L extends MergeLine>(lines: L[], merge: boolean): { row: ZenginRow; lines: L[] }[] {
   if (!merge) return lines.map(l => ({ row: rowOf(l), lines: [l] }));
   const groups = new Map<string, L[]>();
-  for (const l of lines) {
-    const k = accountKey(l);
+  for (const [i, l] of lines.entries()) {
+    const k = l.alone ? `alone:${i}` : accountKey(l);
     groups.set(k, [...(groups.get(k) ?? []), l]);
   }
   return [...groups.values()].map(ls => ({ row: { ...rowOf(ls[0]), amount: ls.reduce((s, l) => s + l.amount, 0) }, lines: ls }));
