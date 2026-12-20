@@ -70,6 +70,24 @@ describe('GET /api/work/payslips/:id/pdf', () => {
     expect(generatePayslipPdf).not.toHaveBeenCalled();
   });
 
+  it('支払予定の明細はPDFにしない（本人も経理も409）', async () => {
+    db.payslips.findUnique.mockResolvedValue({ ...slip, status: 'planned', pay_date: null });
+    const own = await GET(req(), ctx());
+    expect(own.status).toBe(409);
+    expect(await own.json()).toEqual({ error: 'payslip_not_paid' });
+    (getSession as any).mockResolvedValue({ userId: 'u_fin' });
+    (getActor as any).mockResolvedValue({ id: 'u_fin', role: 'admin' });
+    expect((await GET(req(), ctx())).status).toBe(409);
+    expect(generatePayslipPdf).not.toHaveBeenCalled();
+  });
+
+  it('他人の支払予定の明細も404（状態を漏らさない）', async () => {
+    db.payslips.findUnique.mockResolvedValue({ ...slip, status: 'planned', pay_date: null });
+    (getSession as any).mockResolvedValue({ userId: 'u_other' });
+    (getActor as any).mockResolvedValue({ id: 'u_other', role: 'user' });
+    expect((await GET(req(), ctx())).status).toBe(404);
+  });
+
   it('存在しない明細は404', async () => {
     db.payslips.findUnique.mockResolvedValue(null);
     expect((await GET(req(), ctx('nope'))).status).toBe(404);

@@ -164,11 +164,13 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
                   <div className="text-xs text-gray-500">手取り</div>
                   <Amount amount={p.net} hidden={hideAmounts} onReveal={() => setRevealed(true)} label={`${monthLabel(p.pay_month)}の手取り金額を表示`} className="text-lg font-bold text-gray-900" />
                 </div>
-                <a href={`/api/work/payslips/${p.id}/pdf`} download
-                  aria-label={`${monthLabel(p.pay_month)}の${p.title}をPDFでダウンロード`}
-                  className="inline-flex items-center rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
-                  PDF
-                </a>
+                {p.status === 'paid' && (
+                  <a href={`/api/work/payslips/${p.id}/pdf`} download
+                    aria-label={`${monthLabel(p.pay_month)}の${p.title}をPDFでダウンロード`}
+                    className="inline-flex items-center rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50">
+                    PDF
+                  </a>
+                )}
               </div>
             </div>
             {open === p.id && (

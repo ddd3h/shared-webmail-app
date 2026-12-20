@@ -6,6 +6,7 @@ import { generatePayslipPdf, payslipPdfTitle } from '@/lib/payslip-pdf';
 
 // GET /api/work/payslips/:id/pdf - the statement as a PDF.
 // The owner can download their own statement; finance staff and admins can download anyone's (as with GET /api/work/payslips).
+// Only a paid statement is offered: a planned one can still change, so it gets 409 payslip_not_paid.
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await getSession();
@@ -24,6 +25,10 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   // Do not tell someone who may not see the statement whether its id exists.
   if (!p || (p.user_id !== actor.id && !isFinance(actor))) {
     return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  }
+  // Checked after the 404 above, so someone who may not see the statement learns nothing about its state either.
+  if (p.status !== 'paid') {
+    return NextResponse.json({ error: 'payslip_not_paid' }, { status: 409 });
   }
 
   let pdf: Uint8Array;

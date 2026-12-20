@@ -636,6 +636,27 @@ test.describe('給与・報酬の明細', () => {
     await ctx.close();
   });
 
+  test('支払予定の明細はPDFにできない（ボタンを出さず、APIも409）', async ({ browser, as }) => {
+    await (await as('admin')).post('/api/work/payslips', { data: slip(USERS.sato.id) });
+    const list = (await (await (await as('sato')).get('/api/work/payslips?mine=1')).json()).items;
+    const id = list[0].id as string;
+    expect(list[0].status).toBe('planned');
+    for (const who of ['sato', 'keiri', 'admin'] as const) {
+      const res = await (await as(who)).get(`/api/work/payslips/${id}/pdf`);
+      expect(res.status()).toBe(409);
+      expect(await res.json()).toEqual({ error: 'payslip_not_paid' });
+    }
+    expect((await (await as('tanaka')).get(`/api/work/payslips/${id}/pdf`)).status()).toBe(404); // someone else's statement
+
+    const ctx = await browser.newContext({ storageState: AUTH.sato, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
+    const page = await ctx.newPage();
+    await page.goto('/work');
+    await tab(page, '給与明細').click();
+    await expect(page.getByText('支払予定', { exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: /をPDFでダウンロード$/ })).toHaveCount(0);
+    await ctx.close();
+  });
+
   test('画面: 管理者が明細を登録し、手取りの自動計算を確認できる', async ({ browser }) => {
     const ctx = await browser.newContext({ storageState: AUTH.admin, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
     const page = await ctx.newPage();
