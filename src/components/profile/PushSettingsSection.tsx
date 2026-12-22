@@ -40,6 +40,7 @@ function getIOSVersion(): number | null {
 export default function PushSettingsSection() {
   const [permission, setPermission] = useState<NotificationPermission>('default');
   const [devices, setDevices] = useState<DeviceInfo[]>([]);
+  const [devicesError, setDevicesError] = useState(false);
   const [loading, setLoading] = useState(false);
   const [vapidConfigured, setVapidConfigured] = useState(false);
   const [notifSupported, setNotifSupported] = useState<boolean | null>(null);
@@ -66,10 +67,14 @@ export default function PushSettingsSection() {
   }
 
   async function fetchDevices() {
-    const res = await fetch('/api/push/devices').catch(() => null);
-    if (res?.ok) {
+    setDevicesError(false);
+    try {
+      const res = await fetch('/api/push/devices');
+      if (!res.ok) throw new Error('failed');
       const data = await res.json();
       setDevices(data.devices || []);
+    } catch {
+      setDevicesError(true);
     }
   }
 
@@ -221,7 +226,7 @@ export default function PushSettingsSection() {
         }`}>
           <span aria-hidden className="shrink-0 mt-0.5">{message.type === 'success' ? '✓' : '!'}</span>
           <span className="flex-1">{message.text}</span>
-          <button type="button" onClick={() => setMessage(null)} aria-label="メッセージを閉じる" className="shrink-0 rounded p-1 text-current opacity-60 hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-current">✕</button>
+          <button type="button" onClick={() => setMessage(null)} aria-label="メッセージを閉じる" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-current opacity-60 hover:opacity-100 focus:outline-hidden focus:ring-2 focus:ring-current md:h-7 md:w-7">✕</button>
         </div>
       )}
 
@@ -269,7 +274,7 @@ export default function PushSettingsSection() {
             <div className="space-y-3">
               <p className="text-sm text-gray-600">ホーム画面に追加すると、アプリとして快適に使えます。</p>
               {deferredPrompt ? (
-                <button onClick={triggerAndroidInstall} className="btn btn-primary btn-sm">
+                <button onClick={triggerAndroidInstall} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">
                   ホーム画面に追加
                 </button>
               ) : (
@@ -309,7 +314,7 @@ export default function PushSettingsSection() {
         <h3 className="text-sm font-semibold text-gray-600 tracking-wide mb-4">プッシュ通知</h3>
 
         {notifSupported === null ? (
-          <div className="text-sm text-gray-400 py-2">読み込み中…</div>
+          <div className="text-sm text-gray-500 py-2">読み込み中…</div>
         ) : !notifSupported ? (
           <div className="rounded-lg bg-amber-50 border border-amber-200 p-4 text-sm text-amber-800">
             このブラウザはプッシュ通知に対応していません。
@@ -335,11 +340,11 @@ export default function PushSettingsSection() {
                 </div>
                 <div className="shrink-0">
                   {permission === 'granted' ? (
-                    <button className="btn-danger btn-sm btn" onClick={unsubscribe} disabled={loading}>
+                    <button className="btn-danger btn-sm btn max-md:min-h-10 max-md:h-10" onClick={unsubscribe} disabled={loading}>
                       無効にする
                     </button>
                   ) : permission !== 'denied' ? (
-                    <button className="btn-primary btn-sm btn" onClick={requestPermissionAndSubscribe} disabled={loading}>
+                    <button className="btn-primary btn-sm btn max-md:min-h-10 max-md:h-10" onClick={requestPermissionAndSubscribe} disabled={loading}>
                       {loading ? '処理中…' : '有効にする'}
                     </button>
                   ) : null}
@@ -351,7 +356,7 @@ export default function PushSettingsSection() {
               <div className="flex items-center justify-between">
                 <p className="text-xs text-gray-500">担当メールへの新着・返信で通知が届きます。</p>
                 <button
-                  className="btn btn-secondary btn-sm shrink-0"
+                  className="btn btn-secondary btn-sm shrink-0 max-md:min-h-10 max-md:h-10"
                   onClick={sendTestPush}
                   disabled={loading}
                 >
@@ -368,7 +373,12 @@ export default function PushSettingsSection() {
       </div>
 
       {/* Registered devices */}
-      {devices.length > 0 && (
+      {devicesError ? (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <p>登録済みデバイスを読み込めませんでした。</p>
+          <button type="button" onClick={() => void fetchDevices()} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10 max-md:h-10">再読み込み</button>
+        </div>
+      ) : devices.length > 0 && (
         <div className="rounded-xl border border-gray-200 bg-gray-50/40 p-4">
           <h3 className="text-sm font-semibold text-gray-600 tracking-wide mb-4">登録済みデバイス</h3>
           <div className="space-y-2">
@@ -381,7 +391,7 @@ export default function PushSettingsSection() {
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-gray-900">{platformLabel(dev.platform)}</span>
                     {!dev.is_active && (
-                      <span className="text-xs text-gray-400 bg-gray-100 px-1.5 py-0.5 rounded-sm">無効</span>
+                      <span className="text-xs text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-sm">無効</span>
                     )}
                   </div>
                   <p className="text-xs text-gray-500 mt-0.5">
@@ -390,7 +400,7 @@ export default function PushSettingsSection() {
                 </div>
                 <button
                   onClick={() => removeDevice(dev.id)}
-                  className="shrink-0 rounded-lg p-2 text-gray-400 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-hidden focus:ring-2 focus:ring-red-400"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-hidden focus:ring-2 focus:ring-red-400 md:h-8 md:w-8"
                   title="削除"
                   aria-label={`${platformLabel(dev.platform)}の端末を削除`}
                 >

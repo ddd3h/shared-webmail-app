@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Notice, api, btnPrimary, inp } from './ui';
+import { Notice, api, btnPrimary, inp, LoadError } from './ui';
 import { OFFSET_LABEL, SHIFT_LABEL, dayLabel, describeSchedule, shortDate, closingDate, payDate, periodOf, type PaySchedule, type PayDayShift } from '@/lib/pay-schedule';
 import { usesReports, type WorkerType } from '@/lib/work';
 
@@ -18,12 +18,18 @@ export default function PayScheduleSettings() {
   const [forms, setForms] = useState<Record<string, Form>>({});
   const [saving, setSaving] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [loadError, setLoadError] = useState('');
 
   const load = useCallback(async () => {
-    const res = await fetch('/api/work/schedules');
-    if (!res.ok) return;
-    const d = await res.json();
-    setRows(d.items); setForms(Object.fromEntries(d.items.map((r: Row) => [r.worker_type, toForm(r)])));
+    setLoadError('');
+    try {
+      const res = await fetch('/api/work/schedules');
+      if (!res.ok) { setLoadError('締め日・振込日の設定を読み込めませんでした。'); return; }
+      const d = await res.json();
+      setRows(d.items); setForms(Object.fromEntries(d.items.map((r: Row) => [r.worker_type, toForm(r)])));
+    } catch {
+      setLoadError('締め日・振込日の設定を読み込めませんでした。');
+    }
   }, []);
   useEffect(() => { load(); }, [load]);
   function flash(type: 'success' | 'error', text: string) { setMsg({ type, text }); setTimeout(() => setMsg(null), 4000); }
@@ -37,11 +43,12 @@ export default function PayScheduleSettings() {
   }
   const set = (t: string, k: string, v: string) => setForms(f => ({ ...f, [t]: { ...f[t], [k]: v } }));
 
-  if (!rows) return <p className="text-sm text-gray-400">読み込み中…</p>;
+  if (loadError) return <LoadError message={loadError} onRetry={load} />;
+  if (!rows) return <p role="status" className="text-sm text-gray-500">読み込み中…</p>;
   const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
   return (
     <div className="space-y-3">
-      <p className="text-xs text-gray-500">区分ごとに、給与・報酬の締め日と振込日、経費と業務報告書の提出期限を決めます。期限までに出した分はその期間の締めに入り、過ぎた分は次の期間（1回分遅れた支払い）になります。土日の振込日だけ前後に動かせます（祝日は考慮しません）。</p>
+      <p className="hidden text-xs text-gray-500 md:block">区分ごとに、給与・報酬の締め日と振込日、経費と業務報告書の提出期限を決めます。期限までに出した分はその期間の締めに入り、過ぎた分は次の期間（1回分遅れた支払い）になります。土日の振込日だけ前後に動かせます（祝日は考慮しません）。</p>
       <Notice msg={msg} />
       <div className="space-y-3">
         {rows.map(r => {
@@ -73,7 +80,7 @@ export default function PayScheduleSettings() {
                 {reports
                   ? <div><label className="text-xs text-gray-600" htmlFor={`rd-${r.worker_type}`}>業務報告書の提出期限（締め日の何日後まで）</label>
                       <input id={`rd-${r.worker_type}`} type="number" min={0} max={31} className={`${inp} text-right`} value={f.report_deadline_days} onChange={e => set(r.worker_type, 'report_deadline_days', e.target.value)} /></div>
-                  : <div className="text-xs text-gray-400 self-end pb-2">（業務報告書は、この区分では使いません）</div>}
+                  : <div className="hidden self-end pb-2 text-xs text-gray-500 sm:block">（業務報告書は、この区分では使いません）</div>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <p className="flex-1 text-xs text-gray-600" data-testid={`example-${r.worker_type}`}>

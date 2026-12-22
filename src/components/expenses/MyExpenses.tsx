@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Notice, Stat, api, btn, btnPrimary, inp, yen, PanelSkeleton } from '@/components/work/ui';
+import { Modal, Notice, Stat, api, btn, btnPrimary, inp, yen, PanelSkeleton, modalFooter, textAction, LoadError } from '@/components/work/ui';
 import { CATEGORIES, ClaimDetail, ClaimHeader, type Claim, type Summary } from './shared';
 import FilterBar from '@/components/mobile/FilterBar';
 import { MILEAGE_CATEGORY } from '@/lib/expense';
@@ -30,6 +30,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
   const [filter, setFilter] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [form, setForm] = useState<Form | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [trips, setTrips] = useState<Trip[] | null>(null);
@@ -45,14 +46,23 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
   const [transitBusy, setTransitBusy] = useState(false);
   const [transitError, setTransitError] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [loadError, setLoadError] = useState('');
 
   const seq = useRef(0);
   const load = useCallback(async () => {
     const mine = ++seq.current;
-    const res = await fetch(`/api/expenses${filter ? `?status=${filter}` : ''}`);
-    if (mine !== seq.current) return; // ignore a stale response
-    if (res.ok) { const d = await res.json(); setItems(d.items); setSummary(d.summary); }
-    setLoaded(true);
+    setLoadError('');
+    try {
+      const res = await fetch(`/api/expenses${filter ? `?status=${filter}` : ''}`);
+      if (mine !== seq.current) return; // ignore a stale response
+      if (res.ok) { const d = await res.json(); setItems(d.items); setSummary(d.summary); }
+      else setLoadError('経費の申請を読み込めませんでした。');
+    } catch {
+      if (mine !== seq.current) return;
+      setLoadError('経費の申請を読み込めませんでした。');
+    } finally {
+      if (mine === seq.current) setLoaded(true);
+    }
   }, [filter]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { fetch('/api/expenses/mileage').then(r => r.json()).then(setMi).catch(() => {}); fetch('/api/expenses/transit').then(r => r.json()).then(d => setTransitInApp(!!d.in_app)).catch(() => {}); }, []);
@@ -85,7 +95,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
     setForm(next);
   }
   function openForm(f: Form, claim?: Claim) {
-    setFiles([]); setEstError(null); setTransitRoutes([]); setTransitError(null);
+    setFiles([]); setEstError(null); setTransitRoutes([]); setTransitError(null); setFormError(null);
     setEst(claim?.mileage ? { destination: claim.mileage.destination, round_trip_km: claim.mileage.round_trip_km, rate_per_km: claim.mileage.rate_per_km, amount: claim.amount, source: claim.mileage.source, map_url: claim.mileage.map_url } : null);
     setForm(f);
   }
@@ -119,6 +129,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
     if (!form) return;
     const wasApproved = editing?.status === 'approved';
     setSaving(true);
+    setFormError(null);
     try {
       let id = form.id;
       if (id) {
@@ -150,7 +161,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
       }
       setForm(null); setFiles([]); flash('success', form.id ? (wasApproved ? '申請を更新しました。再度承認が必要です' : '申請を更新しました') : '申請しました'); load();
     } catch (e: any) {
-      flash('error', e?.message || '保存に失敗しました。入力内容（金額は1円以上の整数）を確認してください');
+      setFormError(e?.message || '保存に失敗しました。入力内容（金額は1円以上の整数）を確認してください');
     } finally { setSaving(false); }
   }
 
@@ -175,22 +186,28 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
         </div>
       )}
       <Notice msg={msg} />
+      {loadError && <LoadError message={loadError} onRetry={load} />}
       <FilterBar filters={FILTERS} value={filter} onChange={setFilter} action={{ label: '＋ 経費を申請', className: btnPrimary, onClick: () => openForm(blank()) }} />
 
       <div className={`space-y-2 ${loaded ? 'tab-fade' : ''}`}>
-        {loaded && items.length === 0 && <p className="text-sm text-gray-400">申請はありません</p>}
+        {loaded && items.length === 0 && !loadError && (
+          <div className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-10 text-center">
+            <p className="text-sm font-medium text-gray-700">申請はありません</p>
+            <p className="mt-1 text-xs text-gray-500">「＋」から新しく申請できます</p>
+          </div>
+        )}
         {items.map(c => (
           <div key={c.id} className="rounded-xl border border-gray-200 bg-white">
-            <button className="w-full p-3 text-left" onClick={() => setOpen(open === c.id ? null : c.id)}><ClaimHeader c={c} /></button>
+            <button type="button" className="w-full rounded-xl p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}><ClaimHeader c={c} /></button>
             {open === c.id && (
               <div className="border-t border-gray-100 p-3 space-y-3">
                 <ClaimDetail c={c} />
                 {(c.can_edit ?? (c.status === 'pending' || c.status === 'rejected')) && (
-                  <div className="flex flex-wrap gap-3 text-xs">
-                    <button className="text-blue-600 hover:underline" onClick={() => openForm({ id: c.id, trip_id: c.trip?.id ?? '', unit_id: c.unit?.id ?? units?.[0]?.id ?? '', expense_date: c.expense_date, category: c.category, title: c.title, amount: String(c.amount), payment_method: c.payment_method, description: c.description || '', destination: c.mileage?.destination ?? '', origin: c.mileage?.origin ?? '', manual_km: '', transit_from: c.transit?.from ?? '', transit_to: c.transit?.to ?? '', transit_time: '', transit_summary: c.transit?.summary ?? '' }, c)}>
+                  <div className="flex flex-wrap gap-1 text-xs">
+                    <button type="button" className={`${textAction} text-blue-600`} onClick={() => openForm({ id: c.id, trip_id: c.trip?.id ?? '', unit_id: c.unit?.id ?? units?.[0]?.id ?? '', expense_date: c.expense_date, category: c.category, title: c.title, amount: String(c.amount), payment_method: c.payment_method, description: c.description || '', destination: c.mileage?.destination ?? '', origin: c.mileage?.origin ?? '', manual_km: '', transit_from: c.transit?.from ?? '', transit_to: c.transit?.to ?? '', transit_time: '', transit_summary: c.transit?.summary ?? '' }, c)}>
                       {c.status === 'rejected' ? '修正して再申請' : c.status === 'approved' ? '変更して再承認' : '編集'}
                     </button>
-                    {(c.status === 'pending' || c.status === 'rejected') && <button className="text-red-600 hover:underline" onClick={() => withdraw(c.id)}>取り下げ</button>}
+                    {(c.status === 'pending' || c.status === 'rejected') && <button type="button" className={`${textAction} text-red-600`} onClick={() => withdraw(c.id)}>取り下げ</button>}
                   </div>
                 )}
               </div>
@@ -208,16 +225,16 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
               </p>
             )}
             <div className="grid grid-cols-2 gap-2">
-              <div><label className="text-xs text-gray-600">利用日</label><input type="date" className={inp} value={form.expense_date} onChange={e => setForm({ ...form, expense_date: e.target.value })} /></div>
-              <div><label className="text-xs text-gray-600">勘定科目</label>
-                <select className={inp} value={form.category} onChange={e => editForm({ ...form, category: e.target.value })}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></div>
+              <div><label className="text-xs text-gray-600" htmlFor="expense-date">利用日</label><input id="expense-date" type="date" className={inp} value={form.expense_date} onChange={e => setForm({ ...form, expense_date: e.target.value })} /></div>
+              <div><label className="text-xs text-gray-600" htmlFor="expense-category">勘定科目</label>
+                <select id="expense-category" className={inp} value={form.category} onChange={e => editForm({ ...form, category: e.target.value })}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></div>
             </div>
             {units && units.length > 0 && (
               <div><label className="text-xs text-gray-600" htmlFor="expense-unit">部門</label>
                 <select id="expense-unit" className={inp} value={form.unit_id} onChange={e => setForm({ ...form, unit_id: e.target.value })}>
                   {units.map(u => <option key={u.id} value={u.id}>{u.name}{u.position ? `（${u.position}）` : ''}</option>)}
                 </select>
-                <p className="mt-0.5 text-xs text-gray-400">{units.length > 1 ? 'どの部門の経費かを選びます。選んだ部門の承認者が承認します。' : '所属している部門です。この部門の承認者が承認します。'}</p>
+                <p className="mt-0.5 text-xs text-gray-500">{units.length > 1 ? 'どの部門の経費かを選びます。選んだ部門の承認者が承認します。' : '所属している部門です。この部門の承認者が承認します。'}</p>
               </div>
             )}
             {(() => {
@@ -228,8 +245,8 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
               const sel = options.find(t => t.id === form.trip_id);
               const outside = sel && (form.expense_date < sel.start_date || form.expense_date > sel.end_date);
               return (
-                <div><label className="text-xs text-gray-600">出張に紐付ける（任意）</label>
-                  <select className={inp} value={form.trip_id} onChange={e => setForm({ ...form, trip_id: e.target.value })}>
+                <div><label className="text-xs text-gray-600" htmlFor="expense-trip">出張に紐付ける（任意）</label>
+                  <select id="expense-trip" className={inp} value={form.trip_id} onChange={e => setForm({ ...form, trip_id: e.target.value })}>
                     <option value="">紐付けない</option>
                     {options.map(t => <option key={t.id} value={t.id}>✈ {t.destination}（{t.start_date.slice(5).replace('-', '/')}〜{t.end_date.slice(5).replace('-', '/')}）</option>)}
                   </select>
@@ -237,7 +254,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
                 </div>
               );
             })()}
-            <div><label className="text-xs text-gray-600">件名・用途</label><input className={inp} placeholder="例: A社訪問の交通費（川越→新宿）" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></div>
+            <div><label className="text-xs text-gray-600" htmlFor="expense-title">件名・用途</label><input id="expense-title" className={inp} placeholder="例: A社訪問の交通費（川越→新宿）" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></div>
             {isMileage ? (
               <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50/50 p-3">
                 {(
@@ -249,7 +266,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
                         {mi?.home_address
                           ? (form.origin.trim() === mi.home_address
                             ? <span className="text-gray-500">自宅から出発</span>
-                            : <button type="button" className="text-blue-600 hover:underline" onClick={() => editForm({ ...form, origin: mi.home_address! })}>自宅に戻す</button>)
+                            : <button type="button" className="-mx-1 inline-flex min-h-10 items-center rounded-md px-1 text-blue-600 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500" onClick={() => editForm({ ...form, origin: mi.home_address! })}>自宅に戻す</button>)
                           : <span className="text-amber-700">自宅が未登録です。<a href="/profile#home" className="underline">プロフィールで自宅を登録</a>すると、ここに入ります。</span>}
                       </div></div>
                     <div><label className="text-xs text-gray-600" htmlFor="mileage-destination">行き先（住所・施設名）</label>
@@ -265,7 +282,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
                       <div className="rounded-lg bg-white px-3 py-2 text-sm" data-testid="mileage-result">
                         <div className="text-xs text-gray-500">往復 {est.round_trip_km} km × {est.rate_per_km}円</div>
                         <div className="text-lg font-bold tabular-nums">{yen(est.amount)}</div>
-                        <a href={est.map_url} target="_blank" rel="noreferrer" className="text-xs text-blue-600 underline">地図でルートを確認</a>
+                        <a href={est.map_url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center text-xs text-blue-600 underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500">地図でルートを確認</a>
                       </div>
                     )}
                     <p className="text-xs text-violet-700">承認後、立替金として返金されます（自家用車は立替になります）。</p>
@@ -277,7 +294,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
             {form.category === '交通費' && (
               <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3" data-testid="transit-box">
                 <p className="text-xs text-emerald-900">電車・バスで移動したときは、出発と到着を入れると、ルートの候補を調べられます（任意）。選んだルートは申請に残り、承認者が確認できます。</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <div><label className="text-xs text-gray-600" htmlFor="transit-from">出発（駅・住所）</label><input id="transit-from" className={inp} placeholder="例: 川越駅" maxLength={300} value={form.transit_from} onChange={e => editForm({ ...form, transit_from: e.target.value })} /></div>
                   <div><label className="text-xs text-gray-600" htmlFor="transit-to">到着（駅・住所）</label><input id="transit-to" className={inp} placeholder="例: 新宿駅" maxLength={300} value={form.transit_to} onChange={e => editForm({ ...form, transit_to: e.target.value })} /></div>
                 </div>
@@ -285,8 +302,8 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
                 {form.transit_from.trim() && form.transit_to.trim() && (
                   <div className="flex flex-wrap gap-2">
                     {transitInApp && <button type="button" className={btn} disabled={transitBusy} onClick={showTransit}>{transitBusy ? '調べています…' : 'ルートを調べる'}</button>}
-                    <a className={btn} target="_blank" rel="noreferrer" href={yahooTransitLink({ from: form.transit_from.trim(), to: form.transit_to.trim(), date: form.expense_date, time: form.transit_time || undefined })}>Yahoo!乗換案内で見る ↗</a>
-                    <a className={btn} target="_blank" rel="noreferrer" href={googleTransitLink({ from: form.transit_from.trim(), to: form.transit_to.trim(), date: form.expense_date })}>Googleマップで見る ↗</a>
+                    <a className={`${btn} inline-flex items-center`} target="_blank" rel="noreferrer" href={yahooTransitLink({ from: form.transit_from.trim(), to: form.transit_to.trim(), date: form.expense_date, time: form.transit_time || undefined })}>Yahoo!乗換案内で見る ↗</a>
+                    <a className={`${btn} inline-flex items-center`} target="_blank" rel="noreferrer" href={googleTransitLink({ from: form.transit_from.trim(), to: form.transit_to.trim(), date: form.expense_date })}>Googleマップで見る ↗</a>
                   </div>
                 )}
                 {!transitInApp && form.transit_from.trim() && form.transit_to.trim() && <p className="text-xs text-gray-500">この画面でルートを表示するには、システム管理者がGoogleマップの設定をする必要があります。上のボタンで、乗換案内サイトの最適ルートを無料で開けます。</p>}
@@ -306,35 +323,41 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
                         </ol>
                       </div>
                     ))}
-                    {transit?.fare_yen != null && <button type="button" className="text-xs text-blue-600 underline" onClick={() => setForm({ ...form, amount: String(transit.fare_yen) })}>この運賃を金額に入れる</button>}
-                    <p className="text-[11px] text-gray-400">運賃や経路は目安です。実際に払った金額を入力してください。</p>
+                    {transit?.fare_yen != null && <button type="button" className="-mx-1 inline-flex min-h-10 items-center self-start rounded-md px-1 text-xs text-blue-600 underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500" onClick={() => setForm({ ...form, amount: String(transit.fare_yen) })}>この運賃を金額に入れる</button>}
+                    <p className="text-[11px] text-gray-500">運賃や経路は目安です。実際に払った金額を入力してください。</p>
                   </div>
                 )}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-2">
-                <div><label className="text-xs text-gray-600">金額（円）</label><input type="number" min={1} className={`${inp} text-right`} value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
-                <div><label className="text-xs text-gray-600">支払方法</label>
-                  <select className={inp} value={form.payment_method} onChange={e => setForm({ ...form, payment_method: e.target.value as 'personal' | 'company' })}><option value="personal">立替（自分で支払った）</option><option value="company">会社負担（会社カード等）</option></select></div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div><label className="text-xs text-gray-600" htmlFor="expense-amount">金額（円）</label><input id="expense-amount" type="number" min={1} className={`${inp} text-right`} value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
+                <div><label className="text-xs text-gray-600" htmlFor="expense-payment">支払方法</label>
+                  <select id="expense-payment" className={inp} value={form.payment_method} onChange={e => setForm({ ...form, payment_method: e.target.value as 'personal' | 'company' })}><option value="personal">立替（自分で支払った）</option><option value="company">会社負担（会社カード等）</option></select></div>
               </div>
               {form.payment_method === 'personal' && <p className="text-xs text-violet-700 bg-violet-50 rounded-lg px-3 py-2">承認後、立替金の返金対象になります。</p>}
               </>
             )}
-            <div><label className="text-xs text-gray-600">備考</label><textarea className={inp} rows={2} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></div>
+            <div><label className="text-xs text-gray-600" htmlFor="expense-description">備考</label><textarea id="expense-description" className={inp} rows={2} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></div>
             <div>
-              <label className="text-xs text-gray-600">領収書（画像・PDF、1枚10MBまで、合計{MAX_FILES}枚まで）</label>
+              <span className="block text-xs text-gray-600">領収書（画像・PDF、1枚10MBまで、合計{MAX_FILES}枚まで）</span>
               {editing && editing.receipts.length > 0 && (
-                <ul className="mb-2 space-y-1">
+                <ul className="my-2 space-y-1">
                   {editing.receipts.map(r => (
-                    <li key={r.id} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-1.5 text-xs"><span className="truncate">📎 {r.filename}</span><button className="text-red-600 hover:underline" onClick={() => removeReceipt(r.id)}>削除</button></li>
+                    <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-1.5 text-xs"><span className="truncate">📎 {r.filename}</span><button type="button" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-red-600 hover:bg-red-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500" onClick={() => removeReceipt(r.id)}>削除</button></li>
                   ))}
                 </ul>
               )}
-              <input type="file" multiple accept="image/*,application/pdf" className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-gray-100 file:px-3 file:py-2 file:text-sm" onChange={e => setFiles(Array.from(e.target.files || []))} />
-              {files.length > 0 && <p className="mt-1 text-xs text-gray-500">{files.length}枚を添付します</p>}
+              <input id="expense-receipts" type="file" multiple accept="image/*,application/pdf" className="peer sr-only" onChange={e => setFiles(Array.from(e.target.files || []))} />
+              <label htmlFor="expense-receipts" className="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 text-sm font-medium text-gray-700 hover:bg-gray-100 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500 peer-focus-visible:ring-offset-2">
+                <span aria-hidden>📎</span> 領収書を選択
+              </label>
+              {files.length > 0 && <p className="mt-1 text-xs text-gray-500">{files.length}枚を添付します（{files.map(f => f.name).join('、')}）</p>}
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-4"><button className={btn} onClick={() => setForm(null)}>閉じる</button><button className={btnPrimary} disabled={saving || (isMileage && !est)} onClick={save}>{saving ? '送信中…' : form.id ? (editing?.status === 'approved' ? '変更を保存して再承認' : '更新して申請') : '申請する'}</button></div>
+          <div className={modalFooter}>
+            {formError && <p role="alert" className="w-full rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>}
+            <button type="button" className={btn} onClick={() => setForm(null)}>閉じる</button><button type="button" className={btnPrimary} disabled={saving || (isMileage && !est)} onClick={save}>{saving ? '送信中…' : form.id ? (editing?.status === 'approved' ? '変更を保存して再承認' : '更新して申請') : '申請する'}</button>
+          </div>
         </Modal>
       )}
     </div>

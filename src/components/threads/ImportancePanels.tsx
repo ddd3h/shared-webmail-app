@@ -50,30 +50,32 @@ export default function ImportancePanels({ panels, collapsed, onToggle, onMore, 
               type="button"
               onClick={() => onToggle(level)}
               aria-expanded={open}
-              className="flex w-full items-center gap-2 bg-gray-50 px-4 py-2 text-left hover:bg-gray-100 transition-colors"
+              className="flex w-full items-center gap-2 bg-gray-50 px-4 py-2.5 sm:py-2 text-left hover:bg-gray-100 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
             >
-              <svg className={`w-3.5 h-3.5 shrink-0 text-gray-400 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+              <svg className={`w-3.5 h-3.5 shrink-0 text-gray-500 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
               </svg>
               <span className={`w-2.5 h-2.5 shrink-0 rounded-full ${DOT[level]}`} aria-hidden />
               <span className="text-sm font-semibold text-gray-800">{IMPORTANCE_LABELS[level]}</span>
-              <span data-testid={`importance-count-${level}`} className="text-xs tabular-nums text-gray-500">{p.loaded ? `${p.total} 件` : '…'}</span>
+              <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-xs tabular-nums text-gray-600" data-testid={`importance-count-${level}`}>{p.loaded ? `${p.total} 件` : '…'}</span>
             </button>
             {open && (
-              p.loaded && p.items.length === 0 ? (
-                <p className="px-4 py-3 text-xs text-gray-400">ありません</p>
+              !p.loaded ? (
+                <p className="px-4 py-3 text-xs text-gray-500" aria-busy="true">読み込み中…</p>
+              ) : p.items.length === 0 ? (
+                <p className="px-4 py-3 text-xs text-gray-500">ありません</p>
               ) : (
                 <div className="divide-y divide-gray-100 border-t border-gray-100">
                   {p.items.map((t, i) => renderRow(t, first + i))}
                   {rest > 0 && (
                     p.items.length >= PANEL_MAX ? (
-                      <p className="px-4 py-2.5 text-center text-xs text-gray-400">これより前のメールは「時系列」の表示で見られます</p>
+                      <p className="px-4 py-2.5 text-center text-xs text-gray-500">これより前のメールは「時系列」の表示で見られます</p>
                     ) : (
                       <button
                         type="button"
                         onClick={() => onMore(level)}
                         disabled={p.loadingMore}
-                        className="w-full px-4 py-2.5 text-center text-sm font-medium text-blue-600 hover:bg-blue-50/60 disabled:opacity-50 transition-colors"
+                        className="w-full px-4 py-3 sm:py-2.5 text-center text-sm font-medium text-blue-600 hover:bg-blue-50/60 disabled:opacity-50 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
                       >
                         {p.loadingMore ? '読み込み中…' : `さらに表示（残り ${rest} 件）`}
                       </button>

@@ -57,11 +57,11 @@ export default function VendorForm({ initial, admin, onClose, onSaved }: { initi
         <div><label className="text-xs text-gray-600">口座名義（カナ）</label><input className={inp} placeholder="カ）エー" value={d.account_holder} onChange={set('account_holder')} /></div>
         <div><label className="text-xs text-gray-600">メモ（任意）</label><input className={inp} value={d.notes} onChange={set('notes')} /></div>
         {!admin && <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">登録した口座は、管理者が請求書などと照合して「確認済」にするまで、振込の承認ができません。</p>}
-        {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
       </div>
-      <div className="flex justify-end gap-2 pt-4">
-        <button className={btn} onClick={onClose}>閉じる</button>
-        <button className={btnPrimary} disabled={saving || !d.name.trim() || !d.bank_name.trim() || !d.branch_name.trim() || !d.account_number || !d.account_holder.trim()} onClick={save}>{saving ? '保存中…' : '保存'}</button>
+      <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-gray-100 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3">
+        <button className={`${btn} min-h-10 md:min-h-0`} onClick={onClose}>閉じる</button>
+        <button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={saving || !d.name.trim() || !d.bank_name.trim() || !d.branch_name.trim() || !d.account_number || !d.account_holder.trim()} onClick={save}>{saving ? '保存中…' : '保存'}</button>
       </div>
     </Modal>
   );

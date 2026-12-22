@@ -172,15 +172,16 @@ function ContactSuggestInput({ value, onChange, placeholder }: { value: string; 
   return (
     <div className="relative">
       <input type="text" value={value} onChange={e => onChange(e.target.value)} placeholder={placeholder}
+        aria-label={placeholder}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
-        className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
+        className="w-full px-3 py-2 sm:py-1.5 min-h-10 sm:min-h-0 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white" />
       {open && (
         <div className="absolute z-20 top-full mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
           {suggestions.map((s, i) => (
             <button key={i} type="button" onMouseDown={e => { e.preventDefault(); onChange(s.email); setOpen(false); }}
-              className="w-full text-left px-3 py-2 text-sm hover:bg-blue-50 transition-colors">
+              className="w-full text-left px-3 py-2.5 sm:py-2 min-h-10 sm:min-h-0 text-sm hover:bg-blue-50 transition-colors">
               <span className="font-medium text-gray-800">{s.name}</span>
-              <span className="ml-2 text-xs text-gray-400">{s.email}</span>
+              <span className="ml-2 text-xs text-gray-500">{s.email}</span>
             </button>
           ))}
         </div>
@@ -266,7 +267,7 @@ function ImportanceSelect({ onPick, disabled, className, placeholder }: { onPick
         e.target.value = '';
         if (level) onPick(level as ImportanceLevel, remember === 'sender');
       }}
-      className={`${className} rounded-lg text-xs font-medium bg-white/15 text-white border border-white/20 cursor-pointer disabled:opacity-50 focus:outline-hidden`}
+      className={`${className} rounded-lg text-xs font-medium bg-white/15 text-white border border-white/20 cursor-pointer disabled:opacity-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70`}
       style={{ colorScheme: 'dark' }}
     >
       <option value="" className="text-gray-900 bg-white">{placeholder}</option>
@@ -331,13 +332,15 @@ function ThreadList() {
   const [bulkLoading, setBulkLoading] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmDeleteDrafts, setConfirmDeleteDrafts] = useState(false);
-  const [modernConfirm, setModernConfirm] = useState<{ title: string, message: string, onConfirm: () => void } | null>(null);
-  const [modernAlert, setModernAlert] = useState<{ title: string, message: string } | null>(null);
+  const [modernConfirm, setModernConfirm] = useState<{ title: string; message: string; onConfirm: () => void; confirmLabel?: string; tone?: 'primary' | 'danger' } | null>(null);
+  const [modernAlert, setModernAlert] = useState<{ title: string; message: string } | null>(null);
   const [cursorStack, setCursorStack] = useState<Array<{ last: string; id: string }>>([]);
   const [syncing, setSyncing] = useState(false);
   const searchParams = useSearchParams();
   const router = useRouter();
   const listRef = useRef<HTMLDivElement>(null);
+  const tabsNavRef = useRef<HTMLElement>(null);
+  const [tabScroll, setTabScroll] = useState({ left: false, right: false });
   const lastSelectedIndexRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -361,6 +364,7 @@ function ThreadList() {
 
   const currentCursor = cursorStack[cursorStack.length - 1];
   const isSearching = search.trim().length > 0;
+  const searchPanelVisible = searchOpen || !!search || showFilters;
   const importanceMode = viewMode === 'importance' && !isSearching && !DATE_ONLY_TABS.includes(tab);
   const threadsKey = initialized && tab !== 'drafts' && !isSearching && !importanceMode ? buildThreadsKey(mailboxView, tab, search, currentCursor, false, mailboxFilter) : null;
   // one request per panel; the keys start with /api/threads, so refreshMail() reloads them with everything else
@@ -470,6 +474,21 @@ function ThreadList() {
     : importanceMode
       ? panels.high.total + panels.normal.total + panels.low.total
       : threadResult?.totalCount || 0;
+
+  const activeFilterCount =
+    [filterFrom, filterTo, filterCc, filterBcc, filterSubject, filterBody, filterMailbox, filterStatus, filterAssigned, filterAfter, filterBefore]
+      .filter(v => v.trim()).length + (filterAttachment ? 1 : 0);
+  const emptyTitle = isSearching
+    ? '一致するメールはありません'
+    : tab === 'unread'
+      ? '未読のメールはありません'
+      : tab === 'sent'
+        ? '送信済みのメールはありません'
+        : tab === 'spam'
+          ? '迷惑メールはありません'
+          : tab === 'mine'
+            ? '担当のメールはありません'
+            : 'メールはありません';
 
   async function performBulkAction(action: string, extra: any = {}) {
     const filters = {
@@ -602,15 +621,56 @@ function ThreadList() {
     }
   }, [threadResult, highPanel.data, normalPanel.data, lowPanel.data]);
 
+  // The active tab stays in view on phones (the row scrolls sideways when there are many tabs).
+  useEffect(() => {
+    const nav = tabsNavRef.current;
+    if (!nav) return;
+    const active = nav.querySelector<HTMLElement>('[data-active-tab="true"]');
+    if (active && nav.scrollWidth > nav.clientWidth) {
+      const centered = active.offsetLeft - (nav.clientWidth - active.offsetWidth) / 2;
+      nav.scrollLeft = Math.max(0, Math.min(centered, nav.scrollWidth - nav.clientWidth));
+    }
+    updateTabScroll();
+  }, [tab, mailboxView, isSearching, initialized]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    updateTabScroll();
+    window.addEventListener('resize', updateTabScroll);
+    return () => window.removeEventListener('resize', updateTabScroll);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function updateTabScroll() {
+    const nav = tabsNavRef.current;
+    if (!nav) return;
+    const left = nav.scrollLeft > 2;
+    const right = nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 2;
+    setTabScroll(prev => (prev.left === left && prev.right === right ? prev : { left, right }));
+  }
+
+  // Escape closes the small confirm/alert dialogs and the mailbox picker.
+  useEffect(() => {
+    if (!modernConfirm && !modernAlert) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setModernConfirm(null); setModernAlert(null); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modernConfirm, modernAlert]);
+
+  useEffect(() => {
+    if (!showMailboxPicker) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setShowMailboxPicker(false); setPickerError(''); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showMailboxPicker]);
+
   useEffect(() => {
     const urlView = searchParams.get('view') as 'personal' | 'team' | null;
     const view = urlView ?? getViewCookie();
     if (urlView) setViewCookie(urlView);
     const savedTab = sessionStorage.getItem('threads-tab');
     sessionStorage.removeItem('threads-tab');
-    const t = savedTab ?? searchParams.get('tab') ?? 'unread';
+    const rawTab = savedTab ?? searchParams.get('tab') ?? 'unread';
     setMailboxView(view);
-    setTab(t);
+    setTab(rawTab === 'all' ? '' : rawTab);
     try {
       if (localStorage.getItem(VIEW_MODE_KEY) === 'importance') setViewMode('importance');
       setCollapsed(readCollapsed());
@@ -686,6 +746,7 @@ function ThreadList() {
     setSearch(q);
     setSearchInput(q);
     setShowHistory(false);
+    setShowFilters(false);
     setTab('');
     setCursorStack([]);
   }
@@ -723,6 +784,18 @@ function ThreadList() {
     }
   }
 
+  function confirmDeleteDraft(d: DraftItem) {
+    setModernConfirm({
+      title: '下書きを削除',
+      message: 'この下書きを削除しますか？元に戻せません。',
+      confirmLabel: '削除する',
+      tone: 'danger',
+      onConfirm: () => {
+        void fetch(`/api/drafts/${d.id}`, { method: 'DELETE' }).then(() => mutateDrafts());
+      },
+    });
+  }
+
 
   return (
     <div className="space-y-0">
@@ -737,29 +810,39 @@ function ThreadList() {
       )}
 
       {modernConfirm && (
-        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden animate-in fade-in zoom-in duration-200">
+        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]" onClick={() => setModernConfirm(null)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="modern-confirm-title" aria-describedby="modern-confirm-message" className="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden animate-in fade-in zoom-in duration-200" onClick={e => e.stopPropagation()}>
             <div className="p-6">
-              <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center text-amber-600 mb-4">
-                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              <div className={`w-12 h-12 rounded-full flex items-center justify-center mb-4 ${modernConfirm.tone === 'danger' ? 'bg-red-100 text-red-600' : 'bg-amber-100 text-amber-600'}`}>
+                <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  {modernConfirm.tone === 'danger' ? (
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                  ) : (
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  )}
                 </svg>
               </div>
-              <h3 className="text-lg font-bold text-gray-900 mb-2">{modernConfirm.title}</h3>
-              <p className="text-sm text-gray-500 leading-relaxed">{modernConfirm.message}</p>
+              <h3 id="modern-confirm-title" className="text-lg font-bold text-gray-900 mb-2">{modernConfirm.title}</h3>
+              <p id="modern-confirm-message" className="text-sm text-gray-500 leading-relaxed whitespace-pre-line">{modernConfirm.message}</p>
             </div>
             <div className="bg-gray-50 px-6 py-4 flex gap-3">
               <button
+                type="button"
                 onClick={() => setModernConfirm(null)}
-                className="flex-1 px-4 py-2 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors"
+                className="flex-1 min-h-10 sm:min-h-0 px-4 py-2 text-sm font-semibold text-gray-700 bg-white border border-gray-300 rounded-xl hover:bg-gray-50 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gray-400"
               >
                 キャンセル
               </button>
               <button
-                onClick={() => { modernConfirm.onConfirm(); setModernConfirm(null); }}
-                className="flex-1 px-4 py-2 text-sm font-semibold text-white bg-blue-600 rounded-xl hover:bg-blue-700 transition-colors shadow-xs shadow-blue-200"
+                type="button"
+                onClick={() => { const fn = modernConfirm.onConfirm; setModernConfirm(null); fn(); }}
+                className={`flex-1 min-h-10 sm:min-h-0 px-4 py-2 text-sm font-semibold text-white rounded-xl transition-colors shadow-xs focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-offset-2 ${
+                  modernConfirm.tone === 'danger'
+                    ? 'bg-red-600 hover:bg-red-700 focus-visible:ring-red-500'
+                    : 'bg-blue-600 hover:bg-blue-700 shadow-blue-200 focus-visible:ring-blue-500'
+                }`}
               >
-                リクエスト
+                {modernConfirm.confirmLabel ?? 'リクエスト'}
               </button>
             </div>
           </div>
@@ -767,29 +850,30 @@ function ThreadList() {
       )}
 
       {modernAlert && (
-        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden animate-in fade-in zoom-in duration-200">
+        <div className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[2px]" onClick={() => setModernAlert(null)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="modern-alert-title" aria-describedby="modern-alert-message" className="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden animate-in fade-in zoom-in duration-200" onClick={e => e.stopPropagation()}>
             <div className="p-6 text-center">
               <div className={`w-12 h-12 rounded-full mx-auto flex items-center justify-center mb-4 ${
                 modernAlert.title === '完了' ? 'bg-green-100 text-green-600' : 'bg-blue-100 text-blue-600'
               }`}>
                 {modernAlert.title === '完了' ? (
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                 ) : (
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 )}
               </div>
-              <h3 className="text-lg font-bold text-gray-900 mb-2">{modernAlert.title}</h3>
-              <p className="text-sm text-gray-500 leading-relaxed">{modernAlert.message}</p>
+              <h3 id="modern-alert-title" className="text-lg font-bold text-gray-900 mb-2">{modernAlert.title}</h3>
+              <p id="modern-alert-message" className="text-sm text-gray-500 leading-relaxed whitespace-pre-line">{modernAlert.message}</p>
             </div>
             <div className="bg-gray-50 px-6 py-4">
               <button
+                type="button"
                 onClick={() => setModernAlert(null)}
-                className="w-full px-4 py-2.5 text-sm font-semibold text-white bg-gray-900 rounded-xl hover:bg-gray-800 transition-colors"
+                className="w-full min-h-10 sm:min-h-0 px-4 py-2.5 text-sm font-semibold text-white bg-gray-900 rounded-xl hover:bg-gray-800 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-gray-500 focus-visible:ring-offset-2"
               >
                 閉じる
               </button>
@@ -802,10 +886,15 @@ function ThreadList() {
       <div className="mb-4 space-y-2">
         <div className="flex items-center justify-between">
           <h1 className="text-xl font-bold text-gray-900">メール</h1>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <button
-              onClick={() => setSearchOpen(v => !v)} aria-expanded={searchOpen || !!search} aria-label="検索を開く"
-              className={`sm:hidden p-2 rounded-lg border ${searchOpen || search ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 text-gray-600'}`}
+              onClick={() => {
+                if (search) { setSearchOpen(true); searchRef.current?.focus(); return; }
+                if (searchOpen && showFilters) setShowFilters(false);
+                setSearchOpen(v => !v);
+              }}
+              aria-expanded={searchPanelVisible} aria-label="検索を開く"
+              className={`sm:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border ${searchPanelVisible ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-300 text-gray-600'}`}
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -813,10 +902,10 @@ function ThreadList() {
             </button>
             <button
               onClick={() => setShowCompose(true)}
-              className="inline-flex items-center gap-2 rounded-full bg-linear-to-br from-blue-500 to-indigo-600 text-white font-semibold shadow-md hover:shadow-lg hover:from-blue-600 hover:to-indigo-700 active:scale-95 transition-all duration-150 px-3 py-2 sm:px-4"
-              title="新規メール作成"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-linear-to-br from-blue-500 to-indigo-600 text-white font-semibold shadow-md hover:shadow-lg hover:from-blue-600 hover:to-indigo-700 active:scale-95 transition-all duration-150 w-10 h-10 p-0 sm:w-auto sm:h-auto sm:px-4 sm:py-2"
+              title="新規メール作成" aria-label="新規メール作成"
             >
-              <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
               <span className="hidden sm:inline text-sm">新規メール</span>
@@ -835,10 +924,11 @@ function ThreadList() {
                 setSyncing(false);
               }}
               disabled={syncing}
-              className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors disabled:opacity-50"
+              aria-label="更新"
+              className="inline-flex items-center justify-center w-10 h-10 sm:w-auto sm:h-auto rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 transition-colors disabled:opacity-50 sm:p-1.5"
               title="更新"
             >
-              <svg className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
             </button>
@@ -846,7 +936,7 @@ function ThreadList() {
         </div>
 
         {/* Search bar */}
-        <form onSubmit={handleSearch} className={`space-y-2 ${searchOpen || search || showFilters ? "" : "hidden sm:block"}`}>
+        <form onSubmit={handleSearch} className={`space-y-2 ${searchPanelVisible ? "" : "hidden sm:block"}`}>
           <div className="flex gap-2">
             <div className="relative flex-1">
               <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -854,28 +944,29 @@ function ThreadList() {
               </svg>
               <input
                 type="search" ref={searchRef}
-                placeholder="検索… (from: to: cc: subject: body: mailbox: status: assigned:)"
+                placeholder="検索…（from: to: subject: など）"
+                aria-label="メールを検索"
                 value={searchInput}
                 onChange={(e) => { setSearchInput(e.target.value); setShowHistory(false); }}
                 onFocus={() => { if (!searchInput) { setSearchHistory(getSearchHistory()); setShowHistory(true); } }}
                 onBlur={() => setTimeout(() => setShowHistory(false), 150)}
-                className="w-full pl-9 pr-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white"
+                className="w-full pl-9 pr-3 py-1.5 min-h-10 sm:min-h-0 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 bg-white [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
               />
               {/* Search history dropdown */}
               {showHistory && searchHistory.length > 0 && (
-                <div className="absolute z-20 top-full mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
-                  <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-100">
-                    <span className="text-xs font-medium text-gray-400">検索履歴</span>
-                    <button type="button" onMouseDown={e => { e.preventDefault(); localStorage.removeItem(SEARCH_HISTORY_KEY); setSearchHistory([]); setShowHistory(false); }}
-                      className="text-xs text-gray-400 hover:text-red-500 transition-colors">クリア</button>
+                <div className="absolute z-20 top-full mt-1 w-full max-h-64 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
+                  <div className="flex items-center justify-between px-3 py-1.5 border-b border-gray-100 sticky top-0 bg-white">
+                    <span className="text-xs font-medium text-gray-500">検索履歴</span>
+                    <button type="button" aria-label="検索履歴をクリア" onMouseDown={e => { e.preventDefault(); localStorage.removeItem(SEARCH_HISTORY_KEY); setSearchHistory([]); setShowHistory(false); }}
+                      className="inline-flex items-center justify-center min-h-10 sm:min-h-8 px-2.5 rounded-md text-xs text-gray-600 hover:text-red-600 hover:bg-gray-100 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500">クリア</button>
                   </div>
                   {searchHistory.map((h, i) => (
                     <button key={i} type="button" onMouseDown={e => {
                       e.preventDefault();
                       setSearchInput(h); setSearch(h); setShowHistory(false);
                       setTab(''); setCursorStack([]);
-                    }} className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2">
-                      <svg className="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    }} className="w-full text-left px-3 py-2.5 sm:py-2 min-h-10 sm:min-h-0 text-sm text-gray-700 hover:bg-gray-50 transition-colors flex items-center gap-2">
+                      <svg className="w-3.5 h-3.5 text-gray-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
                       <span className="truncate">{h}</span>
@@ -887,27 +978,34 @@ function ThreadList() {
             <button
               type="button"
               onClick={() => setShowFilters(v => !v)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-lg border transition-colors ${
-                showFilters || filterFrom || filterTo || filterCc || filterBcc || filterSubject || filterBody || filterMailbox || filterStatus || filterAssigned || filterAfter || filterBefore || filterAttachment
+              aria-label={activeFilterCount > 0 ? `詳細フィルター（${activeFilterCount}件適用中）` : '詳細フィルター'}
+              aria-expanded={showFilters}
+              className={`flex items-center justify-center gap-1.5 min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 px-2 sm:px-3 py-2 sm:py-1.5 text-sm rounded-lg border transition-colors shrink-0 ${
+                showFilters || activeFilterCount > 0
                   ? 'border-blue-500 bg-blue-50 text-blue-700'
                   : 'border-gray-300 text-gray-600 hover:bg-gray-50'
               }`}
               title="詳細フィルター"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
               </svg>
               <span className="hidden sm:inline">フィルター</span>
+              {activeFilterCount > 0 && (
+                <span className="inline-flex items-center justify-center min-w-4 h-4 px-1 rounded-full bg-blue-600 text-white text-[10px] font-bold leading-none">
+                  {activeFilterCount}
+                </span>
+              )}
             </button>
-            <button type="submit" className="btn btn-secondary btn-sm px-2.5 sm:px-3">
-              <svg className="w-4 h-4 sm:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <button type="submit" aria-label="検索" className="btn btn-secondary btn-sm shrink-0 px-2.5 sm:px-3 min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 w-10 sm:w-auto">
+              <svg className="w-4 h-4 sm:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <span className="hidden sm:inline">検索</span>
             </button>
             {search && (
-              <button type="button" onClick={clearSearch} className="btn btn-secondary btn-sm px-2.5 sm:px-3 text-gray-500">
-                <svg className="w-4 h-4 sm:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <button type="button" onClick={clearSearch} aria-label="検索をクリア" className="btn btn-secondary btn-sm shrink-0 px-2.5 sm:px-3 min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 w-10 sm:w-auto text-gray-500">
+                <svg className="w-4 h-4 sm:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
                 <span className="hidden sm:inline">クリア</span>
@@ -916,12 +1014,12 @@ function ThreadList() {
           </div>
 
           {semanticStatus?.enabled && (
-            <label className="flex items-start gap-2 text-xs text-gray-600 cursor-pointer select-none">
+            <label className="flex items-center sm:items-start gap-2 min-h-10 sm:min-h-0 text-[13px] sm:text-xs text-gray-700 cursor-pointer select-none">
               <input
-                type="checkbox" checked={semanticOn} className="mt-0.5 w-4 h-4 rounded text-blue-600 border-gray-300"
+                type="checkbox" checked={semanticOn} className="sm:mt-0.5 w-4 h-4 shrink-0 rounded text-blue-600 border-gray-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
                 onChange={e => { setSemanticOn(e.target.checked); try { localStorage.setItem(SEMANTIC_KEY, e.target.checked ? '1' : '0'); } catch {} }}
               />
-              <span className="font-medium text-gray-700">意味検索</span>
+              <span className="font-medium">意味検索</span>
             </label>
           )}
           {semanticDown && (
@@ -930,51 +1028,51 @@ function ThreadList() {
 
           {/* Advanced filters */}
           {showFilters && (
-            <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-2">
+            <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 space-y-2.5">
               {/* Row 1: From, To, CC */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">送信者 (from:)</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">送信者 (from:)</label>
                   <ContactSuggestInput value={filterFrom} onChange={setFilterFrom} placeholder="名前またはアドレス" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">宛先 (to:)</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">宛先 (to:)</label>
                   <ContactSuggestInput value={filterTo} onChange={setFilterTo} placeholder="名前またはアドレス" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">CC (cc:)</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">CC (cc:)</label>
                   <ContactSuggestInput value={filterCc} onChange={setFilterCc} placeholder="名前またはアドレス" />
                 </div>
               </div>
               {/* Row 2: BCC, Subject, Body */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">BCC (bcc:)</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">BCC (bcc:)</label>
                   <input type="text" value={filterBcc} onChange={e => setFilterBcc(e.target.value)} placeholder="名前またはアドレス"
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
+                    className="w-full px-3 py-2 sm:py-1.5 min-h-10 sm:min-h-0 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">件名 (subject:)</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">件名 (subject:)</label>
                   <input type="text" value={filterSubject} onChange={e => setFilterSubject(e.target.value)} placeholder="件名キーワード"
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
+                    className="w-full px-3 py-2 sm:py-1.5 min-h-10 sm:min-h-0 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">本文 (body:)</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">本文 (body:)</label>
                   <input type="text" value={filterBody} onChange={e => setFilterBody(e.target.value)} placeholder="本文キーワード"
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
+                    className="w-full px-3 py-2 sm:py-1.5 min-h-10 sm:min-h-0 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
                 </div>
               </div>
               {/* Row 3: Mailbox, Status, Assigned */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">メールボックス (mailbox:)</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">メールボックス (mailbox:)</label>
                   <input type="text" value={filterMailbox} onChange={e => setFilterMailbox(e.target.value)} placeholder="メールボックス名"
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
+                    className="w-full px-3 py-2 sm:py-1.5 min-h-10 sm:min-h-0 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">ステータス (status:)</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">ステータス (status:)</label>
                   <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white">
+                    className="w-full px-3 py-2 sm:py-1.5 min-h-10 sm:min-h-0 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white">
                     <option value="">指定しない</option>
                     <option value="open">未対応</option>
                     <option value="in_progress">対応中</option>
@@ -983,29 +1081,33 @@ function ThreadList() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">担当者 (assigned:)</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">担当者 (assigned:)</label>
                   <input type="text" value={filterAssigned} onChange={e => setFilterAssigned(e.target.value)} placeholder="担当者名"
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
+                    className="w-full px-3 py-2 sm:py-1.5 min-h-10 sm:min-h-0 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
                 </div>
               </div>
               {/* Row 4: Date range */}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-2">
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">期間（開始）</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">期間（開始）</label>
                   <input type="date" value={filterAfter} onChange={e => setFilterAfter(e.target.value)}
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
+                    className="w-full px-3 py-2 sm:py-1.5 min-h-10 sm:min-h-0 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-gray-500 mb-1">期間（終了）</label>
+                  <label className="block text-xs font-medium text-gray-600 mb-1">期間（終了）</label>
                   <input type="date" value={filterBefore} onChange={e => setFilterBefore(e.target.value)}
-                    className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
+                    className="w-full px-3 py-2 sm:py-1.5 min-h-10 sm:min-h-0 text-base sm:text-sm border border-gray-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-blue-500 bg-white" />
                 </div>
               </div>
-              <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+              <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer min-h-10 sm:min-h-0 sm:py-0.5">
                 <input type="checkbox" checked={filterAttachment} onChange={e => setFilterAttachment(e.target.checked)}
                   className="w-4 h-4 rounded-sm text-blue-600 border-gray-300" />
                 添付ファイルあり
               </label>
+              <div className="flex gap-2 pt-1 sm:hidden">
+                <button type="button" onClick={() => setShowFilters(false)} className="btn btn-secondary flex-1 min-h-10">閉じる</button>
+                <button type="submit" className="btn btn-primary flex-1 min-h-10">この条件で検索</button>
+              </div>
             </div>
           )}
 
@@ -1013,16 +1115,20 @@ function ThreadList() {
           {search && (
             <div className="flex flex-wrap gap-1.5 items-center">
               {parseSearchChips(search).map((chip, i) => (
-                <span key={i} className={`inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full text-xs font-medium border ${CHIP_STYLE[chip.type]}`}>
-                  {CHIP_PREFIX[chip.type] && <span className="opacity-60 text-[10px]">{CHIP_PREFIX[chip.type]}</span>}
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => handleRemoveChip(chip.raw)}
+                  aria-label={`${CHIP_PREFIX[chip.type]}${chip.value} を削除`}
+                  title="クリックで条件を削除"
+                  className={`inline-flex items-center gap-1 pl-2.5 pr-1.5 py-1.5 sm:py-0.5 min-h-10 sm:min-h-0 rounded-full text-xs font-medium border transition-colors hover:brightness-95 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${CHIP_STYLE[chip.type]}`}
+                >
+                  {CHIP_PREFIX[chip.type] && <span className="opacity-70 text-[10px]">{CHIP_PREFIX[chip.type]}</span>}
                   <span>{chip.value}</span>
-                  <button type="button" onClick={() => handleRemoveChip(chip.raw)}
-                    className="ml-0.5 p-0.5 rounded-full hover:bg-black/10 transition-colors shrink-0">
-                    <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </span>
+                  <svg className="w-3 h-3 sm:w-2.5 sm:h-2.5 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
               ))}
             </div>
           )}
@@ -1034,6 +1140,7 @@ function ThreadList() {
         {/* 個人メール */}
         <button
           onClick={() => switchView('personal')}
+          aria-pressed={mailboxView === 'personal'}
           className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-4 rounded-lg text-sm font-semibold transition-all ${
             mailboxView === 'personal'
               ? 'bg-white shadow-xs text-gray-900'
@@ -1053,6 +1160,7 @@ function ThreadList() {
         {/* 共有メール */}
         <button
           onClick={() => switchView('team')}
+          aria-pressed={mailboxView === 'team'}
           className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 px-2 sm:px-4 rounded-lg text-sm font-semibold transition-all ${
             mailboxView === 'team'
               ? 'bg-white shadow-xs text-gray-900'
@@ -1073,20 +1181,20 @@ function ThreadList() {
 
       {/* 共有メール: which mailboxes — a chip per shown mailbox (narrows the list), and the person's own choice of what is shown */}
       {mailboxView === 'team' && !isSearching && (teamView?.items.length ?? 0) > 1 && (
-        <div className="mb-3 -mt-1 flex items-center gap-1.5" data-testid="team-mailbox-chips">
-          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-1 scrollbar-none" role="group" aria-label="表示するメールボックス">
+        <div className="mb-3 -mt-1 flex items-center gap-2" data-testid="team-mailbox-chips">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none" role="group" aria-label="表示するメールボックス">
             <button type="button" onClick={() => { setMailboxFilter(''); setCursorStack([]); }} aria-pressed={mailboxFilter === ''}
-              className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap ${mailboxFilter === '' ? 'border-violet-600 bg-violet-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
+              className={`shrink-0 inline-flex items-center min-h-10 sm:min-h-0 rounded-full border px-3 py-2 sm:py-1 text-xs font-medium whitespace-nowrap ${mailboxFilter === '' ? 'border-violet-600 bg-violet-600 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
               すべて{teamUnread > 0 && <span className="ml-1 opacity-80">{teamUnread}</span>}
             </button>
             {shownTeamMailboxes.map(m => (
               <button key={m.id} type="button" onClick={() => { setMailboxFilter(m.id); setCursorStack([]); }} aria-pressed={mailboxFilter === m.id}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium whitespace-nowrap ${mailboxFilter === m.id ? 'border-violet-600 bg-violet-50 text-violet-800' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
+                className={`flex shrink-0 items-center gap-1.5 min-h-10 sm:min-h-0 rounded-full border px-3 py-2 sm:py-1 text-xs font-medium whitespace-nowrap ${mailboxFilter === m.id ? 'border-violet-600 bg-violet-50 text-violet-800' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
                 {mailboxDot(m.id, m.name)}{m.name}{m.unread > 0 && <span className="rounded-full bg-violet-600 px-1.5 text-[10px] font-bold text-white">{m.unread}</span>}
               </button>
             ))}
           </div>
-          <button type="button" className="shrink-0 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs text-gray-600 hover:bg-gray-50"
+          <button type="button" className="shrink-0 inline-flex items-center justify-center min-h-10 sm:min-h-0 rounded-lg border border-gray-200 bg-white px-3 py-2 sm:py-1 text-xs text-gray-600 hover:bg-gray-50 whitespace-nowrap"
             onClick={() => { setPickerHidden(new Set((teamView?.items ?? []).filter(m => !m.shown).map(m => m.id))); setPickerError(''); setShowMailboxPicker(true); }}>
             表示を選ぶ
           </button>
@@ -1101,19 +1209,19 @@ function ThreadList() {
             <ul className="mt-3 max-h-72 space-y-1 overflow-y-auto">
               {(teamView?.items ?? []).map(m => (
                 <li key={m.id}>
-                  <label className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-gray-50">
-                    <input type="checkbox" className="h-4 w-4" checked={!pickerHidden.has(m.id)}
+                  <label className="flex items-center gap-2 rounded-lg px-2 py-3 sm:py-2 text-sm hover:bg-gray-50">
+                    <input type="checkbox" className="h-5 w-5 sm:h-4 sm:w-4 shrink-0 rounded text-blue-600 border-gray-300" checked={!pickerHidden.has(m.id)}
                       onChange={e => setPickerHidden(prev => { const n = new Set(prev); if (e.target.checked) n.delete(m.id); else n.add(m.id); return n; })} />
                     {mailboxDot(m.id, m.name)}<span className="min-w-0 flex-1 truncate">{m.name}</span>
-                    {m.unread > 0 && <span className="text-xs text-gray-400">未読 {m.unread}</span>}
+                    {m.unread > 0 && <span className="text-xs text-gray-500">未読 {m.unread}</span>}
                   </label>
                 </li>
               ))}
             </ul>
             {pickerError && <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{pickerError}</p>}
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className="rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50" onClick={() => setShowMailboxPicker(false)}>閉じる</button>
-              <button type="button" className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700" onClick={async () => {
+              <button type="button" className="rounded-lg border border-gray-300 min-h-10 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50" onClick={() => setShowMailboxPicker(false)}>閉じる</button>
+              <button type="button" className="rounded-lg bg-blue-600 min-h-10 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700" onClick={async () => {
                 const res = await fetch('/api/mailboxes/team-view', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hidden: [...pickerHidden] }) });
                 if (!res.ok) { setPickerError('少なくとも1つは表示してください'); return; }
                 if (pickerHidden.has(mailboxFilter)) setMailboxFilter('');
@@ -1127,41 +1235,60 @@ function ThreadList() {
       )}
 
       {/* Tab bar — hidden while searching */}
-      <div className={`flex items-center border-b border-gray-200 mb-0 ${isSearching ? 'hidden' : ''}`}>
-        <nav className="flex min-w-0 flex-1 overflow-x-auto scrollbar-none">
-          {currentTabs.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => switchTab(t.id)}
-              className={`shrink-0 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-                tab === t.id
-                  ? 'border-blue-600 text-blue-600'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
-        {/* 時系列 / 重要度: one tap, outside the scrolling tabs so it is always in reach (重要度モード) */}
-        {!DATE_ONLY_TABS.includes(tab) && (
-          <div role="group" aria-label="表示の切り替え" className="ml-2 mb-1 flex shrink-0 rounded-lg bg-gray-100 p-0.5">
-            {([['time', '時系列'], ['importance', '重要度']] as const).map(([mode, label]) => (
-              <button
-                key={mode}
-                type="button"
-                data-testid={`view-${mode}`}
-                aria-pressed={viewMode === mode}
-                onClick={() => switchViewMode(mode)}
-                className={`rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
-                  viewMode === mode ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-700'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+      <div className={isSearching ? 'hidden' : ''}>
+        <div className="flex flex-col-reverse gap-1.5 sm:flex-row sm:items-center sm:gap-0 sm:border-b sm:border-gray-200">
+          <div className="relative min-w-0 flex-1 border-b border-gray-200 sm:border-b-0">
+            <nav ref={tabsNavRef} onScroll={updateTabScroll} className="flex overflow-x-auto scrollbar-none" aria-label="メールのタブ">
+              {currentTabs.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => switchTab(t.id)}
+                  aria-current={tab === t.id ? 'page' : undefined}
+                  data-active-tab={tab === t.id ? 'true' : undefined}
+                  className={`shrink-0 px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${
+                    tab === t.id
+                      ? 'border-blue-600 text-blue-600'
+                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </nav>
+            {tabScroll.left && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-linear-to-r from-gray-50 to-transparent sm:hidden" />}
+            {tabScroll.right && <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-5 bg-linear-to-l from-gray-50 to-transparent sm:hidden" />}
           </div>
-        )}
+          {/* 時系列 / 重要度: one tap. On phones it sits above the tabs, on wide screens beside them. */}
+          {!DATE_ONLY_TABS.includes(tab) ? (
+            <div className="flex items-center justify-between gap-2 self-stretch sm:contents">
+              <span className="pl-3 text-xs text-gray-500 sm:hidden">表示</span>
+              <div role="group" aria-label="表示の切り替え" className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 sm:ml-2">
+                {([['time', '時系列'], ['importance', '重要度']] as const).map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    data-testid={`view-${mode}`}
+                    aria-pressed={viewMode === mode}
+                    onClick={() => switchViewMode(mode)}
+                    className={`inline-flex items-center justify-center rounded-md px-3 sm:px-2 min-h-10 sm:min-h-0 py-1.5 sm:py-1 text-xs font-medium whitespace-nowrap transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                      viewMode === mode ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-700'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2 self-stretch sm:hidden" title="このタブは時系列で表示されます">
+              <span className="pl-3 text-xs text-gray-500">表示</span>
+              <span className="inline-flex shrink-0 rounded-lg bg-gray-100 p-0.5">
+                <span className="inline-flex items-center justify-center min-h-10 px-3 py-1.5 text-xs font-medium text-gray-500">時系列</span>
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Bulk action bar */}
@@ -1170,6 +1297,7 @@ function ThreadList() {
           <div className="flex items-center gap-2 px-4 py-2.5">
             <input
               type="checkbox"
+              aria-label="表示中の下書きをすべて選択"
               checked={selected.size === drafts.length && drafts.length > 0}
               ref={el => { if (el) el.indeterminate = selected.size > 0 && selected.size < drafts.length; }}
               onChange={() => {
@@ -1186,20 +1314,20 @@ function ThreadList() {
             {confirmDeleteDrafts ? (
               <>
                 <span className="hidden sm:inline text-sm text-white">{selected.size} 件を削除します。元に戻せません。</span>
-                <button onClick={bulkDeleteDrafts} disabled={bulkLoading} className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-white text-red-600 hover:bg-red-50 disabled:opacity-50 transition-colors">
+                <button onClick={bulkDeleteDrafts} disabled={bulkLoading} className="inline-flex items-center justify-center min-h-10 sm:min-h-0 px-3 py-1.5 rounded-lg text-sm font-semibold bg-white text-red-600 hover:bg-red-50 disabled:opacity-50 transition-colors">
                   {bulkLoading ? '削除中…' : '削除する'}
                 </button>
-                <button onClick={() => setConfirmDeleteDrafts(false)} disabled={bulkLoading} className="px-3 py-1.5 rounded-lg text-sm font-medium bg-amber-500 text-white hover:bg-amber-400 border border-white/30 transition-colors">
+                <button onClick={() => setConfirmDeleteDrafts(false)} disabled={bulkLoading} className="inline-flex items-center justify-center min-h-10 sm:min-h-0 px-3 py-1.5 rounded-lg text-sm font-medium bg-amber-500 text-white hover:bg-amber-400 border border-white/30 transition-colors">
                   キャンセル
                 </button>
               </>
             ) : (
               <>
-                <button onClick={() => setConfirmDeleteDrafts(true)} disabled={bulkLoading} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-red-500/80 text-white hover:bg-red-500 border border-red-400/50 transition-colors disabled:opacity-50">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                <button onClick={() => setConfirmDeleteDrafts(true)} disabled={bulkLoading} className="inline-flex items-center justify-center gap-1 min-h-10 sm:min-h-0 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-red-500/80 text-white hover:bg-red-500 border border-red-400/50 transition-colors disabled:opacity-50">
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
                   削除
                 </button>
-                <button onClick={() => { setSelected(new Set()); setConfirmDeleteDrafts(false); }} className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-white/80 hover:text-white hover:bg-white/10 transition-colors">解除</button>
+                <button onClick={() => { setSelected(new Set()); setConfirmDeleteDrafts(false); }} className="inline-flex items-center justify-center min-h-10 sm:min-h-0 px-2.5 py-1.5 rounded-lg text-xs font-medium text-white/90 hover:text-white hover:bg-white/10 transition-colors">解除</button>
               </>
             )}
           </div>
@@ -1211,6 +1339,7 @@ function ThreadList() {
           <div className="flex items-center gap-2 px-4 py-2.5">
             <input
               type="checkbox"
+              aria-label={isAllSelected ? 'すべての選択を解除' : '表示中のメールをすべて選択'}
               checked={selected.size === threads.length && threads.length > 0}
               ref={el => { if (el) el.indeterminate = !isAllSelected && selected.size > 0 && selected.size < threads.length; }}
               onChange={selectAll}
@@ -1252,7 +1381,7 @@ function ThreadList() {
                   </select>
                 )}
                 {tab !== 'spam' && (
-                  <ImportanceSelect onPick={bulkSetImportance} disabled={bulkLoading} className="px-2 py-1.5" placeholder="重要度…" />
+                  <ImportanceSelect onPick={bulkSetImportance} disabled={bulkLoading} className="px-2 py-1.5 max-w-36" placeholder="重要度…" />
                 )}
                 {tab !== 'spam' && (
                   <button onClick={bulkMarkSpam} disabled={bulkLoading} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-orange-500/80 text-white hover:bg-orange-500 border border-orange-400/50 transition-colors disabled:opacity-50">
@@ -1275,10 +1404,10 @@ function ThreadList() {
 
             <button
               onClick={() => { setSelected(new Set()); setConfirmDelete(false); lastSelectedIndexRef.current = null; }}
-              className="p-1.5 rounded-lg text-white/70 hover:text-white hover:bg-white/15 transition-colors ml-1 shrink-0"
-              title="選択解除"
+              className="inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 p-2.5 sm:p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/15 transition-colors ml-1 shrink-0"
+              title="選択解除" aria-label="選択を解除"
             >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
@@ -1290,24 +1419,24 @@ function ThreadList() {
               <span className="flex-1 text-xs text-white/90 font-medium truncate">
                 {mailboxView === 'team' ? '全員から削除。' : `${selected.size}件削除。`}元に戻せません。
               </span>
-              <button onClick={bulkDelete} disabled={bulkLoading} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-red-600 hover:bg-red-50 disabled:opacity-50 transition-colors">
+              <button onClick={bulkDelete} disabled={bulkLoading} className="shrink-0 inline-flex items-center justify-center min-h-10 px-3 py-2 rounded-lg text-xs font-semibold bg-white text-red-600 hover:bg-red-50 disabled:opacity-50 transition-colors">
                 {bulkLoading ? '削除中…' : '削除する'}
               </button>
-              <button onClick={() => setConfirmDelete(false)} disabled={bulkLoading} className="shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium bg-blue-500 text-white hover:bg-blue-400 border border-white/30 transition-colors">
+              <button onClick={() => setConfirmDelete(false)} disabled={bulkLoading} className="shrink-0 inline-flex items-center justify-center min-h-10 px-3 py-2 rounded-lg text-xs font-medium bg-blue-500 text-white hover:bg-blue-400 border border-white/30 transition-colors">
                 戻る
               </button>
             </div>
           ) : (
             <div className="flex items-center gap-1.5 px-4 pb-2.5 sm:hidden">
-              <button onClick={bulkMarkRead} disabled={bulkLoading} title="既読にする" className="p-2 rounded-lg text-white bg-white/15 hover:bg-white/25 border border-white/20 transition-colors disabled:opacity-50">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+              <button onClick={bulkMarkRead} disabled={bulkLoading} title="既読にする" aria-label="既読にする" className="inline-flex items-center justify-center w-10 h-10 rounded-lg text-white bg-white/15 hover:bg-white/25 border border-white/20 transition-colors disabled:opacity-50">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
               </button>
-              <button onClick={bulkMarkUnread} disabled={bulkLoading} title="未読にする" className="p-2 rounded-lg text-white bg-white/15 hover:bg-white/25 border border-white/20 transition-colors disabled:opacity-50 relative">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+              <button onClick={bulkMarkUnread} disabled={bulkLoading} title="未読にする" aria-label="未読にする" className="inline-flex items-center justify-center w-10 h-10 rounded-lg text-white bg-white/15 hover:bg-white/25 border border-white/20 transition-colors disabled:opacity-50 relative">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
                 <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-blue-300 border border-blue-600" />
               </button>
               {mailboxView === 'team' && (
-                <select defaultValue="" onChange={(e) => { if (e.target.value) { bulkSetStatus(e.target.value); e.target.value = ''; } }} disabled={bulkLoading} className="w-16 px-1 py-2 rounded-lg text-xs font-medium bg-white/15 text-white border border-white/20 cursor-pointer disabled:opacity-50 focus:outline-hidden" style={{ colorScheme: 'dark' }}>
+                <select aria-label="ステータスを変更" defaultValue="" onChange={(e) => { if (e.target.value) { bulkSetStatus(e.target.value); e.target.value = ''; } }} disabled={bulkLoading} className="w-16 min-h-10 px-1 py-2 rounded-lg text-xs font-medium bg-white/15 text-white border border-white/20 cursor-pointer disabled:opacity-50 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-white/70" style={{ colorScheme: 'dark' }}>
                   <option value="" className="text-gray-900 bg-white">状態</option>
                   <option value="open" className="text-gray-900 bg-white">未対応</option>
                   <option value="in_progress" className="text-gray-900 bg-white">対応中</option>
@@ -1315,10 +1444,10 @@ function ThreadList() {
                 </select>
               )}
               {tab !== 'spam' && (
-                <ImportanceSelect onPick={bulkSetImportance} disabled={bulkLoading} className="w-20 px-1 py-2" placeholder="重要度" />
+                <ImportanceSelect onPick={bulkSetImportance} disabled={bulkLoading} className="w-20 px-2 min-h-10 py-2" placeholder="重要度" />
               )}
-              <button onClick={() => setConfirmDelete(true)} disabled={bulkLoading} title="削除" className="p-2 rounded-lg text-white bg-red-500/80 hover:bg-red-500 border border-red-400/50 transition-colors disabled:opacity-50">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+              <button onClick={() => setConfirmDelete(true)} disabled={bulkLoading} title="削除" aria-label="削除" className="inline-flex items-center justify-center w-10 h-10 rounded-lg text-white bg-red-500/80 hover:bg-red-500 border border-red-400/50 transition-colors disabled:opacity-50">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
               </button>
             </div>
           )}
@@ -1330,13 +1459,13 @@ function ThreadList() {
         {showSpinner ? (
           <div className="py-16 text-center">
             <div className="inline-block w-5 h-5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin" />
-            <p className="text-sm text-gray-400 mt-2">読み込み中…</p>
+            <p className="text-sm text-gray-500 mt-2">読み込み中…</p>
           </div>
         ) : tab === 'drafts' ? (
           drafts.length === 0 ? (
             <div className="py-16 text-center">
-              <svg className="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
-              <p className="text-gray-400 text-sm">下書きはありません</p>
+              <svg className="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" /></svg>
+              <p className="text-gray-500 text-sm">下書きはありません</p>
             </div>
           ) : (
             <div className="divide-y divide-gray-100">
@@ -1364,11 +1493,11 @@ function ThreadList() {
                       }`}
                     >
                       {isDraftSelected ? (
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                         </svg>
                       ) : (
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                         </svg>
                       )}
@@ -1378,7 +1507,7 @@ function ThreadList() {
                         <span className="flex-1 min-w-0 truncate text-sm text-gray-600">
                           {d.to_raw ? `To: ${d.to_raw.split(/[,;\s]+/)[0]}` : '(宛先なし)'}
                         </span>
-                        <span className="shrink-0 text-xs tabular-nums text-gray-400">{formatDate(d.updated_at)}</span>
+                        <span className="shrink-0 text-xs tabular-nums text-gray-500">{formatDate(d.updated_at)}</span>
                       </div>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span className="flex-1 min-w-0 truncate text-sm text-amber-700 font-medium">
@@ -1390,6 +1519,19 @@ function ThreadList() {
                         )}
                       </div>
                     </div>
+                    {!selectionMode && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); confirmDeleteDraft(d); }}
+                        aria-label="下書きを削除"
+                        title="削除"
+                        className="shrink-0 -my-1 -mr-1 inline-flex items-center justify-center w-10 h-10 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500"
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                      </button>
+                    )}
                   </div>
 
                   {/* ── PCレイアウト (sm+) — 変更前のレイアウト ── */}
@@ -1400,7 +1542,8 @@ function ThreadList() {
                         checked={isDraftSelected}
                         onChange={() => {}}
                         onClick={(e) => { e.stopPropagation(); toggleSelect(d.id, drafts.indexOf(d)); }}
-                        className={`w-4 h-4 rounded-sm text-amber-600 border-gray-300 cursor-pointer transition-opacity ${selectionMode || isDraftSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+                        aria-label={`${d.thread?.subject ? `Re: ${d.thread.subject}` : d.subject || '(件名なし)'} を選択`}
+                        className={`w-4 h-4 rounded-sm text-amber-600 border-gray-300 cursor-pointer transition-opacity focus:outline-hidden focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-1 ${selectionMode || isDraftSelected ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto'}`}
                       />
                     </div>
                     <div className="shrink-0 w-8 h-8 rounded-full flex items-center justify-center bg-amber-100 text-amber-600">
@@ -1422,29 +1565,25 @@ function ThreadList() {
                       )}
                     </div>
                     {d.is_shared && (
-                      <div className="shrink-0 hidden lg:block w-20 truncate text-xs text-gray-400 text-right">{d.user.name}</div>
+                      <div className="shrink-0 hidden lg:block w-20 truncate text-xs text-gray-500 text-right">{d.user.name}</div>
                     )}
                     <div className="shrink-0 hidden md:block">
-                      {d.mailbox && <span className="text-xs text-gray-400">{d.mailbox.display_name}</span>}
+                      {d.mailbox && <span className="text-xs text-gray-500">{d.mailbox.display_name}</span>}
                     </div>
                     {!selectionMode && (
                       <button
                         type="button"
-                        onClick={async (e) => {
-                          e.stopPropagation();
-                          if (!confirm('この下書きを削除しますか？')) return;
-                          await fetch(`/api/drafts/${d.id}`, { method: 'DELETE' });
-                          mutateDrafts();
-                        }}
-                        className="shrink-0 p-1.5 rounded-sm text-gray-300 hover:text-red-500 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all"
+                        onClick={(e) => { e.stopPropagation(); confirmDeleteDraft(d); }}
+                        className="shrink-0 p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto focus:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 transition-all"
                         title="削除"
+                        aria-label="下書きを削除"
                       >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                         </svg>
                       </button>
                     )}
-                    <div className="shrink-0 text-xs tabular-nums w-14 text-right text-gray-400">{formatDate(d.updated_at)}</div>
+                    <div className="shrink-0 text-xs tabular-nums w-14 text-right text-gray-500">{formatDate(d.updated_at)}</div>
                   </div>
                 </div>
                 );
@@ -1475,14 +1614,21 @@ function ThreadList() {
             }}
           />
         ) : threads.length === 0 ? (
-          <div className="py-16 text-center">
-            <svg className="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
-            <p className="text-gray-400 text-sm">メールはありません</p>
-            {search && (
-              <button onClick={clearSearch} className="mt-3 text-sm text-blue-600 hover:underline">
-                検索をクリア
+          <div className="py-16 px-4 text-center">
+            <svg className="w-12 h-12 mx-auto mb-3 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+            <p className="text-gray-500 text-sm">{emptyTitle}</p>
+            {isSearching ? (
+              <>
+                <p className="mt-1 text-xs text-gray-500">検索条件を変えるか、検索をクリアしてお試しください。</p>
+                <button onClick={clearSearch} className="mt-4 btn btn-secondary min-h-10 sm:min-h-0">
+                  検索をクリア
+                </button>
+              </>
+            ) : tab === 'unread' ? (
+              <button onClick={() => switchTab('')} className="mt-4 btn btn-secondary min-h-10 sm:min-h-0">
+                すべてのメールを見る
               </button>
-            )}
+            ) : null}
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
@@ -1523,11 +1669,11 @@ function ThreadList() {
       </div>
 
       {!showSpinner && tab === 'drafts' && drafts.length > 0 && (
-        <p className="text-xs text-gray-400 text-right pt-2">{drafts.length} 件</p>
+        <p className="text-xs text-gray-500 text-right pt-2">{drafts.length} 件</p>
       )}
       {!showSpinner && tab !== 'drafts' && !importanceMode && threads.length > 0 && (
         <div className="pt-2 flex items-center justify-between">
-          <p className="text-xs text-gray-400">
+          <p className="text-xs text-gray-500">
             {(() => {
               const start = cursorStack.length * 50 + 1;
               const end = cursorStack.length * 50 + threads.length;
@@ -1541,7 +1687,7 @@ function ThreadList() {
                   setCursorStack(prev => prev.slice(0, -1));
                 }}
                 disabled={threadsValidating}
-                className="btn btn-secondary btn-sm text-xs disabled:opacity-50 gap-1"
+                className="btn btn-secondary btn-sm text-xs disabled:opacity-50 gap-1 min-h-10 sm:min-h-0"
               >
                 ← 前へ
               </button>
@@ -1552,7 +1698,7 @@ function ThreadList() {
                   setCursorStack(prev => [...prev, nextCursor!]);
                 }}
                 disabled={threadsValidating}
-                className="btn btn-secondary btn-sm text-xs disabled:opacity-50 gap-1"
+                className="btn btn-secondary btn-sm text-xs disabled:opacity-50 gap-1 min-h-10 sm:min-h-0"
               >
                 次へ →
               </button>
@@ -1567,7 +1713,7 @@ function ThreadList() {
 export default function ThreadsPage() {
   return (
     <Suspense fallback={
-      <div className="py-16 text-center text-sm text-gray-400">読み込み中…</div>
+      <div className="py-16 text-center text-sm text-gray-500">読み込み中…</div>
     }>
       <ThreadList />
     </Suspense>

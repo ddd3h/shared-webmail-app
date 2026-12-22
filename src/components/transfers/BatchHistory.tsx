@@ -27,7 +27,7 @@ function Breakdown({ batch, onClose }: { batch: Batch; onClose: () => void }) {
       {!data ? <p className="text-sm text-gray-400">読み込み中…</p>
         : data.summary ? <TransferPreview data={data} all />
         : <p className="text-sm text-gray-600">このデータは、内訳を残す前に作られたため、内訳がありません。</p>}
-      <div className="flex justify-end pt-4"><button className={btn} onClick={onClose}>閉じる</button></div>
+      <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-gray-100 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3"><button className={`${btn} min-h-10 md:min-h-0`} onClick={onClose}>閉じる</button></div>
     </Modal>
   );
 }
@@ -77,19 +77,19 @@ function RebuildModal({ batches, onClose, onDone }: { batches: Batch[]; onClose:
       <p className="text-sm text-gray-700 mb-3">選んだ{batches.length}件の全銀データを、1つのデータに作り直します。元のデータは消えます。</p>
       <div className="space-y-3">
         <div><label className="text-xs text-gray-600">振込指定日（銀行が振り込む日）</label><input type="date" className={inp} value={date} min={todayJst()} onChange={e => setDate(e.target.value)} /></div>
-        <label className="flex items-start gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
-          <input type="checkbox" className="mt-0.5" checked={merge} onChange={e => setMerge(e.target.checked)} data-testid="rebuild-merge" />
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-blue-50 px-3 py-2.5 text-xs text-blue-900">
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-blue-600" checked={merge} onChange={e => setMerge(e.target.checked)} data-testid="rebuild-merge" />
           <span>同じ口座への振込を合算する（振込手数料を減らします）</span>
         </label>
         {preview ? <TransferPreview data={preview} /> : !error && <p className="text-xs text-gray-400">振込の内容を計算しています…</p>}
-        <label className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          <input type="checkbox" className="mt-0.5" checked={notSent} onChange={e => setNotSent(e.target.checked)} data-testid="rebuild-not-sent" />
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-amber-600" checked={notSent} onChange={e => setNotSent(e.target.checked)} data-testid="rebuild-not-sent" />
           <span>
             元のデータは、どれもまだ銀行に送っていません（送ったあとに作り直すと、二重に振り込まれます）
             {downloaded > 0 && <b className="block mt-0.5">このうち{downloaded}件はダウンロード済みです。銀行の画面で、取り込んでいないことを確かめてください。</b>}
           </span>
         </label>
-        {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
         {problems.length > 0 && (
           <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 space-y-1" role="alert">
             <p className="font-medium">次の{problems.length}件を直すまで、作り直せません（元のデータはそのままです）</p>
@@ -97,9 +97,9 @@ function RebuildModal({ batches, onClose, onDone }: { batches: Batch[]; onClose:
           </div>
         )}
       </div>
-      <div className="flex justify-end gap-2 pt-4">
-        <button className={btn} onClick={onClose}>閉じる</button>
-        <button className={btnPrimary} disabled={busy || !date || !notSent || !preview || problems.length > 0} onClick={rebuild}>{busy ? '作り直し中…' : '作り直す'}</button>
+      <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-gray-100 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3">
+        <button className={`${btn} min-h-10 md:min-h-0`} onClick={onClose}>閉じる</button>
+        <button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={busy || !date || !notSent || !preview || problems.length > 0} onClick={rebuild}>{busy ? '作り直し中…' : '作り直す'}</button>
       </div>
     </Modal>
   );
@@ -107,6 +107,7 @@ function RebuildModal({ batches, onClose, onDone }: { batches: Batch[]; onClose:
 
 export default function BatchHistory({ refreshKey }: { refreshKey: number }) {
   const [items, setItems] = useState<Batch[] | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [pay, setPay] = useState<Batch | null>(null);
   const [payDate, setPayDate] = useState(todayJst());
   const [cancel, setCancel] = useState<Batch | null>(null);
@@ -117,8 +118,15 @@ export default function BatchHistory({ refreshKey }: { refreshKey: number }) {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const res = await fetch('/api/transfers/batches');
-    if (res.ok) { setItems((await res.json()).items); setPicked(new Set()); }
+    setLoadError(false);
+    try {
+      const res = await fetch('/api/transfers/batches');
+      if (!res.ok) throw new Error('failed');
+      setItems((await res.json()).items);
+      setPicked(new Set());
+    } catch {
+      setLoadError(true);
+    }
   }, []);
   useEffect(() => { load(); }, [load, refreshKey]);
   function flash(type: 'success' | 'error', text: string) { setMsg({ type, text }); setTimeout(() => setMsg(null), 6000); }
@@ -143,23 +151,28 @@ export default function BatchHistory({ refreshKey }: { refreshKey: number }) {
     } finally { setBusy(false); }
   }
 
-  if (!items) return <p className="text-sm text-gray-400">読み込み中…</p>;
+  if (!items) return loadError ? (
+    <div className="rounded-xl border border-gray-200 bg-white px-4 py-10 text-center" role="alert">
+      <p className="text-sm text-red-700">作成履歴を読み込めませんでした。時間をおいてもう一度お試しください。</p>
+      <button type="button" onClick={() => { setItems(null); void load(); }} className={`${btn} mt-3 min-h-10 md:min-h-0`}>再読み込み</button>
+    </div>
+  ) : <p className="text-sm text-gray-400">読み込み中…</p>;
   const open = items.filter(b => !b.paid_at);
   const togglePick = (id: string) => setPicked(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
   return (
     <div className="space-y-3">
       <Notice msg={msg} />
-      {items.length === 0 && <p className="text-sm text-gray-400">まだ全銀データを作成していません</p>}
+      {items.length === 0 && <div className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-10 text-center"><p className="text-sm text-gray-500">まだ全銀データを作成していません</p><p className="mt-1 text-xs text-gray-400">「月次まとめ」「給与の振込」「支払の振込」で作ったデータを、ここからダウンロード・振込済の記録ができます</p></div>}
       {open.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
+        <div className="flex flex-col gap-2 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600 sm:flex-row sm:flex-wrap sm:items-center">
           <span className="min-w-0 flex-1">銀行に送る前のデータは、選んで1つにまとめ直せます（同じ口座への振込を合算して、振込手数料を減らせます）</span>
-          <button className={btnPrimary} disabled={picked.size === 0} onClick={() => setRebuilding(true)} data-testid="rebuild-open">選んだ{picked.size}件を合算して作り直す…</button>
+          <button className={`${btnPrimary} min-h-10 w-full md:min-h-0 sm:w-auto`} disabled={picked.size === 0} onClick={() => setRebuilding(true)} data-testid="rebuild-open">選んだ{picked.size}件を合算して作り直す…</button>
         </div>
       )}
       {items.map(b => (
         <div key={b.id} className="rounded-xl border border-gray-200 bg-white p-3 space-y-2" data-testid="batch-row">
           <div className="flex flex-wrap items-center gap-2">
-            {!b.paid_at && <input type="checkbox" className="h-4 w-4" checked={picked.has(b.id)} onChange={() => togglePick(b.id)} aria-label={`${b.file_name} を選ぶ`} />}
+            {!b.paid_at && <label className="-m-2 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-gray-50"><input type="checkbox" className="h-5 w-5 accent-blue-600" checked={picked.has(b.id)} onChange={() => togglePick(b.id)} aria-label={`${b.file_name} を選ぶ`} /></label>}
             <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-700">{CATEGORY_LABEL[b.category_code] ?? b.category_code}</span>
             <span className="text-sm font-medium text-gray-900" data-testid="batch-count">{countLabel(b)}</span>
             <span className="text-sm font-bold tabular-nums">{yen(b.total_amount)}</span>
@@ -168,12 +181,12 @@ export default function BatchHistory({ refreshKey }: { refreshKey: number }) {
               ? <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-700">{b.paid_at} 振込済</span>
               : <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] text-blue-700">銀行へ送付待ち{b.downloaded ? '（ダウンロード済み）' : ''}</span>}
           </div>
-          <div className="text-xs text-gray-500">振込指定日 {b.transfer_date} ・ 作成 {new Date(b.created_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}{b.creator ? `（${b.creator}）` : ''} ・ <span className="font-mono">{b.file_name}</span></div>
+          <div className="text-xs text-gray-500 wrap-break-word">振込指定日 {b.transfer_date} ・ 作成 {new Date(b.created_at).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' })}{b.creator ? `（${b.creator}）` : ''} ・ <span className="break-all font-mono">{b.file_name}</span></div>
           <div className="flex flex-wrap gap-2">
-            <a className={btn} href={`/api/transfers/batches/${b.id}/download`} download>ダウンロード</a>
-            {b.source_count != null && <button className={btn} onClick={() => setDetail(b)}>内訳</button>}
-            {!b.paid_at && <button className={btnPrimary} onClick={() => { setPayDate(todayJst()); setPay(b); }}>振込済にする</button>}
-            {!b.paid_at && <button className={btn} onClick={() => setCancel(b)}>取り消す</button>}
+            <a className={`${btn} inline-flex min-h-10 items-center justify-center md:min-h-0`} href={`/api/transfers/batches/${b.id}/download`} download>ダウンロード</a>
+            {b.source_count != null && <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setDetail(b)}>内訳</button>}
+            {!b.paid_at && <button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={() => { setPayDate(todayJst()); setPay(b); }}>振込済にする</button>}
+            {!b.paid_at && <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setCancel(b)}>取り消す</button>}
           </div>
         </div>
       ))}
@@ -182,7 +195,7 @@ export default function BatchHistory({ refreshKey }: { refreshKey: number }) {
           <p className="text-sm text-gray-700 mb-3">{pay.item_count}件・合計 <b className="tabular-nums">{yen(pay.total_amount)}</b> を一括で{pay.kind === 'payroll' ? '支払済' : '振込済'}にします。銀行にデータを送り、振込が実行されたことを確認してから記録してください。
             {(pay.kind === 'payroll' || pay.kind === 'monthly') && ' 給与明細に合算した経費の立替金も、あわせて精算済みになります。'}{pay.kind === 'monthly' && ' 振込申請は振込済、経費の立替金は返金済になります。'}</p>
           <div><label className="text-xs text-gray-600">振込日</label><input type="date" className={inp} value={payDate} onChange={e => setPayDate(e.target.value)} /></div>
-          <div className="flex justify-end gap-2 pt-4"><button className={btn} onClick={() => setPay(null)}>閉じる</button><button className={btnPrimary} disabled={busy || !payDate} onClick={markPaid}>記録する</button></div>
+          <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-gray-100 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3"><button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setPay(null)}>閉じる</button><button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={busy || !payDate} onClick={markPaid}>記録する</button></div>
         </Modal>
       )}
       {detail && <Breakdown batch={detail} onClose={() => setDetail(null)} />}
@@ -193,7 +206,7 @@ export default function BatchHistory({ refreshKey }: { refreshKey: number }) {
       {cancel && (
         <Modal title="全銀データを取り消す" onClose={() => setCancel(null)}>
           <p className="text-sm text-gray-700">{cancel.item_count}件・{yen(cancel.total_amount)} のデータを取り消します。すでに銀行へ送ったファイルは取り消せないので、未送付の場合だけ行ってください。</p>
-          <div className="flex justify-end gap-2 pt-4"><button className={btn} onClick={() => setCancel(null)}>閉じる</button><button className={btnPrimary} disabled={busy} onClick={doCancel}>取り消す</button></div>
+          <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-gray-100 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3"><button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setCancel(null)}>閉じる</button><button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={busy} onClick={doCancel}>取り消す</button></div>
         </Modal>
       )}
     </div>

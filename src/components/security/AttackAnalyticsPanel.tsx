@@ -22,10 +22,10 @@ const CATEGORY_CHIP: Record<AttackCategory, string> = {
 };
 
 function Delta({ current, previous }: { current: number; previous: number }) {
-  if (previous === 0 && current === 0) return <span className="text-[11px] text-gray-400">前期間 0</span>;
+  if (previous === 0 && current === 0) return <span className="text-[11px] text-gray-500">前期間 0</span>;
   if (previous === 0) return <span className="text-[11px] font-medium text-red-600">前期間 0 → +{current}</span>;
   const pct = Math.round(((current - previous) / previous) * 100);
-  const tone = pct > 0 ? 'text-red-600' : pct < 0 ? 'text-emerald-700' : 'text-gray-400';
+  const tone = pct > 0 ? 'text-red-600' : pct < 0 ? 'text-emerald-700' : 'text-gray-500';
   return <span className={`text-[11px] ${tone}`}>{pct > 0 ? '+' : ''}{pct}%（前期間 {previous}）</span>;
 }
 
@@ -37,7 +37,7 @@ function Stat({ testId, label, value, tone, sub, delta }: {
       <div className="text-xs text-gray-500">{label}</div>
       <div data-testid={testId} className={`text-xl font-bold tabular-nums ${tone === 'bad' && value > 0 ? 'text-red-600' : 'text-gray-900'}`}>{value}</div>
       {delta && <Delta current={delta.current} previous={delta.previous} />}
-      {sub && <div className="text-[11px] text-gray-400">{sub}</div>}
+      {sub && <div className="text-[11px] text-gray-500">{sub}</div>}
     </div>
   );
 }
@@ -53,7 +53,7 @@ function TrendChart({ daily }: { daily: AttackAnalytics['daily'] }) {
           <span key={c} className="inline-flex items-center gap-1"><span className={`h-2 w-2 rounded-sm ${CATEGORY_BAR[c]}`} />{ATTACK_CATEGORY_LABEL[c]}</span>
         ))}
       </div>
-      {maxTotal === 0 ? <p className="py-10 text-center text-sm text-gray-400">この期間の攻撃検知はありません</p> : (
+      {maxTotal === 0 ? <p className="py-10 text-center text-sm text-gray-500">この期間の攻撃検知はありません</p> : (
         <>
           <div className="flex h-40 items-end gap-[2px]" aria-label="日別の攻撃検知の積み上げグラフ" role="img">
             {daily.map((d, i) => {
@@ -76,7 +76,7 @@ function TrendChart({ daily }: { daily: AttackAnalytics['daily'] }) {
             {daily.map((d, i) => {
               const step = daily.length <= 7 ? 1 : 10;
               const show = i % step === 0 || i === daily.length - 1;
-              return <span key={d.date} className={`min-w-0 flex-1 text-center text-[9px] tabular-nums text-gray-400 ${show ? '' : 'invisible'}`}>{show ? dayLabel(d.date) : '·'}</span>;
+              return <span key={d.date} className={`min-w-0 flex-1 text-center text-[9px] tabular-nums text-gray-500 ${show ? '' : 'invisible'}`}>{show ? dayLabel(d.date) : '·'}</span>;
             })}
           </div>
           <details className="text-xs text-gray-500">
@@ -114,7 +114,7 @@ function RankBars({ title, rows, unit = '件', mono = false }: {
   return (
     <section className="card min-w-0 p-4 sm:p-5" aria-label={title}>
       <h2 className="mb-2 text-sm font-semibold text-gray-900">{title}</h2>
-      {rows.length === 0 ? <p className="text-xs text-gray-400">なし</p> : (
+      {rows.length === 0 ? <p className="text-xs text-gray-500">なし</p> : (
         <ul className="space-y-1.5">
           {rows.map(r => (
             <li key={r.key} className="text-sm">
@@ -197,7 +197,7 @@ export default function AttackAnalyticsPanel() {
     return (
       <div className="space-y-3">
         <PeriodBar days={days} onChoose={chooseDays} loading={loading} onReload={() => void load(days)} />
-        {error ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p> : <p className="text-sm text-gray-400">読み込み中…</p>}
+        {error ? <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p> : <p className="text-sm text-gray-500">読み込み中…</p>}
       </div>
     );
   }
@@ -224,7 +224,7 @@ export default function AttackAnalyticsPanel() {
 
       <FoldCard title="攻撃元のアドレス" label="攻撃元のアドレス" defaultOpen badge={`${data.top_ips.length}件`} bodyClass="space-y-2">
         {actionMsg && <p className={`rounded-lg px-3 py-2 text-sm ${actionMsg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`} role="status">{actionMsg.text}</p>}
-        {data.top_ips.length === 0 ? <p className="text-sm text-gray-400">この期間の攻撃元はありません</p> : (
+        {data.top_ips.length === 0 ? <p className="text-sm text-gray-500">この期間の攻撃元はありません</p> : (
           <ul className="divide-y divide-gray-100">
             {data.top_ips.map(row => (
               <li key={row.ip} data-testid="top-ip-row" className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm">
@@ -233,10 +233,10 @@ export default function AttackAnalyticsPanel() {
                   検知 {row.detections}{row.failed_logins > 0 ? ` / ログイン失敗 ${row.failed_logins}` : ''}
                 </span>
                 {row.categories.map(c => <span key={c} className={`rounded-sm px-1.5 py-0.5 text-[11px] ${CATEGORY_CHIP[c]}`}>{ATTACK_CATEGORY_LABEL[c]}</span>)}
-                <span className="text-xs text-gray-400">{when(row.last_at)}</span>
+                <span className="text-xs text-gray-500">{when(row.last_at)}</span>
                 <span className="ml-auto">
                   {row.blocked ? <span className="rounded-sm bg-red-50 px-1.5 py-0.5 text-[11px] text-red-700">ブロック中</span> : (
-                    <button onClick={() => void block(row.ip)} disabled={blocking !== null} className="btn btn-secondary btn-sm" aria-label={`${row.ip}をブロック`}>
+                    <button onClick={() => void block(row.ip)} disabled={blocking !== null} className="btn btn-secondary btn-sm max-md:min-h-10" aria-label={`${row.ip}をブロック`}>
                       {blocking === row.ip ? '処理中…' : 'ブロック'}
                     </button>
                   )}
@@ -257,7 +257,7 @@ export default function AttackAnalyticsPanel() {
       </div>
 
       <FoldCard title="最近の攻撃" label="最近の攻撃" defaultOpen badge={`${data.recent.length}件`}>
-        {data.recent.length === 0 ? <p className="text-sm text-gray-400">この期間の攻撃はありません</p> : (
+        {data.recent.length === 0 ? <p className="text-sm text-gray-500">この期間の攻撃はありません</p> : (
           <ul className="divide-y divide-gray-100">
             {data.recent.map(e => (
               <li key={e.id} className="flex flex-wrap items-start gap-x-2 gap-y-0.5 py-2 text-sm">
@@ -266,7 +266,7 @@ export default function AttackAnalyticsPanel() {
                 {e.ip && <span className="font-mono text-xs text-gray-500">{e.ip}</span>}
                 {e.email && <span className="text-xs text-gray-500">{e.email}</span>}
                 {e.detail && <span className="min-w-0 basis-full break-all text-xs text-gray-500 sm:basis-auto">{e.detail}</span>}
-                <span className="ml-auto shrink-0 text-xs text-gray-400">{when(e.at)}</span>
+                <span className="ml-auto shrink-0 text-xs text-gray-500">{when(e.at)}</span>
               </li>
             ))}
           </ul>
@@ -284,10 +284,10 @@ function PeriodBar({ days, onChoose, loading, onReload }: {
       <div role="group" aria-label="集計期間" className="inline-flex rounded-lg bg-gray-100 p-1">
         {([7, 30] as const).map(d => (
           <button key={d} type="button" aria-pressed={days === d} onClick={() => onChoose(d)}
-            className={`rounded-md px-3 py-1.5 text-sm font-medium ${days === d ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500 hover:text-gray-800'}`}>{d}日</button>
+            className={`min-h-9 rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 md:min-h-0 ${days === d ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600 hover:text-gray-900'}`}>{d}日</button>
         ))}
       </div>
-      <button type="button" onClick={onReload} disabled={loading} className="btn btn-secondary btn-sm">{loading ? '読み込み中…' : '更新'}</button>
+      <button type="button" onClick={onReload} disabled={loading} className="btn btn-secondary btn-sm max-md:min-h-10">{loading ? '読み込み中…' : '更新'}</button>
     </div>
   );
 }

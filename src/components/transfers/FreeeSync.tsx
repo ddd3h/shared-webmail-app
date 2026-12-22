@@ -1,6 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Notice, Stat, api, btn, btnPrimary, yen } from '@/components/work/ui';
+import { Notice, api, btn, btnPrimary, yen } from '@/components/work/ui';
+import { MoneyStat } from '@/components/payments/shared';
 
 type Row = { id: string; source_type: string; status: 'pending' | 'sending' | 'sent' | 'failed' | 'skipped'; amount: number; paid_date: string; description: string; freee_deal_id: number | null; receipts?: number; error: string | null; attempts: number };
 type Waiting = { source_type: string; source_id: string; date: string; amount: number; description: string };
@@ -39,8 +40,8 @@ export default function FreeeSync() {
   if (!d) return <p className="text-sm text-gray-400">読み込み中…</p>;
   if (!d.ready) {
     return (
-      <div className="space-y-2">
-        <p className="text-sm text-gray-700" data-testid="freee-not-ready">{d.connected ? 'freeeとの接続は済んでいますが、会社・支払元の口座・連携の開始日がまだ決まっていません。' : 'freeeにはまだ接続されていません。'}</p>
+      <div className="max-w-xl space-y-2 rounded-xl border border-gray-200 bg-white p-4">
+        <p className="text-sm font-medium text-gray-900" data-testid="freee-not-ready">{d.connected ? 'freeeとの接続は済んでいますが、会社・支払元の口座・連携の開始日がまだ決まっていません。' : 'freeeにはまだ接続されていません。'}</p>
         <p className="text-xs text-gray-500">システム管理者が「管理 › システム設定 › freee連携」で設定すると、支払い済みのお金の動きをfreeeに送れるようになります。</p>
       </div>
     );
@@ -48,14 +49,14 @@ export default function FreeeSync() {
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        <Stat label="送信待ち" value={`${d.counts.waiting}件`} sub="支払い済みで、まだ送っていない分" />
-        <Stat label="失敗" value={`${d.counts.failed}件`} sub={d.counts.failed ? '内容を確認して再送' : undefined} />
-        <Stat label="送信済み" value={`${d.counts.sent}件`} sub={d.company ?? undefined} />
+        <MoneyStat label="送信待ち" value={`${d.counts.waiting}件`} sub="支払い済みで、まだ送っていない分" />
+        <MoneyStat label="失敗" value={`${d.counts.failed}件`} sub={d.counts.failed ? '内容を確認して再送' : undefined} />
+        <MoneyStat label="送信済み" value={`${d.counts.sent}件`} sub={d.company ?? undefined} />
       </div>
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
         <span>{d.sync_from} 以降に支払ったものが対象 ・ 自動送信: {d.auto_sync ? 'オン' : 'オフ'}</span>
         <div className="flex-1" />
-        <button className={btnPrimary} disabled={busy} onClick={sync}>{busy ? '送信中…' : '今すぐ送る'}</button>
+        <button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={busy} onClick={sync}>{busy ? '送信中…' : '今すぐ送る'}</button>
       </div>
       <Notice msg={msg} />
 
@@ -84,9 +85,9 @@ export default function FreeeSync() {
               <span className="ml-auto text-xs text-gray-500">{r.paid_date}</span><span className="font-bold tabular-nums">{yen(r.amount)}</span>
             </div>
             {r.freee_deal_id && <p className="text-xs text-gray-400">freeeの取引ID: {r.freee_deal_id}{r.receipts ? ` ・ 証憑 ${r.receipts}件を紐づけ` : ''}</p>}
-            {r.error && <p className="text-xs text-red-700 bg-red-50 rounded-lg px-2 py-1">{r.error}</p>}
+            {r.error && <p className="text-xs text-red-700 bg-red-50 rounded-lg px-2 py-1 wrap-break-word">{r.error}</p>}
             {r.status === 'failed' && (
-              <div className="flex gap-3 text-xs"><button className="text-blue-600 hover:underline" onClick={() => act(r.id, 'retry')}>再送する</button><button className={`${btn} !px-2 !py-0.5 text-xs`} onClick={() => act(r.id, 'skip')}>送らない</button></div>
+              <div className="flex items-center gap-2 text-xs"><button className="inline-flex min-h-10 items-center rounded-lg px-2 text-blue-600 hover:bg-blue-50 hover:underline md:min-h-0 md:px-0 md:hover:bg-transparent" onClick={() => act(r.id, 'retry')}>再送する</button><button className={`${btn} min-h-10 !px-3 !py-1 text-xs md:min-h-0`} onClick={() => act(r.id, 'skip')}>送らない</button></div>
             )}
           </div>
         ))}

@@ -19,7 +19,7 @@ export default function ApiDocsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <Link href="/profile?tab=tokens" className="text-sm text-blue-600 hover:underline">← プロフィールに戻る</Link>
+        <Link href="/profile?tab=tokens" className="inline-flex min-h-10 items-center text-sm text-blue-600 hover:underline md:min-h-0">← プロフィールに戻る</Link>
         <h1 className="mt-2 text-xl font-bold text-gray-900">APIドキュメント</h1>
         <p className="mt-1 text-sm text-gray-600">
           AIエージェントやスクリプトから、自分の代わりに許可したアクセス（スコープ）の操作だけを行うためのAPIです。プロフィールの「APIトークン」で発行した鍵を使います。

@@ -14,7 +14,7 @@ export default function FilterBar({ filters, value, onChange, action }: {
       <div className="-mx-2 flex items-center gap-2 overflow-x-auto px-2 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [scrollbar-width:none]">
         {filters.map(f => (
           <button key={f.k} onClick={() => onChange(f.k)} aria-pressed={value === f.k}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${value === f.k ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-700'}`}>{f.l}</button>
+            className={`min-h-10 shrink-0 rounded-full px-3.5 py-1.5 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 md:min-h-9 md:px-3 ${value === f.k ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-700'}`}>{f.l}</button>
         ))}
         {action && <div className="hidden flex-1 md:block" />}
         {action && <button className={`hidden md:block ${action.className}`} onClick={action.onClick}>{action.label}</button>}

@@ -17,6 +17,7 @@ export default function LoginForm() {
   const [mounted, setMounted] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [passkeyLoading, setPasskeyLoading] = useState(false);
@@ -211,7 +212,7 @@ export default function LoginForm() {
       )}
 
       {step === 'credentials' && error && (
-        <div className="mb-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700">
+        <div role="alert" className="mb-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700">
           {error}
         </div>
       )}
@@ -222,7 +223,7 @@ export default function LoginForm() {
           <input
             id="email"
             type="email"
-            className="input"
+            className="input min-h-10"
             placeholder="admin@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -232,16 +233,31 @@ export default function LoginForm() {
         </div>
         <div>
           <label className="label" htmlFor="password">パスワード</label>
-          <input
-            id="password"
-            type="password"
-            className="input"
-            placeholder="••••••••"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            autoComplete="current-password"
-          />
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? 'text' : 'password'}
+              className="input min-h-10 pr-12"
+              placeholder="••••••••"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="current-password"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(v => !v)}
+              aria-label={showPassword ? '入力内容を隠す' : '入力内容を表示'}
+              aria-pressed={showPassword}
+              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                {showPassword && <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 4l16 16" />}
+              </svg>
+            </button>
+          </div>
         </div>
         {installed && (
           <label className="flex items-start gap-2 text-sm text-gray-700">
@@ -262,10 +278,11 @@ export default function LoginForm() {
         <>
           <div className="flex items-center gap-3 my-4">
             <div className="flex-1 border-t border-gray-200" />
-            <span className="text-xs text-gray-400">または</span>
+            <span className="text-xs text-gray-500">または</span>
             <div className="flex-1 border-t border-gray-200" />
           </div>
           <button
+            type="button"
             onClick={loginWithPasskey}
             disabled={loading || passkeyLoading}
             className="btn btn-secondary w-full justify-center py-2.5 gap-2"
@@ -275,13 +292,13 @@ export default function LoginForm() {
             </svg>
             {passkeyLoading ? '認証中…' : 'パスキーでログイン'}
           </button>
-          <p className="mt-2 text-xs text-center text-gray-400">
+          <p className="mt-2 text-xs text-center text-gray-500">
             Touch ID・Face ID・セキュリティキーでログインできます
           </p>
         </>
       )}
 
-      <p className="mt-5 text-xs text-center text-gray-400">
+      <p className="mt-5 text-xs text-center text-gray-500">
         社内専用システムです。権限のある方のみ利用できます。
       </p>
     </div>

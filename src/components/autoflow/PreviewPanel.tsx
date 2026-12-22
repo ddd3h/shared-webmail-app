@@ -42,8 +42,8 @@ export default function PreviewPanel({ onSent }: { onSent: () => void }) {
     <div className="space-y-3">
       <p className="text-xs text-gray-500">ONにした流れについて、今日（日本時間）送ることになる通知を確かめます。ここで見るだけでは何も送りません。</p>
       <div className="flex flex-wrap gap-2">
-        <button className={btn} onClick={() => run(true)} disabled={busy}>{busy ? '確認中…' : '今日の内容を確認'}</button>
-        <button className={btnPrimary} onClick={() => run(false)} disabled={busy || todo.length + newDrafts.length + newRecurring.length === 0}>
+        <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => run(true)} disabled={busy}>{busy ? '確認中…' : '今日の内容を確認'}</button>
+        <button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={() => run(false)} disabled={busy || todo.length + newDrafts.length + newRecurring.length === 0}>
           確認した内容を今すぐ実行（通知{todo.length}件{newDrafts.length > 0 ? `・下書き${newDrafts.length}件` : ''}{newRecurring.length > 0 ? `・定期申請${newRecurring.length}件` : ''}）
         </button>
       </div>
@@ -76,12 +76,13 @@ export default function PreviewPanel({ onSent }: { onSent: () => void }) {
           <ul className="space-y-1.5">
             {result.items.map((i, n) => (
               <li key={`${i.rule}${i.stage}${i.user_id}${n}`} className="rounded-xl border border-gray-200 bg-white p-2.5 text-sm">
-                <button className="flex w-full flex-wrap items-center gap-2 text-left" onClick={() => setOpen(open === n ? null : n)} aria-expanded={open === n}>
+                <button type="button" className="flex min-h-10 w-full flex-wrap items-center gap-2 rounded-lg text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset" onClick={() => setOpen(open === n ? null : n)} aria-expanded={open === n}>
                   <span className="rounded-sm bg-blue-50 px-1.5 py-0.5 text-[11px] text-blue-700">{RULE_LABEL[i.rule] ?? i.rule}</span>
                   <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-600">{STAGE_LABEL[i.stage] ?? i.stage}</span>
                   <span className="font-medium text-gray-900">{i.user_name}</span>
                   <span className="text-xs text-gray-500 flex-1 min-w-40 truncate">{i.title}</span>
                   {i.already_sent && <span className="rounded-sm bg-emerald-50 px-1.5 py-0.5 text-[11px] text-emerald-700">送信済み</span>}
+                  <span aria-hidden className="shrink-0 text-xs text-gray-400">{open === n ? '▲' : '▼'}</span>
                 </button>
                 {open === n && <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-gray-50 p-2 text-xs text-gray-700 font-sans">{i.text}</pre>}
               </li>

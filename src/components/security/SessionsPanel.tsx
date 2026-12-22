@@ -36,24 +36,29 @@ export default function SessionsPanel() {
   return (
     <section aria-label="ログイン中の端末" className="card p-4 sm:p-5 space-y-3">
       <div className="flex items-center gap-2">
-        <h2 className="flex-1 text-sm font-semibold text-gray-900">ログイン中の端末{rows && <span className="ml-2 text-xs font-normal text-gray-400">{rows.length}件</span>}</h2>
-        <button onClick={load} className="btn btn-secondary btn-sm">更新</button>
+        <h2 className="flex-1 text-sm font-semibold text-gray-900">ログイン中の端末{rows && <span className="ml-2 text-xs font-normal text-gray-500">{rows.length}件</span>}</h2>
+        <button onClick={load} className="btn btn-secondary btn-sm max-md:min-h-10">更新</button>
       </div>
       {msg && <p role="status" className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`}>{msg.text}</p>}
-      {rows === null ? <p className="py-6 text-center text-xs text-gray-400">読み込み中…</p>
-        : rows.length === 0 ? <p className="py-6 text-center text-xs text-gray-400">ログイン中の端末はありません</p>
+      {rows === null ? <p className="py-6 text-center text-xs text-gray-500">読み込み中…</p>
+        : rows.length === 0 ? <p className="py-6 text-center text-xs text-gray-500">ログイン中の端末はありません</p>
         : (
           <ul className="divide-y divide-gray-100">
             {rows.map(s => {
               const nw = NETWORK[s.network_type] ?? { label: s.network_type, cls: 'bg-gray-100 text-gray-600' };
               return (
-                <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
-                  <span className="min-w-36 flex-1"><span className="font-medium text-gray-900">{s.user?.name ?? '—'}</span><span className="block text-xs text-gray-400">{s.user?.email ?? ''}</span></span>
-                  <span className="font-mono text-xs text-gray-600">{s.ip_address}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${nw.cls}`}>{nw.label}</span>
-                  <span className="text-xs text-gray-500">{deviceLabel(s.user_agent)}</span>
-                  <span className="text-xs text-gray-400">開始 {when(s.created_at)} ・ 期限 {when(s.expires_at)}</span>
-                  <button onClick={() => revoke(s)} disabled={busy === s.id} aria-label={`${s.user?.name ?? ''}のこの端末を遮断`} className="btn btn-secondary btn-sm text-red-600 disabled:opacity-50">{busy === s.id ? '処理中…' : '遮断'}</button>
+                <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3 text-sm md:py-2.5">
+                  <span className="order-1 min-w-0 flex-1 basis-48">
+                    <span className="font-medium text-gray-900">{s.user?.name ?? '—'}</span>
+                    <span className="block break-words text-xs text-gray-500 md:ml-2 md:inline">{s.user?.email ?? ''}</span>
+                  </span>
+                  <div className="order-3 flex basis-full flex-wrap items-center gap-x-2 gap-y-0.5 md:order-3 md:basis-auto">
+                    <span className="font-mono text-xs text-gray-600">{s.ip_address}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${nw.cls}`}>{nw.label}</span>
+                    <span className="text-xs text-gray-500">{deviceLabel(s.user_agent)}</span>
+                  </div>
+                  <span className="order-4 basis-full text-xs text-gray-500 md:order-4 md:basis-auto">開始 {when(s.created_at)} ・ 期限 {when(s.expires_at)}</span>
+                  <button onClick={() => revoke(s)} disabled={busy === s.id} aria-label={`${s.user?.name ?? ''}のこの端末を遮断`} className="order-2 btn btn-secondary btn-sm shrink-0 text-red-600 disabled:opacity-50 max-md:min-h-10 md:order-5">{busy === s.id ? '処理中…' : '遮断'}</button>
                 </li>
               );
             })}

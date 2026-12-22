@@ -69,11 +69,11 @@ export default function TwoFactorSection() {
           {status.enabled && <span className="text-xs text-gray-500">回復コードの残り {status.recovery_remaining} 個{status.recovery_remaining <= 2 ? '（少なくなっています）' : ''}</span>}
           {!status.enabled && status.required && status.passkeys === 0 && <span className="text-xs text-amber-700">未設定のままでも、次回のログイン時に設定を求められます</span>}
           <div className="flex-1" />
-          {!status.enabled && <button className="btn btn-primary btn-sm" onClick={() => { setNotice(null); setMode('password'); }}>設定する</button>}
+          {!status.enabled && <button className="btn btn-primary btn-sm max-md:min-h-10" onClick={() => { setNotice(null); setMode('password'); }}>設定する</button>}
           {status.enabled && <>
-            <button className="btn btn-secondary btn-sm" onClick={() => { setNotice(null); setMode('password'); }}>認証アプリを変更</button>
-            <button className="btn btn-secondary btn-sm" onClick={() => { setNotice(null); setMode('regenerate'); }}>回復コードを再発行</button>
-            <button className="btn btn-secondary btn-sm" onClick={() => { setNotice(null); setMode('disable'); }}>解除</button>
+            <button className="btn btn-secondary btn-sm max-md:min-h-10" onClick={() => { setNotice(null); setMode('password'); }}>認証アプリを変更</button>
+            <button className="btn btn-secondary btn-sm max-md:min-h-10" onClick={() => { setNotice(null); setMode('regenerate'); }}>回復コードを再発行</button>
+            <button className="btn btn-secondary btn-sm max-md:min-h-10" onClick={() => { setNotice(null); setMode('disable'); }}>解除</button>
           </>}
         </div>
       )}
@@ -84,7 +84,7 @@ export default function TwoFactorSection() {
           {error && <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700" role="alert">{error}</div>}
           <div><label className="label" htmlFor="mfa-pw">パスワード</label><input id="mfa-pw" type="password" className="input" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></div>
           {status.enabled && <div><label className="label" htmlFor="mfa-cur">現在の認証コード（または回復コード）</label><input id="mfa-cur" className="input" value={code} onChange={e => setCode(e.target.value)} autoComplete="one-time-code" required /></div>}
-          <div className="flex gap-2"><button type="submit" className="btn btn-primary btn-sm" disabled={busy}>{busy ? '確認中…' : mode === 'disable' ? '解除する' : '次へ'}</button><button type="button" className="btn btn-secondary btn-sm" onClick={reset}>キャンセル</button></div>
+          <div className="flex gap-2"><button type="submit" className="btn btn-primary btn-sm max-md:min-h-10" disabled={busy}>{busy ? '確認中…' : mode === 'disable' ? '解除する' : '次へ'}</button><button type="button" className="btn btn-secondary btn-sm max-md:min-h-10" onClick={reset}>キャンセル</button></div>
         </form>
       )}
 

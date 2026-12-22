@@ -26,6 +26,7 @@ export default function NotificationsPage() {
   const [onlyUnread, setOnlyUnread] = useState(false);
   const [more, setMore] = useState(false);
   const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   const load = useCallback(async (before?: string) => {
     const qs = new URLSearchParams({ limit: '30' });
@@ -42,7 +43,7 @@ export default function NotificationsPage() {
     setItems(null);
     load().then(p => { if (current && p) { setItems(p.items); setUnread(p.unread); setNext(p.next); setNotificationCount(p.unread); } });
     return () => { current = false; };
-  }, [load]);
+  }, [load, retry]);
 
   async function loadMore() {
     if (!next) return;
@@ -73,51 +74,71 @@ export default function NotificationsPage() {
     setItems(cur => cur && (onlyUnread ? [] : cur.map(x => ({ ...x, read: true }))));
   }
 
+  function reload() {
+    setError(false);
+    setItems(null);
+    setRetry(n => n + 1);
+  }
+
   return (
     <div className="max-w-2xl mx-auto space-y-4">
-      <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-bold text-gray-900">通知</h1>
-        <button onClick={readAll} disabled={unread === 0} className="btn btn-secondary btn-sm disabled:opacity-40">すべて既読にする</button>
-        <Link href="/profile#notifications" className="btn btn-secondary btn-sm" aria-label="通知の設定">設定</Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="min-w-0 flex-1 text-xl font-bold text-gray-900">通知</h1>
+        <button onClick={readAll} disabled={unread === 0} className="btn btn-secondary btn-sm shrink-0 disabled:opacity-40 max-md:min-h-10">すべて既読にする</button>
+        <Link href="/profile#notifications" className="btn btn-secondary btn-sm shrink-0 max-md:min-h-10" aria-label="通知の設定">設定</Link>
       </div>
 
       <div className="flex gap-1 rounded-xl bg-gray-100 p-1" role="tablist" aria-label="表示">
         {[{ v: false, label: 'すべて' }, { v: true, label: `未読${unread > 0 ? `（${unread}）` : ''}` }].map(t => (
           <button key={String(t.v)} role="tab" aria-selected={onlyUnread === t.v} onClick={() => setOnlyUnread(t.v)}
-            className={`flex-1 rounded-lg py-2 text-sm font-medium ${onlyUnread === t.v ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-500'}`}>{t.label}</button>
+            className={`min-h-10 flex-1 rounded-lg py-2 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 ${onlyUnread === t.v ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600 hover:text-gray-900'}`}>{t.label}</button>
         ))}
       </div>
 
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">通知を読み込めませんでした。</p>}
+      {error && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+          <span>通知を読み込めませんでした。</span>
+          <button type="button" onClick={reload} className="btn btn-secondary btn-sm max-md:min-h-10">再読み込み</button>
+        </div>
+      )}
 
       {items === null && !error ? (
-        <p className="py-10 text-center text-sm text-gray-400">読み込み中…</p>
+        <p role="status" className="py-10 text-center text-sm text-gray-500">読み込み中…</p>
       ) : items && items.length === 0 ? (
-        <div className="card py-16 text-center text-sm text-gray-400">{onlyUnread ? '未読の通知はありません' : '通知はまだありません'}</div>
-      ) : (
+        <div className="card flex flex-col items-center gap-2 py-16 text-center">
+          <svg aria-hidden className="h-8 w-8 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+          </svg>
+          <p className="text-sm text-gray-500">{onlyUnread ? '未読の通知はありません' : '通知はまだありません'}</p>
+        </div>
+      ) : items ? (
         <ul className="card divide-y divide-gray-100 overflow-hidden p-0" aria-label="通知の一覧">
-          {items?.map(it => {
+          {items.map(it => {
             const kind = kindOf(it.type);
             return (
               <li key={it.id}>
-                <button onClick={() => open(it)} data-unread={!it.read} className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors ${it.read ? 'bg-white hover:bg-gray-50' : 'bg-blue-50/50 hover:bg-blue-50'}`}>
+                <button onClick={() => open(it)} data-unread={!it.read} className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${it.read ? 'bg-white hover:bg-gray-50' : 'bg-blue-50/50 hover:bg-blue-50'}`}>
                   <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${it.read ? 'bg-transparent' : 'bg-blue-600'}`} aria-label={it.read ? undefined : '未読'} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${kind.tone}`}>{kind.label}</span>
-                      <span className="ml-auto shrink-0 text-xs text-gray-400">{ago(it.created_at)}</span>
+                      <span className="ml-auto shrink-0 text-xs text-gray-500">{ago(it.created_at)}</span>
                     </span>
-                    <span className={`mt-1 block text-sm ${it.read ? 'text-gray-700' : 'font-semibold text-gray-900'}`}>{it.title}</span>
-                    {it.body && <span className="mt-0.5 block whitespace-pre-line text-xs text-gray-500 line-clamp-2">{it.body}</span>}
+                    <span className={`mt-1 block text-sm leading-5 ${it.read ? 'text-gray-700' : 'font-semibold text-gray-900'}`}>{it.title}</span>
+                    {it.body && (
+                      <span className="mt-0.5 block">
+                        <span className="line-clamp-2 whitespace-pre-line text-xs leading-relaxed text-gray-600">{it.body}</span>
+                      </span>
+                    )}
                   </span>
                 </button>
               </li>
             );
           })}
         </ul>
-      )}
+      ) : null}
 
-      {next && <div className="flex justify-center"><button onClick={loadMore} disabled={more} className="btn btn-secondary btn-sm">{more ? '読み込み中…' : 'もっと見る'}</button></div>}
+      {next && <div className="flex justify-center"><button onClick={loadMore} disabled={more} className="btn btn-secondary btn-sm max-md:min-h-10">{more ? '読み込み中…' : 'もっと見る'}</button></div>}
     </div>
   );
 }

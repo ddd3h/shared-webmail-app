@@ -40,8 +40,8 @@ export default function ApiDocsActions() {
         このページの内容を Markdown にして、Claude などの会話や指示書（<code>CLAUDE.md</code> など）に貼れます。トークンは含まれません。トークンは環境変数などで別に渡し、会話には貼らないでください。
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={copy} className="btn btn-primary btn-sm">{copied ? 'コピーしました' : 'AI 用にコピー'}</button>
-        <button type="button" onClick={save} className="btn btn-secondary btn-sm">Markdown で保存</button>
+        <button type="button" onClick={copy} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">{copied ? 'コピーしました' : 'AI 用にコピー'}</button>
+        <button type="button" onClick={save} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">Markdown で保存</button>
         <span role="status" aria-live="polite" className={`text-xs ${msg ? (msg.type === 'success' ? 'text-emerald-700' : 'text-red-600') : 'sr-only'}`}>{msg?.text ?? ''}</span>
       </div>
     </div>

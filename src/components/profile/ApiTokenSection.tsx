@@ -193,7 +193,7 @@ export default function ApiTokenSection() {
       bodyClass="space-y-4"
       action={
         <Link href="/profile/api-docs" aria-label="APIドキュメントを開く" title="APIドキュメント"
-          className="flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 bg-white text-xs font-bold text-gray-500 transition-colors hover:border-blue-400 hover:text-blue-600">
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-xs font-bold text-gray-500 transition-colors hover:border-blue-400 hover:text-blue-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 md:h-7 md:w-7">
           i
         </Link>
       }
@@ -212,7 +212,7 @@ export default function ApiTokenSection() {
         </div>
         <div>
           <label className="label" htmlFor="api-token-name">名前</label>
-          <input id="api-token-name" className="input" maxLength={50} placeholder="例: Claude の経費エージェント" value={name} onChange={e => setName(e.target.value)} />
+          <input id="api-token-name" className="input max-md:min-h-10" maxLength={50} placeholder="例: Claude の経費エージェント" value={name} onChange={e => setName(e.target.value)} />
         </div>
         <div>
           <label className="label" htmlFor="api-token-ips">接続元（任意）</label>
@@ -221,7 +221,7 @@ export default function ApiTokenSection() {
         </div>
         {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <button onClick={issue} disabled={busy || !name.trim() || scopes.length === 0} className="btn btn-primary btn-sm">
+          <button onClick={issue} disabled={busy || !name.trim() || scopes.length === 0} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">
             {busy ? '発行中…' : '発行する'}
           </button>
           <span className="text-[11px] text-gray-500">発行時にパスワードの確認を求めることがあります</span>
@@ -234,7 +234,7 @@ export default function ApiTokenSection() {
           <p className="text-xs text-amber-800">許可したアクセス: {issued.scopes.map(s => API_TOKEN_SCOPES[s]?.label ?? s).join('、')}</p>
           <code data-testid="issued-token" className="block break-all rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-xs">{issued.token}</code>
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={copy} className="btn btn-secondary btn-sm">{copied ? 'コピーしました' : 'コピー'}</button>
+            <button onClick={copy} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">{copied ? 'コピーしました' : 'コピー'}</button>
             <span role="status" aria-live="polite" className="text-[11px] text-amber-700">{copied ? 'クリップボードにコピーしました' : 'トークンは安全な場所に保管し、会話や文書に貼らないでください'}</span>
           </div>
           <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-gray-900 p-2.5 text-[11px] leading-relaxed text-gray-100">{`curl -H "Authorization: Bearer $TOKEN" ${origin}/api/token/${exampleScope}`}</pre>
@@ -247,16 +247,16 @@ export default function ApiTokenSection() {
       </div>
       {notice && <p role="status" aria-live="polite" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{notice}</p>}
       {loading ? (
-        <p className="text-sm text-gray-400">読み込み中…</p>
+        <p className="text-sm text-gray-500">読み込み中…</p>
       ) : loadError ? (
         <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700">
           <p>{loadError}</p>
-          <button type="button" onClick={() => { setLoading(true); void load(); }} className="mt-2 btn btn-secondary btn-sm">再読み込み</button>
+          <button type="button" onClick={() => { setLoading(true); void load(); }} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10 max-md:h-10">再読み込み</button>
         </div>
       ) : items.length === 0 ? (
         <div className="rounded-xl border border-dashed border-gray-200 py-6 text-center">
-          <p className="text-sm text-gray-400">発行したトークンはありません</p>
-          <p className="mt-1 text-xs text-gray-400">上のフォームから、必要なアクセスだけを許可して発行できます。</p>
+          <p className="text-sm text-gray-500">発行したトークンはありません</p>
+          <p className="mt-1 text-xs text-gray-500">上のフォームから、必要なアクセスだけを許可して発行できます。</p>
         </div>
       ) : (
         <ul className="space-y-2.5">
@@ -282,8 +282,8 @@ export default function ApiTokenSection() {
                   <p className="text-[11px] text-gray-500">変更はすぐに反映されます。トークン本体と有効期限は変わりません。</p>
                   {editError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{editError}</p>}
                   <div className="flex flex-wrap justify-end gap-2">
-                    <button type="button" onClick={cancelEdit} disabled={editBusy} className="btn btn-secondary btn-sm">キャンセル</button>
-                    <button type="button" onClick={() => saveEdit(t)} disabled={editBusy || editScopes.length === 0} className="btn btn-primary btn-sm">
+                    <button type="button" onClick={cancelEdit} disabled={editBusy} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">キャンセル</button>
+                    <button type="button" onClick={() => saveEdit(t)} disabled={editBusy || editScopes.length === 0} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">
                       {editBusy ? '変更中…' : '変更を保存'}
                     </button>
                   </div>
@@ -296,15 +296,15 @@ export default function ApiTokenSection() {
                     ))}
                   </div>
                   <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-gray-500 sm:grid-cols-4">
-                    <div><dt className="text-gray-400">作成日</dt><dd>{day(t.created_at)}</dd></div>
-                    <div><dt className="text-gray-400">最終使用</dt><dd>{t.last_used_at ? day(t.last_used_at) : 'なし'}</dd></div>
-                    <div><dt className="text-gray-400">有効期限</dt><dd>{day(t.expires_at)}</dd></div>
-                    <div><dt className="text-gray-400">接続元</dt><dd className="break-all">{t.allowed_ips.length > 0 ? t.allowed_ips.join(', ') : 'どこからでも'}</dd></div>
+                    <div><dt className="text-gray-500">作成日</dt><dd>{day(t.created_at)}</dd></div>
+                    <div><dt className="text-gray-500">最終使用</dt><dd>{t.last_used_at ? day(t.last_used_at) : 'なし'}</dd></div>
+                    <div><dt className="text-gray-500">有効期限</dt><dd>{day(t.expires_at)}</dd></div>
+                    <div><dt className="text-gray-500">接続元</dt><dd className="break-all">{t.allowed_ips.length > 0 ? t.allowed_ips.join(', ') : 'どこからでも'}</dd></div>
                   </dl>
                   {t.status === 'active' && (
                     <div className="mt-2.5 flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-2.5">
-                      <button type="button" onClick={() => startEdit(t)} disabled={editingId !== null || editBusy} className="btn btn-secondary btn-sm">アクセスを変更</button>
-                      <button type="button" onClick={() => revoke(t.id)} disabled={editingId !== null || editBusy} className="btn btn-secondary btn-sm">取り消す</button>
+                      <button type="button" onClick={() => startEdit(t)} disabled={editingId !== null || editBusy} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">アクセスを変更</button>
+                      <button type="button" onClick={() => revoke(t.id)} disabled={editingId !== null || editBusy} className="btn btn-sm max-md:min-h-10 max-md:h-10 rounded-lg border border-red-200 bg-white px-3 py-1 text-xs text-red-600 hover:bg-red-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50">取り消す</button>
                     </div>
                   )}
                 </>

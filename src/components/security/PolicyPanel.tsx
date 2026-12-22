@@ -16,7 +16,7 @@ export default function PolicyPanel() {
     setMsg(res.ok ? { ok: true, text: '保存しました' } : { ok: false, text: e.message ?? '保存できませんでした。入力を確認してください' });
   }
 
-  if (!p) return <p className="text-sm text-gray-400">読み込み中…</p>;
+  if (!p) return <p className="text-sm text-gray-500">読み込み中…</p>;
   return (
     <FoldCard title="アクセスの条件" label="アクセスの条件" bodyClass="space-y-4">
       <div><p className="text-xs text-gray-500 mt-0.5">いまあなたが使っているアドレス: <span className="font-mono text-gray-700">{p.your_ip}</span></p></div>
@@ -61,7 +61,7 @@ export default function PolicyPanel() {
         </div>
       </div>
       {msg && <p className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`} role="status">{msg.text}</p>}
-      <div className="flex justify-end"><button onClick={save} className="btn btn-primary btn-sm">保存</button></div>
+      <div className="flex justify-end"><button onClick={save} className="btn btn-primary px-5">保存</button></div>
     </FoldCard>
   );
 }

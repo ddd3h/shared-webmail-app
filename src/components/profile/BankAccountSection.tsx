@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import FoldCard from '@/components/mobile/FoldCard';
 import { Notice, api, btnPrimary, inp } from '@/components/work/ui';
 import { ACCOUNT_TYPE_LABEL, type AccountType } from '@/lib/payment';
@@ -19,16 +19,25 @@ export default function BankAccountSection() {
   const [d, setD] = useState(blank);
   const [saved, setSaved] = useState<Account | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setD({ ...d, [k]: e.target.value });
 
-  useEffect(() => {
-    fetch('/api/bank-accounts/me').then(r => r.json()).then(({ account }) => {
+  const load = useCallback(async () => {
+    setLoadError(false);
+    try {
+      const res = await fetch('/api/bank-accounts/me');
+      if (!res.ok) throw new Error('failed');
+      const { account } = await res.json();
       if (account) { setSaved(account); setD({ bank_name: account.bank_name, bank_code: account.bank_code, branch_name: account.branch_name, branch_code: account.branch_code, account_type: account.account_type, account_number: account.account_number, account_holder: account.account_holder }); }
+    } catch {
+      setLoadError(true);
+    } finally {
       setLoaded(true);
-    }).catch(() => setLoaded(true));
+    }
   }, []);
+  useEffect(() => { void load(); }, [load]);
 
   async function save() {
     setSaving(true); setMsg(null);
@@ -48,37 +57,43 @@ export default function BankAccountSection() {
   }
 
   const badge = saved ? (saved.verified ? '経理確認済' : '確認待ち') : '未登録';
+  const statusStyle = saved
+    ? (saved.verified ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700')
+    : 'border-gray-200 bg-gray-100 text-gray-600';
   return (
-    <FoldCard id="bank" title="受取口座" label="受取口座" badge={loaded ? badge : undefined} defaultOpen className="card rounded-2xl p-5" bodyClass="space-y-3">
-      {!loaded ? <p className="text-sm text-gray-400">読み込み中…</p> : (
+    <FoldCard id="bank" title="受取口座" label="受取口座" badge={loaded && !loadError ? badge : undefined} defaultOpen className="card rounded-2xl p-5" bodyClass="space-y-3">
+      {!loaded ? <p className="text-sm text-gray-500">読み込み中…</p> : loadError ? (
+        <div className="rounded-xl border border-gray-200 bg-white px-4 py-8 text-center" role="alert">
+          <p className="text-sm text-red-700">受取口座を読み込めませんでした。時間をおいてもう一度お試しください。</p>
+          <button type="button" onClick={() => { setLoaded(false); void load(); }} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10 max-md:h-10">再読み込み</button>
+        </div>
+      ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            {saved && (saved.verified
-              ? <span className="rounded-sm bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-700">経理確認済</span>
-              : <span className="rounded-sm bg-amber-50 px-1.5 py-0.5 text-[10px] text-amber-700">確認待ち</span>)}
+          <div className="hidden flex-wrap items-center gap-2 md:flex">
+            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${statusStyle}`}>{badge}</span>
           </div>
         <p className="text-xs text-gray-500">給与・報酬・経費の立替金を受け取る口座です。登録しておくと、支払日の一括振込にそのまま使われます。口座番号は暗号化して保存され、本人と経理担当・管理者が見られます。</p>
         <div className="grid grid-cols-[1fr_6rem] gap-2">
-          <div><label className="text-xs text-gray-600" htmlFor="bank-name">銀行名</label><input id="bank-name" className={inp} placeholder="みずほ銀行" value={d.bank_name} onChange={set('bank_name')} /></div>
-          <div><label className="text-xs text-gray-600" htmlFor="bank-code">銀行コード</label><input id="bank-code" className={inp} inputMode="numeric" maxLength={4} placeholder="0001" value={d.bank_code} onChange={set('bank_code')} /></div>
+          <div><label className="text-xs text-gray-600" htmlFor="bank-name">銀行名</label><input id="bank-name" className={`${inp} max-md:min-h-10`} placeholder="みずほ銀行" value={d.bank_name} onChange={set('bank_name')} /></div>
+          <div><label className="text-xs text-gray-600" htmlFor="bank-code">銀行コード</label><input id="bank-code" className={`${inp} max-md:min-h-10`} inputMode="numeric" maxLength={4} placeholder="0001" value={d.bank_code} onChange={set('bank_code')} /></div>
         </div>
         <div className="grid grid-cols-[1fr_6rem] gap-2">
-          <div><label className="text-xs text-gray-600" htmlFor="branch-name">支店名</label><input id="branch-name" className={inp} placeholder="新宿支店" value={d.branch_name} onChange={set('branch_name')} /></div>
-          <div><label className="text-xs text-gray-600" htmlFor="branch-code">支店コード</label><input id="branch-code" className={inp} inputMode="numeric" maxLength={3} placeholder="123" value={d.branch_code} onChange={set('branch_code')} /></div>
+          <div><label className="text-xs text-gray-600" htmlFor="branch-name">支店名</label><input id="branch-name" className={`${inp} max-md:min-h-10`} placeholder="新宿支店" value={d.branch_name} onChange={set('branch_name')} /></div>
+          <div><label className="text-xs text-gray-600" htmlFor="branch-code">支店コード</label><input id="branch-code" className={`${inp} max-md:min-h-10`} inputMode="numeric" maxLength={3} placeholder="123" value={d.branch_code} onChange={set('branch_code')} /></div>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div><label className="text-xs text-gray-600" htmlFor="bank-account-type">預金種目</label>
-            <select id="bank-account-type" className={inp} value={d.account_type} onChange={set('account_type')}>
+            <select id="bank-account-type" className={`${inp} max-md:min-h-10`} value={d.account_type} onChange={set('account_type')}>
               {(Object.keys(ACCOUNT_TYPE_LABEL) as AccountType[]).map(t => <option key={t} value={t}>{ACCOUNT_TYPE_LABEL[t]}</option>)}
             </select></div>
-          <div><label className="text-xs text-gray-600" htmlFor="bank-account-number">口座番号</label><input id="bank-account-number" className={inp} inputMode="numeric" maxLength={7} placeholder="1234567" value={d.account_number} onChange={set('account_number')} /></div>
+          <div><label className="text-xs text-gray-600" htmlFor="bank-account-number">口座番号</label><input id="bank-account-number" className={`${inp} max-md:min-h-10`} inputMode="numeric" maxLength={7} placeholder="1234567" value={d.account_number} onChange={set('account_number')} /></div>
         </div>
-        <div><label className="text-xs text-gray-600" htmlFor="bank-account-holder">口座名義（カナ）</label><input id="bank-account-holder" className={inp} placeholder="ヤマダ タロウ" value={d.account_holder} onChange={set('account_holder')} /></div>
+        <div><label className="text-xs text-gray-600" htmlFor="bank-account-holder">口座名義（カナ）</label><input id="bank-account-holder" className={`${inp} max-md:min-h-10`} placeholder="ヤマダ タロウ" value={d.account_holder} onChange={set('account_holder')} /></div>
         <div role="status" aria-live="polite"><Notice msg={msg} /></div>
         <div className="flex justify-end">
-          <button className={btnPrimary} disabled={saving || !d.bank_name.trim() || !d.branch_name.trim() || !d.account_number || !d.account_holder.trim()} onClick={save}>{saving ? '保存中…' : '保存'}</button>
+          <button className={`${btnPrimary} max-md:min-h-10`} disabled={saving || !d.bank_name.trim() || !d.branch_name.trim() || !d.account_number || !d.account_holder.trim()} onClick={save}>{saving ? '保存中…' : '保存'}</button>
         </div>
-        {saved?.verified && <p className="text-[11px] text-gray-400">口座の内容を変えると「確認済」が外れ、経理担当が改めて確認するまで振込の対象になりません。</p>}
+        {saved?.verified && <p className="text-[11px] text-gray-500">口座の内容を変えると「確認済」が外れ、経理担当が改めて確認するまで振込の対象になりません。</p>}
         </>
       )}
     </FoldCard>

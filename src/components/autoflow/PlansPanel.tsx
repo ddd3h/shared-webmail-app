@@ -39,14 +39,16 @@ export default function PlansPanel() {
   const blank = { user_id: '', label: '', amount: '', commute_amount: '', starts_month: currentMonth(), ends_month: '' };
   const [form, setForm] = useState(blank);
   const [editId, setEditId] = useState<string | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
   async function savePlan() {
+    setPlanError(null);
     const amount = Number(form.amount);
-    if (!form.user_id || !Number.isInteger(amount) || amount < 1) { say({ type: 'error', text: '人と月額（円）を入れてください' }); return; }
+    if (!form.user_id || !Number.isInteger(amount) || amount < 1) { setPlanError('人と月額（円）を入れてください'); return; }
     const commute = form.commute_amount === '' ? 0 : Number(form.commute_amount);
-    if (!Number.isInteger(commute) || commute < 0) { say({ type: 'error', text: '通勤手当は0以上の整数（円）で入れてください' }); return; }
+    if (!Number.isInteger(commute) || commute < 0) { setPlanError('通勤手当は0以上の整数（円）で入れてください'); return; }
     const body = { user_id: form.user_id, label: form.label.trim() || defaultLabel(users.find(u => u.id === form.user_id)?.worker_type), amount, commute_amount: commute, starts_month: form.starts_month, ends_month: form.ends_month || null };
     const res = editId ? await api(`/api/autoflow/plans/${editId}`, 'PUT', body) : await api('/api/autoflow/plans', 'POST', body);
-    if (!res.ok) { say({ type: 'error', text: await errText(res, '保存できませんでした') }); return; }
+    if (!res.ok) { setPlanError(await errText(res, '保存できませんでした')); return; }
     say({ type: 'success', text: editId ? '変更しました。すでにできた明細の金額は変わりません' : '登録しました' });
     setForm(blank); setEditId(null); load();
   }
@@ -66,17 +68,19 @@ export default function PlansPanel() {
   const loadExtras = useCallback(() => fetch(`/api/autoflow/extras?month=${month}`).then(r => r.json()).then(d => setExtras(d.extras ?? [])).catch(() => setExtras([])), [month]);
   useEffect(() => { setExtras(null); loadExtras(); }, [loadExtras]);
   const [ex, setEx] = useState({ user_id: '', kind: 'addon' as 'addon' | 'bonus', label: '', amount: '' });
+  const [extraError, setExtraError] = useState<string | null>(null);
   async function addExtra() {
+    setExtraError(null);
     const amount = Number(ex.amount);
-    if (!ex.user_id || !ex.label.trim() || !Number.isInteger(amount) || amount < 1) { say({ type: 'error', text: '人・名目・金額（円）を入れてください' }); return; }
+    if (!ex.user_id || !ex.label.trim() || !Number.isInteger(amount) || amount < 1) { setExtraError('人・名目・金額（円）を入れてください'); return; }
     const res = await api('/api/autoflow/extras', 'POST', { user_id: ex.user_id, pay_month: month, kind: ex.kind, label: ex.label.trim(), amount });
-    if (!res.ok) { say({ type: 'error', text: await errText(res, '追加できませんでした') }); return; }
+    if (!res.ok) { setExtraError(await errText(res, '追加できませんでした')); return; }
     const { reflect } = await res.json().catch(() => ({} as { reflect?: string }));
-    say(ex.kind === 'bonus'
-      ? { type: 'success', text: '賞与を登録しました。「振込」の月次まとめに出ます。控除は自動では入りません。賞与の明細で入れてください' }
-      : reflect === 'edited' ? { type: 'error', text: '登録しました。ただし、この月の下書きは経理が明細を直したあとなので、加算は反映していません。給与明細の画面で、行を直接足してください' }
-      : reflect === 'locked' ? { type: 'error', text: '登録しました。ただし、この月の明細は全銀ファイルに入っているか支払済みなので、加算は反映していません' }
-      : { type: 'success', text: '加算を追加しました。その月の下書きがあれば、そこに足して、控除も計算し直しました' });
+    if (ex.kind === 'bonus') say({ type: 'success', text: '賞与を登録しました。「振込」の月次まとめに出ます。控除は自動では入りません。賞与の明細で入れてください' });
+    else if (reflect === 'edited' || reflect === 'locked') setExtraError(reflect === 'edited'
+      ? '登録しました。ただし、この月の下書きは経理が明細を直したあとなので、加算は反映していません。給与明細の画面で、行を直接足してください'
+      : '登録しました。ただし、この月の明細は全銀ファイルに入っているか支払済みなので、加算は反映していません');
+    else say({ type: 'success', text: '加算を追加しました。その月の下書きがあれば、そこに足して、控除も計算し直しました' });
     setEx({ ...ex, label: '', amount: '' }); loadExtras();
   }
   async function removeExtra(e: Extra) {
@@ -90,13 +94,15 @@ export default function PlansPanel() {
 
   // 下書きを今すぐ作る: 振込日を選ぶと、その日に払う月の分（区分ごとに締め日・振込日から決まる）を作る
   const [drafts, setDrafts] = useState<Draft[] | null>(null);
+  const [draftError, setDraftError] = useState<string | null>(null);
   const [chosenPay, setChosenPay] = useState('');
   const today = jstDateString(new Date());
   const payDay = payDates.some(c => c.date === chosenPay) ? chosenPay : (payDates.find(c => c.date >= today) ?? payDates[payDates.length - 1])?.date ?? '';
   async function generate(dry: boolean) {
     if (!payDay) return;
+    setDraftError(null);
     const res = await api('/api/autoflow/fixed/generate', 'POST', { pay_date: payDay, dry });
-    if (!res.ok) { say({ type: 'error', text: '実行できませんでした' }); return; }
+    if (!res.ok) { setDraftError('実行できませんでした'); return; }
     const d = await res.json();
     setDrafts(d.drafts);
     if (!dry) say({ type: 'success', text: `${d.drafts.filter((x: Draft) => x.status === 'new').length}件の下書きを作りました` });
@@ -109,20 +115,23 @@ export default function PlansPanel() {
       <Notice msg={msg} />
       <section className="space-y-2">
         <h2 className="text-sm font-bold text-gray-900">固定報酬（毎月の月額）</h2>
-        <p className="text-xs text-gray-500">役員・社員・準業務委託は毎月の額が決まっているので、ここに登録すると、「流れの設定」で固定報酬をONにしたとき、毎月の締め日に給与明細の下書き（支払予定）を自動で作ります。通勤手当は別の行になり、月15万円までは非課税として所得税の対象から外します。社会保険料・所得税などの控除は、「流れの設定」で「控除の自動計算」をONにして「控除」のタブで登録すると、下書きに入ります（OFFのときは、できた下書きの明細で経理が入れます）。派遣と業務委託は対象外です。準業務委託の人は、これまでどおり業務報告書も出します。</p>
-        {plans.length === 0 ? <p className="text-sm text-gray-400">まだ登録がありません</p> : (
+        <p className="hidden text-xs text-gray-500 md:block">役員・社員・準業務委託は毎月の額が決まっているので、ここに登録すると、「流れの設定」で固定報酬をONにしたとき、毎月の締め日に給与明細の下書き（支払予定）を自動で作ります。通勤手当は別の行になり、月15万円までは非課税として所得税の対象から外します。社会保険料・所得税などの控除は、「流れの設定」で「控除の自動計算」をONにして「控除」のタブで登録すると、下書きに入ります（OFFのときは、できた下書きの明細で経理が入れます）。派遣と業務委託は対象外です。準業務委託の人は、これまでどおり業務報告書も出します。</p>
+        <p className="text-xs text-gray-500 md:hidden">毎月の額を登録すると、締め日に給与明細の下書きを自動で作ります（控除は「控除」タブの登録で反映）。</p>
+        {plans.length === 0 ? <p className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-6 text-center text-sm text-gray-400">まだ登録がありません</p> : (
           <ul className="space-y-1.5">
             {plans.map(p => (
-              <li key={p.id} className={`rounded-xl border bg-white p-2.5 text-sm flex flex-wrap items-center gap-2 ${p.active ? 'border-gray-200' : 'border-gray-100 opacity-60'}`}>
+              <li key={p.id} className={`rounded-xl border bg-white p-2.5 text-sm flex flex-wrap items-center gap-x-2 gap-y-1.5 ${p.active ? 'border-gray-200' : 'border-gray-100 opacity-60'}`}>
                 <span className="font-medium text-gray-900">{p.user_name}</span>
                 <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-600">{typeLabel(p.worker_type)}</span>
                 <span className="text-gray-700">{p.label}</span>
                 <span className="font-semibold tabular-nums">{yen(p.amount)}</span>
                 {p.commute_amount > 0 && <span className="text-xs text-gray-600">＋通勤手当 {yen(p.commute_amount)}</span>}
                 <span className="text-xs text-gray-500 flex-1 min-w-32">{p.starts_month}〜{p.ends_month ?? '（続く）'}</span>
-                <button className={`${btn} !px-2 !py-1 text-xs`} onClick={() => togglePlan(p)}>{p.active ? '止める' : '再開'}</button>
-                <button className={`${btn} !px-2 !py-1 text-xs`} onClick={() => { setEditId(p.id); setForm({ user_id: p.user_id, label: p.label, amount: String(p.amount), commute_amount: p.commute_amount ? String(p.commute_amount) : '', starts_month: p.starts_month, ends_month: p.ends_month ?? '' }); }}>変更</button>
-                <button className={`${btn} !px-2 !py-1 text-xs text-red-600`} onClick={() => removePlan(p)}>削除</button>
+                <div className="inline-flex shrink-0 gap-2">
+                  <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs md:min-h-0 md:!px-2 md:!py-1`} onClick={() => togglePlan(p)}>{p.active ? '止める' : '再開'}</button>
+                  <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs md:min-h-0 md:!px-2 md:!py-1`} onClick={() => { setPlanError(null); setEditId(p.id); setForm({ user_id: p.user_id, label: p.label, amount: String(p.amount), commute_amount: p.commute_amount ? String(p.commute_amount) : '', starts_month: p.starts_month, ends_month: p.ends_month ?? '' }); }}>変更</button>
+                  <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs text-red-600 md:min-h-0 md:!px-2 md:!py-1`} onClick={() => removePlan(p)}>削除</button>
+                </div>
               </li>
             ))}
           </ul>
@@ -136,21 +145,23 @@ export default function PlansPanel() {
           <input aria-label="月額（円）" className={inp} type="number" min={1} inputMode="numeric" placeholder="月額（円）" value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} />
           <input aria-label="通勤手当（円・月額）" className={inp} type="number" min={0} inputMode="numeric" placeholder="通勤手当（円・月額・なければ空）" value={form.commute_amount} onChange={e => setForm({ ...form, commute_amount: e.target.value })} />
           <div className="flex items-center gap-1 text-xs text-gray-600">
-            <input aria-label="最初の月" className={inp} type="month" value={form.starts_month} onChange={e => setForm({ ...form, starts_month: e.target.value })} />〜
-            <input aria-label="最後の月（空なら続く）" className={inp} type="month" value={form.ends_month} onChange={e => setForm({ ...form, ends_month: e.target.value })} />
+            <input aria-label="最初の月" className={`${inp} min-w-0`} type="month" value={form.starts_month} onChange={e => setForm({ ...form, starts_month: e.target.value })} />〜
+            <input aria-label="最後の月（空なら続く）" className={`${inp} min-w-0`} type="month" value={form.ends_month} onChange={e => setForm({ ...form, ends_month: e.target.value })} />
           </div>
+          {planError && <p role="alert" className="sm:col-span-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{planError}</p>}
           <div className="sm:col-span-2 flex gap-2">
-            <button className={btnPrimary} onClick={savePlan}>{editId ? '変更を保存' : '登録する'}</button>
-            {editId && <button className={btn} onClick={() => { setEditId(null); setForm(blank); }}>やめる</button>}
+            <button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={savePlan}>{editId ? '変更を保存' : '登録する'}</button>
+            {editId && <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => { setEditId(null); setForm(blank); setPlanError(null); }}>やめる</button>}
           </div>
         </div>
       </section>
 
       <section className="space-y-2">
         <h2 className="text-sm font-bold text-gray-900">加算・賞与（その月だけ）</h2>
-        <p className="text-xs text-gray-500">「加算」はその月の下書きに足します（通勤手当や業務の追加分など）。「賞与」は、別の給与明細（支払予定）になり、「振込」の月次まとめに「賞与」として出ます（月次まとめの全銀データは総合振込です。賞与振込の区分で出したいときは、「給与の振込」のタブで作ります）。期間は、固定報酬の「月」と同じ、締め日で区切った月です。</p>
+        <p className="hidden text-xs text-gray-500 md:block">「加算」はその月の下書きに足します（通勤手当や業務の追加分など）。「賞与」は、別の給与明細（支払予定）になり、「振込」の月次まとめに「賞与」として出ます（月次まとめの全銀データは総合振込です。賞与振込の区分で出したいときは、「給与の振込」のタブで作ります）。期間は、固定報酬の「月」と同じ、締め日で区切った月です。</p>
+        <p className="text-xs text-gray-500 md:hidden">その月だけの加算（下書きに足す）や賞与（別の明細）を登録します。</p>
         <MonthNav month={month} onChange={setMonth} />
-        {extras === null ? <p className="text-sm text-gray-400">読み込み中…</p> : extras.length === 0 ? <p className="text-sm text-gray-400">この月の加算・賞与はありません</p> : (
+        {extras === null ? <p className="text-sm text-gray-400">読み込み中…</p> : extras.length === 0 ? <p className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-5 text-center text-sm text-gray-400">この月の加算・賞与はありません</p> : (
           <ul className="space-y-1.5">
             {extras.map(e => (
               <li key={e.id} className="rounded-xl border border-gray-200 bg-white p-2.5 text-sm flex flex-wrap items-center gap-2">
@@ -158,7 +169,7 @@ export default function PlansPanel() {
                 <span className={`rounded-sm px-1.5 py-0.5 text-[11px] ${e.kind === 'bonus' ? 'bg-purple-50 text-purple-700' : 'bg-gray-100 text-gray-600'}`}>{e.kind === 'bonus' ? '賞与' : '加算'}</span>
                 <span className="text-gray-700 flex-1 min-w-24">{e.label}</span>
                 <span className="font-semibold tabular-nums">{yen(e.amount)}</span>
-                <button className={`${btn} !px-2 !py-1 text-xs text-red-600`} onClick={() => removeExtra(e)}>取り消す</button>
+                <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs text-red-600 md:min-h-0 md:!px-2 md:!py-1`} onClick={() => removeExtra(e)}>取り消す</button>
               </li>
             ))}
           </ul>
@@ -174,22 +185,25 @@ export default function PlansPanel() {
           </select>
           <input aria-label="名目" className={inp} placeholder={ex.kind === 'bonus' ? '名目（例: 夏季賞与）' : '名目（例: 通勤手当）'} value={ex.label} maxLength={40} onChange={e => setEx({ ...ex, label: e.target.value })} />
           <input aria-label="金額（円）" className={inp} type="number" min={1} inputMode="numeric" placeholder="金額（円）" value={ex.amount} onChange={e => setEx({ ...ex, amount: e.target.value })} />
-          <div className="sm:col-span-2"><button className={btnPrimary} onClick={addExtra}>この月に追加</button></div>
+          {extraError && <p role="alert" className="sm:col-span-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{extraError}</p>}
+          <div className="sm:col-span-2"><button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={addExtra}>この月に追加</button></div>
         </div>
       </section>
 
       <section className="space-y-2">
         <h2 className="text-sm font-bold text-gray-900">下書きを今すぐ作る</h2>
-        <p className="text-xs text-gray-500">振込日を選ぶと、その日に払う分を、登録された固定報酬から作ります（自動の作成を待たずに作りたいとき）。何月分になるかは、人の区分の「締め日・振込日」で決まります（例: 役員が当月25日払い、準業務委託が翌月25日払いなら、11/25振込分は役員の11月分と準業務委託の10月分）。すでにある下書きは増えません。その月に手で入れた明細がある人は、二重に払わないよう作りません。自動で作った下書きを消した月は、毎日の自動作成では作り直さないので、その月を払わないときは下書きを消してください（ここで作ると作り直せます）。</p>
+        <p className="hidden text-xs text-gray-500 md:block">振込日を選ぶと、その日に払う分を、登録された固定報酬から作ります（自動の作成を待たずに作りたいとき）。何月分になるかは、人の区分の「締め日・振込日」で決まります（例: 役員が当月25日払い、準業務委託が翌月25日払いなら、11/25振込分は役員の11月分と準業務委託の10月分）。すでにある下書きは増えません。その月に手で入れた明細がある人は、二重に払わないよう作りません。自動で作った下書きを消した月は、毎日の自動作成では作り直さないので、その月を払わないときは下書きを消してください（ここで作ると作り直せます）。</p>
+        <p className="text-xs text-gray-500 md:hidden">振込日を選んで、登録された固定報酬から下書きを今すぐ作れます（すでにある下書きは増えません）。</p>
         {payDates.length === 0 ? <p className="text-sm text-gray-400">固定報酬が登録されていないので、作るものはありません</p> : (
           <div className="flex flex-wrap items-center gap-2">
-            <select aria-label="振込日" className={`${inp} max-w-md`} value={payDay} onChange={e => { setChosenPay(e.target.value); setDrafts(null); }}>
+            <select aria-label="振込日" className={`${inp} max-w-md`} value={payDay} onChange={e => { setChosenPay(e.target.value); setDrafts(null); setDraftError(null); }}>
               {payDates.map(c => <option key={c.date} value={c.date}>{payDateText(c)}</option>)}
             </select>
-            <button className={btn} onClick={() => generate(true)}>作る内容を確認</button>
-            <button className={btnPrimary} onClick={() => generate(false)}>{shortDate(payDay)}振込分の下書きを作る</button>
+            <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => generate(true)}>作る内容を確認</button>
+            <button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={() => generate(false)}>{shortDate(payDay)}振込分の下書きを作る</button>
           </div>
         )}
+        {draftError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{draftError}</p>}
         {drafts && (drafts.length === 0 ? <p className="text-sm text-gray-400">この月に払う固定報酬はありません</p> : (
           <ul className="space-y-1">
             {drafts.map(d => (

@@ -77,6 +77,12 @@
   @apply px-3 py-1 text-xs;
 }
 
+/* On phones every button needs a finger-sized height, even the compact ones (docs/27_mobile.md) */
+@media (max-width: 639px) {
+  .btn, .btn-sm { min-height: 2.5rem; }
+  .btn-sm { padding-left: 0.875rem; padding-right: 0.875rem; }
+}
+
 @utility btn-ghost {
   @apply btn bg-transparent text-gray-600 hover:bg-gray-100 hover:text-gray-900 focus:ring-gray-400;
 }

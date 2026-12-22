@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Notice, api, btn, btnPrimary, inp } from '@/components/work/ui';
+import { Modal, Notice, api, btn, btnPrimary, inp, modalFooter } from '@/components/work/ui';
 import { GRADE_LABEL, gradeFor, totalScore, type Grade } from '@/lib/org';
 import ScorePicker from './ScorePicker';
 import { STAGE_LABEL, STAGE_STYLE, type Detail } from './types';
@@ -54,11 +54,11 @@ export default function EvaluationForm({ id, onClose, onChanged }: { id: string;
   const setScore = (cid: string, score: number) => setDraft(x => ({ ...x, [cid]: { ...x[cid], score } }));
   const setCriterionComment = (cid: string, text: string) => setDraft(x => ({ ...x, [cid]: { ...x[cid], comment: text } }));
 
-  if (!d) return <Modal title="人事評価" onClose={onClose}><p className="text-sm text-gray-400">{msg?.text ?? '読み込み中…'}</p></Modal>;
+  if (!d) return <Modal title="人事評価" onClose={onClose}><p className="pb-4 text-sm text-gray-500">{msg?.text ?? '読み込み中…'}</p></Modal>;
   const preview = totalScore(d.criteria, d.criteria.map(c => ({ criterion_id: c.id, manager_score: side === 'manager' ? draft[c.id]?.score ?? null : c.manager_score })));
   return (
     <Modal title={`${d.user.name} さん ・ ${d.cycle.name}${d.unit ? ` ・ ${d.unit.name}` : ''}`} onClose={onClose}>
-      <div className="space-y-4">
+      <div className={`space-y-4 ${side ? '' : 'pb-4'}`}>
         <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
           <span className={`rounded-full px-2 py-0.5 font-medium ${STAGE_STYLE[d.stage]}`}>{STAGE_LABEL[d.stage]}</span>
           <span>評価者: {d.evaluator?.name ?? '未設定'}</span>
@@ -75,7 +75,7 @@ export default function EvaluationForm({ id, onClose, onChanged }: { id: string;
         <ul className="space-y-3">
           {d.criteria.map(c => (
             <li key={c.id} className="rounded-xl border border-gray-200 p-3 space-y-2">
-              <div><div className="text-sm font-semibold text-gray-900">{c.name}<span className="ml-2 text-xs font-normal text-gray-400">重み {c.weight}</span></div>{c.description && <div className="text-xs text-gray-500">{c.description}</div>}</div>
+              <div><div className="text-sm font-semibold text-gray-900">{c.name}<span className="ml-2 text-xs font-normal text-gray-500">重み {c.weight}</span></div>{c.description && <div className="text-xs text-gray-500">{c.description}</div>}</div>
               {side ? (
                 <div className="space-y-1.5">
                   <div className="text-xs text-gray-500">{side === 'self' ? '自己評価' : '上長評価'}</div>
@@ -94,10 +94,9 @@ export default function EvaluationForm({ id, onClose, onChanged }: { id: string;
         </ul>
         {side ? (
           <div className="space-y-2">
-            <label className="text-xs text-gray-600">{side === 'self' ? '全体のコメント（任意）' : '評価者としての総評（任意）'}</label>
-            <textarea className={inp} rows={3} value={comment} onChange={e => setComment(e.target.value)} />
+            <label className="text-xs text-gray-600" htmlFor="evaluation-overall-comment">{side === 'self' ? '全体のコメント（任意）' : '評価者としての総評（任意）'}</label>
+            <textarea id="evaluation-overall-comment" className={inp} rows={3} value={comment} onChange={e => setComment(e.target.value)} />
             {side === 'manager' && preview !== null && <p className="text-xs text-gray-500">総合点（見込み）{preview} / 5 → {gradeFor(preview)}</p>}
-            <div className="flex justify-end gap-2"><button className={btn} onClick={() => save(false)}>下書き保存</button><button className={btnPrimary} onClick={() => confirm('提出すると、あとから変更できません。提出しますか？') && save(true)}>提出する</button></div>
           </div>
         ) : (
           <>
@@ -107,6 +106,12 @@ export default function EvaluationForm({ id, onClose, onChanged }: { id: string;
         )}
         {d.viewer.isHr && <HrActions detail={d} onChanged={async () => { onChanged(); await load(); }} setMsg={setMsg} preview={preview} />}
       </div>
+      {side && (
+        <div className={modalFooter}>
+          <button className={`${btn} max-md:min-h-10`} onClick={() => save(false)}>下書き保存</button>
+          <button className={`${btnPrimary} max-md:min-h-10`} onClick={() => confirm('提出すると、あとから変更できません。提出しますか？') && save(true)}>提出する</button>
+        </div>
+      )}
     </Modal>
   );
 }

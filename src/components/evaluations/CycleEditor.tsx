@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Modal, api, btn, btnPrimary, inp } from '@/components/work/ui';
+import { Modal, api, btn, btnPrimary, inp, modalFooter } from '@/components/work/ui';
 import type { Criterion } from './types';
 
 export type CycleDraft = { id?: string; name: string; period_start: string; period_end: string; criteria: { name: string; description: string; weight: string }[] };
@@ -30,28 +30,28 @@ export default function CycleEditor({ initial, onClose, onSaved }: { initial: Cy
   return (
     <Modal title={d.id ? '評価期間を編集' : '評価期間を作成'} onClose={onClose}>
       <div className="space-y-3">
-        <div><label className="text-xs text-gray-600">名前</label><input className={inp} placeholder="2026年度 上期" value={d.name} onChange={e => setD({ ...d, name: e.target.value })} /></div>
+        <div><label className="text-xs text-gray-600" htmlFor="cycle-name">名前</label><input id="cycle-name" className={`${inp} max-md:min-h-10`} placeholder="2026年度 上期" value={d.name} onChange={e => setD({ ...d, name: e.target.value })} /></div>
         <div className="grid grid-cols-2 gap-2">
-          <div><label className="text-xs text-gray-600">期間の開始</label><input type="date" className={inp} value={d.period_start} onChange={e => setD({ ...d, period_start: e.target.value })} /></div>
-          <div><label className="text-xs text-gray-600">期間の終了</label><input type="date" className={inp} value={d.period_end} onChange={e => setD({ ...d, period_end: e.target.value })} /></div>
+          <div><label className="text-xs text-gray-600" htmlFor="cycle-period-start">期間の開始</label><input id="cycle-period-start" type="date" className={`${inp} max-md:min-h-10`} value={d.period_start} onChange={e => setD({ ...d, period_start: e.target.value })} /></div>
+          <div><label className="text-xs text-gray-600" htmlFor="cycle-period-end">期間の終了</label><input id="cycle-period-end" type="date" className={`${inp} max-md:min-h-10`} value={d.period_end} onChange={e => setD({ ...d, period_end: e.target.value })} /></div>
         </div>
         <fieldset className="space-y-2">
           <legend className="text-xs text-gray-600">評価項目（重みが大きい項目ほど総合点に強く効きます）</legend>
           {d.criteria.map((c, i) => (
             <div key={i} className="rounded-xl border border-gray-200 p-2 space-y-1.5">
-              <div className="grid grid-cols-[1fr_4.5rem_auto] gap-2">
-                <input className={inp} aria-label={`項目${i + 1}の名前`} placeholder="項目名" value={c.name} onChange={e => setCriterion(i, { name: e.target.value })} />
-                <input className={inp} aria-label={`項目${i + 1}の重み`} type="number" min={1} max={10} value={c.weight} onChange={e => setCriterion(i, { weight: e.target.value })} />
-                <button className="px-2 text-sm text-red-600" aria-label={`項目${i + 1}を削除`} onClick={() => setD({ ...d, criteria: d.criteria.filter((_, k) => k !== i) })}>削除</button>
+              <div className="grid grid-cols-[minmax(0,1fr)_4.5rem_auto] items-center gap-2">
+                <input className={`${inp} max-md:min-h-10`} aria-label={`項目${i + 1}の名前`} placeholder="項目名" value={c.name} onChange={e => setCriterion(i, { name: e.target.value })} />
+                <input className={`${inp} max-md:min-h-10`} aria-label={`項目${i + 1}の重み`} type="number" min={1} max={10} value={c.weight} onChange={e => setCriterion(i, { weight: e.target.value })} />
+                <button type="button" className="-mr-1 inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg px-2 text-sm text-red-600 transition-colors hover:bg-red-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-400 md:min-h-0 md:min-w-0" aria-label={`項目${i + 1}を削除`} onClick={() => setD({ ...d, criteria: d.criteria.filter((_, k) => k !== i) })}>削除</button>
               </div>
-              <input className={inp} aria-label={`項目${i + 1}の説明`} placeholder="説明（何を見るか）" value={c.description} onChange={e => setCriterion(i, { description: e.target.value })} />
+              <input className={`${inp} max-md:min-h-10`} aria-label={`項目${i + 1}の説明`} placeholder="説明（何を見るか）" value={c.description} onChange={e => setCriterion(i, { description: e.target.value })} />
             </div>
           ))}
-          <button className="text-sm text-blue-600 hover:underline" onClick={() => setD({ ...d, criteria: [...d.criteria, { name: '', description: '', weight: '1' }] })}>＋ 項目を追加</button>
+          <button type="button" className="inline-flex min-h-10 items-center rounded-lg text-sm text-blue-600 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 md:min-h-0" onClick={() => setD({ ...d, criteria: [...d.criteria, { name: '', description: '', weight: '1' }] })}>＋ 項目を追加</button>
         </fieldset>
-        {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
       </div>
-      <div className="flex justify-end gap-2 pt-4"><button className={btn} onClick={onClose}>閉じる</button><button className={btnPrimary} disabled={!valid} onClick={save}>保存</button></div>
+      <div className={modalFooter}><button className={`${btn} max-md:min-h-10`} onClick={onClose}>閉じる</button><button className={`${btnPrimary} max-md:min-h-10`} disabled={!valid} onClick={save}>保存</button></div>
     </Modal>
   );
 }

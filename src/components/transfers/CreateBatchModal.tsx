@@ -59,18 +59,18 @@ export default function CreateBatchModal({ kind, ids, items, total, hasBatched, 
           <div><label className="text-xs text-gray-600">種別</label>
             <select className={inp} value={category} onChange={e => setCategory(e.target.value as '11' | '12')}><option value="11">給与振込</option><option value="12">賞与振込</option></select></div>
         )}
-        <label className="flex items-start gap-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">
-          <input type="checkbox" className="mt-0.5" checked={merge} onChange={e => setMerge(e.target.checked)} data-testid="merge-transfers" />
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-blue-50 px-3 py-2.5 text-xs text-blue-900">
+          <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-blue-600" checked={merge} onChange={e => setMerge(e.target.checked)} data-testid="merge-transfers" />
           <span>同じ口座への振込を合算する（同じ人の給与と経費の立替金などを1回の振込にして、振込手数料を減らします）</span>
         </label>
         {preview ? <TransferPreview data={preview} /> : <p className="text-xs text-gray-400">振込の内容を計算しています…</p>}
         {hasBatched && (
-          <label className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            <input type="checkbox" className="mt-0.5" checked={force} onChange={e => setForce(e.target.checked)} />
+          <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-800">
+            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-amber-600" checked={force} onChange={e => setForce(e.target.checked)} />
             <span>作成済みの全銀データに含まれる分も含める（銀行にまだ送っていない場合だけ。二重に振り込まないよう注意してください）</span>
           </label>
         )}
-        {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+        {error && <p role="alert" className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
         {problems.length > 0 && (
           <div className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 space-y-1" role="alert">
             <p className="font-medium">次の{problems.length}件を直すまで、全銀データは作れません（一部だけのデータは作りません）</p>
@@ -78,7 +78,7 @@ export default function CreateBatchModal({ kind, ids, items, total, hasBatched, 
           </div>
         )}
       </div>
-      <div className="flex justify-end gap-2 pt-4"><button className={btn} onClick={onClose}>閉じる</button><button className={btnPrimary} disabled={busy || !date} onClick={create}>{busy ? (kind === 'monthly' ? '確定中…' : '作成中…') : (kind === 'monthly' ? '承認して確定' : '作成する')}</button></div>
+      <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-gray-100 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3"><button className={`${btn} min-h-10 md:min-h-0`} onClick={onClose}>閉じる</button><button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={busy || !date} onClick={create}>{busy ? (kind === 'monthly' ? '確定中…' : '作成中…') : (kind === 'monthly' ? '承認して確定' : '作成する')}</button></div>
     </Modal>
   );
 }

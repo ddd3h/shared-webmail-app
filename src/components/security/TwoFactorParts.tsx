@@ -69,8 +69,8 @@ export function RecoveryCodesView({ codes, onDone, doneLabel = '続ける' }: { 
       <p className="text-sm text-gray-700"><b>回復コードを保存してください。</b>スマートフォンを失くしたときに、コード1つにつき1回だけログインに使えます。この画面を閉じると二度と表示されません。</p>
       <ul className="grid grid-cols-2 gap-2 rounded-lg bg-gray-50 p-3 font-mono text-sm" aria-label="回復コード">{codes.map(c => <li key={c}>{c}</li>)}</ul>
       <div className="flex gap-2">
-        <button type="button" className="btn btn-secondary btn-sm" onClick={async () => { await navigator.clipboard?.writeText(text).catch(() => {}); setCopied(true); }}>{copied ? 'コピーしました' : 'コピー'}</button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={download}>ファイルに保存</button>
+        <button type="button" className="btn btn-secondary btn-sm max-md:min-h-10" onClick={async () => { await navigator.clipboard?.writeText(text).catch(() => {}); setCopied(true); }}>{copied ? 'コピーしました' : 'コピー'}</button>
+        <button type="button" className="btn btn-secondary btn-sm max-md:min-h-10" onClick={download}>ファイルに保存</button>
       </div>
       <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" className="mt-1" checked={saved} onChange={e => setSaved(e.target.checked)} />回復コードを安全な場所に保存しました</label>
       <button type="button" className="btn btn-primary w-full justify-center py-2.5" disabled={!saved} onClick={onDone}>{doneLabel}</button>

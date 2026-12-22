@@ -35,14 +35,16 @@ export default function LoginHistoryPanel() {
   return (
     <section aria-label="ログイン履歴" className="card p-4 sm:p-5 space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <input type="search" aria-label="履歴を検索" placeholder="メール・IP・組織・場所で検索…" className="input text-sm flex-1 min-w-48 max-w-sm" value={q} onChange={e => setQ(e.target.value)} />
-        <label className="flex items-center gap-1.5 text-sm text-gray-700"><input type="checkbox" checked={onlyFailed} onChange={e => setOnlyFailed(e.target.checked)} />失敗だけ</label>
-        <button onClick={() => { setRows(null); void load(q, onlyFailed); }} className="btn btn-secondary btn-sm">更新</button>
+        <input type="search" aria-label="履歴を検索" placeholder="メール・IP・組織・場所で検索…" className="input min-w-48 max-w-sm flex-1 text-sm max-md:min-h-10" value={q} onChange={e => setQ(e.target.value)} />
+        <label className="flex min-h-10 cursor-pointer items-center gap-1.5 text-sm text-gray-700 md:min-h-0"><input type="checkbox" className="h-4 w-4" checked={onlyFailed} onChange={e => setOnlyFailed(e.target.checked)} />失敗だけ</label>
+        <button onClick={() => { setRows(null); void load(q, onlyFailed); }} className="btn btn-secondary btn-sm max-md:min-h-10">更新</button>
       </div>
-      {rows === null ? <p className="py-8 text-center text-sm text-gray-400">読み込み中…</p>
-        : rows.length === 0 ? <p className="py-8 text-center text-sm text-gray-400">ログイン履歴がありません</p>
+      {rows === null ? <p role="status" className="py-8 text-center text-sm text-gray-500">読み込み中…</p>
+        : rows.length === 0 ? <p className="py-8 text-center text-sm text-gray-500">ログイン履歴がありません</p>
         : (
-          <div className="overflow-x-auto">
+          <>
+            <p className="text-xs text-gray-500 sm:hidden">表は横にスワイプできます</p>
+            <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-sm">
               <thead className="text-xs text-gray-500"><tr><th className="py-1.5 text-left">日時</th><th className="py-1.5 text-left">結果</th><th className="py-1.5 text-left">アカウント</th><th className="py-1.5 text-left">アドレス / 場所</th><th className="py-1.5 text-left">端末</th><th className="py-1.5 text-left">ネットワーク</th></tr></thead>
               <tbody className="divide-y divide-gray-100">
@@ -58,9 +60,10 @@ export default function LoginHistoryPanel() {
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
-      {next && <div className="flex justify-center"><button onClick={() => { setMore(true); void load(q, onlyFailed, next); }} disabled={more} className="btn btn-secondary btn-sm">{more ? '読み込み中…' : 'もっと見る'}</button></div>}
+      {next && <div className="flex justify-center"><button onClick={() => { setMore(true); void load(q, onlyFailed, next); }} disabled={more} className="btn btn-secondary btn-sm max-md:min-h-10">{more ? '読み込み中…' : 'もっと見る'}</button></div>}
     </section>
   );
 }

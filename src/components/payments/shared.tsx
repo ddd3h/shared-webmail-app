@@ -17,6 +17,17 @@ export type Request = {
 };
 export type Summary = { pending: { count: number; amount: number }; approved: { count: number; amount: number }; paid: { count: number; amount: number }; overdue: number };
 
+/** Same figures card as work/ui's Stat, but the small note (count / overdue / hint) stays visible on phones too. */
+export function MoneyStat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="min-w-0 rounded-xl border border-gray-200 bg-white p-2.5 sm:p-3">
+      <div className="text-[11px] sm:text-xs text-gray-500 leading-tight">{label}</div>
+      <div className="text-base sm:text-xl font-bold text-gray-900 mt-0.5 tabular-nums break-words">{value}</div>
+      {sub && <div className="text-[10px] sm:text-[11px] text-gray-400 mt-0.5 leading-tight break-words">{sub}</div>}
+    </div>
+  );
+}
+
 /** "11/15 15日振込" */
 export const transferSlotText = (date: string, day: number) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))} ${day}日振込`;
 export const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
@@ -44,7 +55,7 @@ export function RequestHeader({ r, showUser }: { r: Request; showUser?: boolean 
       </div>
       {r.recurring && <span className="rounded-sm bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-700" title="定期登録から自動で作られた申請です">定期</span>}
       <StatusBadge s={r.status} />
-      <div className="text-right"><div className="text-[10px] text-gray-400">振込額</div><div className="text-base font-bold tabular-nums">{yen(r.transfer_amount)}</div></div>
+      <div className="shrink-0 text-right"><div className="text-[10px] text-gray-400">振込額</div><div className="text-base font-bold tabular-nums whitespace-nowrap">{yen(r.transfer_amount)}</div></div>
     </div>
   );
 }

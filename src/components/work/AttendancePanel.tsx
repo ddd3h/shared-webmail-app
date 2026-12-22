@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { MonthNav, Modal, Notice, Stat, btn, btnPrimary, currentMonth, dateLabel, fmtMin, fmtTime, fromJstInput, inp, toJstInput, api, PanelSkeleton } from './ui';
+import { MonthNav, Modal, Notice, Stat, btn, btnPrimary, currentMonth, dateLabel, fmtMin, fmtTime, fromJstInput, inp, toJstInput, api, PanelSkeleton, modalFooter, textAction, LoadError } from './ui';
 
 type Rec = {
   id: string; work_date: string; clock_in_at: string | null; clock_out_at: string | null; break_started_at: string | null;
@@ -23,15 +23,23 @@ export default function AttendancePanel({ userId }: { userId?: string }) {
   const [now, setNow] = useState<Date | null>(null);
   const [busy, setBusy] = useState(false);
   const [edit, setEdit] = useState<{ id?: string; work_date: string; in: string; out: string; brk: string; note: string } | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState('');
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => { setMonth(currentMonth()); setNow(new Date()); const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
 
   const load = useCallback(async () => {
     if (!month) return;
+    setLoadError('');
     const q = new URLSearchParams({ month, ...(userId ? { userId } : {}) });
-    const res = await fetch(`/api/work/attendance?${q}`);
-    if (res.ok) setData(await res.json()); else setData(null);
+    try {
+      const res = await fetch(`/api/work/attendance?${q}`);
+      if (res.ok) setData(await res.json());
+      else { setData(null); setLoadError('勤怠の記録を読み込めませんでした。'); }
+    } catch {
+      setData(null); setLoadError('勤怠の記録を読み込めませんでした。');
+    }
   }, [month, userId]);
   useEffect(() => { load(); }, [load]);
 
@@ -48,11 +56,12 @@ export default function AttendancePanel({ userId }: { userId?: string }) {
 
   async function saveEdit() {
     if (!edit || !userId) return;
+    setEditError(null);
     const res = await api('/api/work/attendance', 'PUT', {
       userId, work_date: edit.work_date, clock_in_at: fromJstInput(edit.in), clock_out_at: fromJstInput(edit.out),
       break_minutes: Number(edit.brk) || 0, note: edit.note || null,
     });
-    if (res.ok) { setEdit(null); flash('success', '保存しました'); load(); } else flash('error', '保存に失敗しました。時刻を確認してください');
+    if (res.ok) { setEdit(null); setEditError(null); flash('success', '保存しました'); load(); } else setEditError('保存に失敗しました。時刻を確認してください');
   }
   async function remove(id: string) {
     if (!confirm('この日の記録を削除しますか？')) return;
@@ -77,8 +86,8 @@ export default function AttendancePanel({ userId }: { userId?: string }) {
             </div>
             <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap">
               {(['clock_in', 'break_start', 'break_end', 'clock_out'] as const).map(a => (
-                <button key={a} disabled={busy || !t.allowed.includes(a)} onClick={() => punch(a)}
-                  className={`rounded-xl px-5 py-4 text-base sm:py-3 sm:text-sm font-semibold disabled:opacity-30 ${a === 'clock_in' ? 'bg-blue-600 text-white' : a === 'clock_out' ? 'bg-gray-800 text-white' : 'border border-gray-300 text-gray-700 bg-white'}`}>
+                <button key={a} type="button" disabled={busy || !t.allowed.includes(a)} onClick={() => punch(a)}
+                  className={`rounded-xl px-5 py-4 text-base sm:py-3 sm:text-sm font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:opacity-30 ${a === 'clock_in' ? 'bg-blue-600 text-white' : a === 'clock_out' ? 'bg-gray-800 text-white' : 'border border-gray-300 text-gray-700 bg-white'}`}>
                   {PUNCH_LABEL[a]}
                 </button>
               ))}
@@ -91,60 +100,80 @@ export default function AttendancePanel({ userId }: { userId?: string }) {
         {month && <MonthNav month={month} onChange={setMonth} />}
         {userId && data && <span className="text-sm text-gray-600">{data.user.name} さんの勤怠</span>}
         <div className="flex-1" />
-        {userId && month && <button className={btn} onClick={() => setEdit({ work_date: `${month}-01`, in: '', out: '', brk: '60', note: '' })}>＋ 日を追加・修正</button>}
+        {userId && month && <button type="button" className={btn} onClick={() => { setEditError(null); setEdit({ work_date: `${month}-01`, in: '', out: '', brk: '60', note: '' }); }}>＋ 日を追加・修正</button>}
       </div>
       <Notice msg={msg} />
 
-      {!data && <PanelSkeleton />}
-      {data && (
+      {loadError ? <LoadError message={loadError} onRetry={load} /> : !data ? <PanelSkeleton /> : (
         <>
           <div className="tab-fade grid grid-cols-3 gap-3">
             <Stat label="出勤日数" value={`${data.summary.days}日`} />
             <Stat label="総労働時間" value={fmtMin(data.summary.workedMinutes)} />
             <Stat label="残業時間" value={fmtMin(data.summary.overtimeMinutes)} sub={`所定 ${fmtMin(data.settings.daily_minutes)}/日 超過分`} />
           </div>
-          <div className="rounded-xl border border-gray-200 bg-white overflow-x-auto">
-            <table className="w-full text-sm whitespace-nowrap">
-              <thead className="bg-gray-50 text-xs text-gray-500">
+          <div className="rounded-xl border border-gray-200 bg-white overflow-hidden md:overflow-x-auto">
+            <table className="block w-full text-sm md:table">
+              <thead className="hidden bg-gray-50 text-xs text-gray-500 md:table-header-group">
                 <tr><th className="px-3 py-2 text-left">日付</th><th className="px-3 py-2 text-right">出勤</th><th className="px-3 py-2 text-right">退勤</th><th className="px-3 py-2 text-right">休憩</th><th className="px-3 py-2 text-right">実働</th><th className="px-3 py-2 text-left">備考</th>{userId && <th />}</tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
-                {data.records.length === 0 && <tr><td colSpan={7} className="px-3 py-6 text-center text-gray-400">この月の記録はありません</td></tr>}
-                {data.records.map(r => (
-                  <tr key={r.id}>
-                    <td className="px-3 py-2 whitespace-nowrap">{dateLabel(r.work_date)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmtTime(r.clock_in_at)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.clock_in_at && !r.clock_out_at ? <span className="text-emerald-600">勤務中</span> : fmtTime(r.clock_out_at)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.break_minutes ? `${r.break_minutes}分` : '–'}</td>
-                    <td className="px-3 py-2 text-right tabular-nums font-medium">{fmtMin(r.worked_minutes)}</td>
-                    <td className="px-3 py-2 text-xs text-gray-500 whitespace-normal min-w-32">{r.edited && <span className="mr-1 rounded-sm bg-amber-50 px-1 text-amber-700">修正済</span>}{r.note}</td>
+              <tbody className="block divide-y divide-gray-100 md:table-row-group">
+                {data.records.length === 0 && <tr className="block md:table-row"><td colSpan={userId ? 7 : 6} className="block px-3 py-8 text-center text-gray-500 md:table-cell">この月の記録はありません</td></tr>}
+                {data.records.map(r => {
+                  const inProgress = !!r.clock_in_at && !r.clock_out_at;
+                  const hasNote = r.edited || !!r.note;
+                  return (
+                  <tr key={r.id} className="grid grid-cols-12 items-center gap-x-3 gap-y-1 px-3 py-3 md:table-row md:p-0">
+                    <td className="col-span-8 col-start-1 row-start-1 text-sm font-semibold text-gray-900 md:table-cell md:px-3 md:py-2 md:font-normal md:whitespace-nowrap">{dateLabel(r.work_date)}</td>
+                    <td className="col-span-4 col-start-1 row-start-2 md:table-cell md:px-3 md:py-2 md:text-right md:whitespace-nowrap">
+                      <span className="block text-[11px] leading-tight text-gray-500 md:hidden">出勤</span>
+                      <span className="tabular-nums">{fmtTime(r.clock_in_at)}</span>
+                    </td>
+                    <td className="col-span-4 col-start-5 row-start-2 text-right md:table-cell md:px-3 md:py-2 md:text-right md:whitespace-nowrap">
+                      <span className="block text-[11px] leading-tight text-gray-500 md:hidden">退勤</span>
+                      {inProgress ? <span className="text-emerald-600">勤務中</span> : <span className="tabular-nums">{fmtTime(r.clock_out_at)}</span>}
+                    </td>
+                    <td className="col-span-4 col-start-9 row-start-2 text-right md:table-cell md:px-3 md:py-2 md:text-right md:whitespace-nowrap">
+                      <span className="block text-[11px] leading-tight text-gray-500 md:hidden">休憩</span>
+                      <span className="tabular-nums">{r.break_minutes ? `${r.break_minutes}分` : '–'}</span>
+                    </td>
+                    <td className="col-span-4 col-start-9 row-start-1 text-right md:table-cell md:px-3 md:py-2 md:text-right md:whitespace-nowrap">
+                      <span className="block text-[11px] leading-tight text-gray-500 md:hidden">実働</span>
+                      <span className="text-base font-bold tabular-nums md:text-sm md:font-medium">{fmtMin(r.worked_minutes)}</span>
+                    </td>
+                    <td className={`${hasNote ? 'col-span-12 col-start-1 row-start-3' : 'hidden md:table-cell'} px-0 text-xs text-gray-500 md:table-cell md:px-3 md:py-2 md:text-sm md:whitespace-normal md:min-w-32 md:break-words`}>
+                      {r.edited && <span className="mr-1 inline-block rounded-sm bg-amber-50 px-1 text-amber-700">修正済</span>}
+                      <span className="wrap-break-word">{r.note}</span>
+                    </td>
                     {userId && (
-                      <td className="px-3 py-2 whitespace-nowrap text-right text-xs">
-                        <button className="text-blue-600 hover:underline mr-2" onClick={() => setEdit({ id: r.id, work_date: r.work_date, in: toJstInput(r.clock_in_at), out: toJstInput(r.clock_out_at), brk: String(r.break_minutes), note: r.note || '' })}>修正</button>
-                        <button className="text-red-600 hover:underline" onClick={() => remove(r.id)}>削除</button>
+                      <td className="col-span-12 col-start-1 row-start-4 flex justify-end gap-1 md:table-cell md:px-3 md:py-2 md:text-right md:whitespace-nowrap">
+                        <button type="button" className={`${textAction} text-blue-600`} onClick={() => { setEditError(null); setEdit({ id: r.id, work_date: r.work_date, in: toJstInput(r.clock_in_at), out: toJstInput(r.clock_out_at), brk: String(r.break_minutes), note: r.note || '' }); }}>修正</button>
+                        <button type="button" className={`${textAction} text-red-600`} onClick={() => remove(r.id)}>削除</button>
                       </td>
                     )}
                   </tr>
-                ))}
+                )})}
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-gray-400">休憩を打刻しなかった6時間以上の勤務は、自動で{data.settings.auto_break_minutes}分の休憩を差し引いて表示します（管理者が設定できます）。</p>
+          <p className="text-xs text-gray-500">休憩を打刻しなかった6時間以上の勤務は、自動で{data.settings.auto_break_minutes}分の休憩を差し引いて表示します（管理者が設定できます）。</p>
         </>
       )}
 
       {edit && (
         <Modal title="勤怠の追加・修正" onClose={() => setEdit(null)}>
           <div className="space-y-3">
-            <div><label className="text-xs text-gray-600">日付</label><input type="date" className={inp} value={edit.work_date} disabled={!!edit.id} onChange={e => setEdit({ ...edit, work_date: e.target.value })} /></div>
+            <div><label className="text-xs text-gray-600" htmlFor="att-date">日付</label><input id="att-date" type="date" className={inp} value={edit.work_date} disabled={!!edit.id} onChange={e => setEdit({ ...edit, work_date: e.target.value })} /></div>
             <div className="grid grid-cols-2 gap-2">
-              <div><label className="text-xs text-gray-600">出勤</label><input type="datetime-local" className={inp} value={edit.in} onChange={e => setEdit({ ...edit, in: e.target.value })} /></div>
-              <div><label className="text-xs text-gray-600">退勤</label><input type="datetime-local" className={inp} value={edit.out} onChange={e => setEdit({ ...edit, out: e.target.value })} /></div>
+              <div><label className="text-xs text-gray-600" htmlFor="att-in">出勤</label><input id="att-in" type="datetime-local" className={inp} value={edit.in} onChange={e => setEdit({ ...edit, in: e.target.value })} /></div>
+              <div><label className="text-xs text-gray-600" htmlFor="att-out">退勤</label><input id="att-out" type="datetime-local" className={inp} value={edit.out} onChange={e => setEdit({ ...edit, out: e.target.value })} /></div>
             </div>
-            <div><label className="text-xs text-gray-600">休憩（分）</label><input type="number" min={0} className={inp} value={edit.brk} onChange={e => setEdit({ ...edit, brk: e.target.value })} /></div>
-            <div><label className="text-xs text-gray-600">備考（修正理由など）</label><input className={inp} value={edit.note} onChange={e => setEdit({ ...edit, note: e.target.value })} /></div>
+            <div><label className="text-xs text-gray-600" htmlFor="att-break">休憩（分）</label><input id="att-break" type="number" min={0} className={inp} value={edit.brk} onChange={e => setEdit({ ...edit, brk: e.target.value })} /></div>
+            <div><label className="text-xs text-gray-600" htmlFor="att-note">備考（修正理由など）</label><input id="att-note" className={inp} value={edit.note} onChange={e => setEdit({ ...edit, note: e.target.value })} /></div>
           </div>
-          <div className="flex justify-end gap-2 pt-4"><button className={btn} onClick={() => setEdit(null)}>閉じる</button><button className={btnPrimary} onClick={saveEdit}>保存</button></div>
+          <div className={modalFooter}>
+            {editError && <p role="alert" className="w-full rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{editError}</p>}
+            <button type="button" className={btn} onClick={() => setEdit(null)}>閉じる</button><button type="button" className={btnPrimary} onClick={saveEdit}>保存</button>
+          </div>
         </Modal>
       )}
     </div>

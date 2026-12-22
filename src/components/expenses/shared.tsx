@@ -23,7 +23,7 @@ export const CATEGORIES = ['交通費', '自家用車', '出張・宿泊費', '�
 export const STATUS_LABEL = { pending: '承認待ち', approved: '承認済', rejected: '却下', paid: '返金済' } as const;
 const STATUS_STYLE = {
   pending: 'bg-amber-100 text-amber-700', approved: 'bg-blue-100 text-blue-700',
-  rejected: 'bg-red-100 text-red-600', paid: 'bg-emerald-100 text-emerald-700',
+  rejected: 'bg-red-100 text-red-700', paid: 'bg-emerald-100 text-emerald-700',
 } as const;
 
 export function StatusBadge({ c }: { c: Claim }) {
@@ -31,20 +31,20 @@ export function StatusBadge({ c }: { c: Claim }) {
   const owed = c.status === 'approved' && c.payment_method === 'personal';
   const label = owed ? (c.payslip ? '給与に合算済' : '返金待ち') : STATUS_LABEL[c.status];
   const style = owed && c.payslip ? 'bg-violet-100 text-violet-700' : STATUS_STYLE[c.status];
-  return <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${style}`}>{label}</span>;
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${style}`}>{label}</span>;
 }
 
 export function PaymentBadge({ m }: { m: Claim['payment_method'] }) {
-  return <span className={`rounded-sm px-1.5 py-0.5 text-[11px] ${m === 'personal' ? 'bg-violet-50 text-violet-700' : 'bg-gray-100 text-gray-600'}`}>{m === 'personal' ? '立替' : '会社負担'}</span>;
+  return <span className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] ${m === 'personal' ? 'bg-violet-50 text-violet-700' : 'bg-gray-100 text-gray-600'}`}>{m === 'personal' ? '立替' : '会社負担'}</span>;
 }
 
 export function ReceiptLinks({ receipts }: { receipts: Receipt[] }) {
-  if (receipts.length === 0) return <span className="text-xs text-gray-400">領収書なし</span>;
+  if (receipts.length === 0) return <span className="text-xs text-gray-500">領収書なし</span>;
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1.5">
       {receipts.map(r => (
-        <a key={r.id} href={`/api/expenses/receipts/${r.id}`} className="rounded-lg border border-gray-200 px-2 py-1 text-xs text-blue-600 hover:bg-blue-50" target="_blank" rel="noopener noreferrer" title="新しいタブで開きます">
-          📎 {r.filename.length > 24 ? `${r.filename.slice(0, 21)}…` : r.filename}
+        <a key={r.id} href={`/api/expenses/receipts/${r.id}`} className="inline-flex min-h-10 max-w-full items-center rounded-lg border border-gray-200 px-2.5 text-xs text-blue-600 hover:bg-blue-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500" target="_blank" rel="noopener noreferrer" title={`${r.filename}（新しいタブで開きます）`}>
+          <span className="truncate">📎 {r.filename.length > 24 ? `${r.filename.slice(0, 21)}…` : r.filename}</span>
         </a>
       ))}
     </div>
@@ -60,13 +60,13 @@ export function ClaimDetail({ c }: { c: Claim }) {
         <div className="rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900 space-y-0.5">
           <p>🚆 公共交通機関: {c.transit.from ?? '—'} → {c.transit.to ?? '—'}</p>
           {c.transit.summary && <p className="text-emerald-800 wrap-break-word">{c.transit.summary}</p>}
-          {c.transit.yahoo_url && <p className="text-emerald-700">経路を確かめる: <a href={c.transit.yahoo_url} target="_blank" rel="noreferrer" className="underline">Yahoo!乗換案内</a> ・ <a href={c.transit.google_url!} target="_blank" rel="noreferrer" className="underline">Googleマップ</a></p>}
+          {c.transit.yahoo_url && <p className="text-emerald-700">経路を確かめる: <a href={c.transit.yahoo_url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center underline">Yahoo!乗換案内</a> ・ <a href={c.transit.google_url!} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center underline">Googleマップ</a></p>}
         </div>
       )}
       {c.mileage && (
         <div className="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 space-y-0.5">
           <p>🚗 自家用車: {c.mileage.from_home ? '自宅' : c.mileage.origin} → {c.mileage.destination}（往復 {c.mileage.round_trip_km} km × {c.mileage.rate_per_km}円）</p>
-          <p className="text-sky-700">{c.mileage.source === 'google' ? 'Googleマップの最適ルートで計算' : c.mileage.source === 'osm' ? 'OpenStreetMapの道路データで計算' : '本人が入力した距離（経路は未確認）'} ・ <a href={c.mileage.map_url} target="_blank" rel="noreferrer" className="underline">地図でルートを見る</a></p>
+          <p className="text-sky-700">{c.mileage.source === 'google' ? 'Googleマップの最適ルートで計算' : c.mileage.source === 'osm' ? 'OpenStreetMapの道路データで計算' : '本人が入力した距離（経路は未確認）'} ・ <a href={c.mileage.map_url} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center underline">地図でルートを見る</a></p>
         </div>
       )}
       {c.description && <p className="whitespace-pre-wrap wrap-break-word text-gray-700">{c.description}</p>}
@@ -110,7 +110,7 @@ export function ClaimHeader({ c, showUser }: { c: Claim; showUser?: boolean }) {
         <div className="mt-0.5 text-sm font-medium text-gray-900 wrap-break-word">{c.title}</div>
       </div>
       <StatusBadge c={c} />
-      <div className="text-right text-base font-bold tabular-nums">{yen(c.amount)}</div>
+      <div className="shrink-0 text-right text-base font-bold tabular-nums">{yen(c.amount)}</div>
     </div>
   );
 }

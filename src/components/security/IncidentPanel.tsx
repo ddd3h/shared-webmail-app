@@ -182,7 +182,7 @@ export default function IncidentPanel() {
     }
   }
 
-  if (loading && !config) return <p className="text-sm text-gray-400">読み込み中…</p>;
+  if (loading && !config) return <p className="text-sm text-gray-500">読み込み中…</p>;
   if (loadError && !config) return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{loadError}</p>;
 
   return (
@@ -265,27 +265,27 @@ export default function IncidentPanel() {
         {msg && <p className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`} role="status">{msg.text}</p>}
 
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <button type="button" onClick={testMail} disabled={testing || mustRelogin || lockedOut} className="btn btn-secondary btn-sm">{testing ? '送信中…' : 'テストメールを送信'}</button>
-          <button type="button" onClick={submit} disabled={submitting || mustRelogin || lockedOut} className="btn btn-danger btn-sm">{submitting ? '送信中…' : '記録して通知'}</button>
+          <button type="button" onClick={testMail} disabled={testing || mustRelogin || lockedOut} className="btn btn-secondary">{testing ? '送信中…' : 'テストメールを送信'}</button>
+          <button type="button" onClick={submit} disabled={submitting || mustRelogin || lockedOut} className="btn btn-danger">{submitting ? '送信中…' : '記録して通知'}</button>
         </div>
       </FoldCard>
 
       {result && <ResultCard result={result} />}
 
       <FoldCard title="最近のインシデント報告" label="最近のインシデント報告" badge={`${recent.length}件`} bodyClass="space-y-2">
-        {recent.length === 0 ? <p className="text-sm text-gray-400">まだありません</p> : (
+        {recent.length === 0 ? <p className="text-sm text-gray-500">まだありません</p> : (
           <ul className="divide-y divide-gray-100">
             {recent.map(r => (
               <li key={r.id} className="py-3 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-sm bg-red-100 px-1.5 py-0.5 text-[11px] font-medium text-red-700">{r.type_label}</span>
-                  <span className="text-xs text-gray-400">{when(r.at)}</span>
-                  <span className={`ml-auto text-xs ${r.mail_sent === false ? 'text-red-600' : 'text-gray-400'}`}>
+                  <span className="text-xs text-gray-500">{when(r.at)}</span>
+                  <span className={`ml-auto text-xs ${r.mail_sent === false ? 'text-red-600' : 'text-gray-500'}`}>
                     {r.mail_sent === true ? 'メール送信済み' : r.mail_sent === false ? 'メール未送信' : 'メール状態不明'}
                   </span>
                 </div>
                 <p className="mt-1 whitespace-pre-wrap text-gray-800">{r.summary || '（概要なし）'}</p>
-                <p className="mt-0.5 text-xs text-gray-400">
+                <p className="mt-0.5 text-xs text-gray-500">
                   {r.actor ?? '—'}
                   {r.sessions_ended !== null
                     ? ` / 全端末ログアウト セッション${r.sessions_ended}件${r.api_tokens_revoked !== null ? `・APIトークン${r.api_tokens_revoked}件` : ''}${r.remember_keys_cleared !== null ? `・端末${r.remember_keys_cleared}件` : ''}`

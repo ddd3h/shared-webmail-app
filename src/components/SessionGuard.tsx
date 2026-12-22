@@ -27,8 +27,6 @@ function appApiPath(input: RequestInfo | URL): string | null {
   } catch { return null; }
 }
 
-const inp = 'w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500';
-
 export default function SessionGuard() {
   const [asking, setAsking] = useState(false);
   const waiting = useRef<((ok: boolean) => void)[]>([]);
@@ -108,12 +106,12 @@ function ProofDialog({ onDone }: { onDone: (ok: boolean) => void }) {
     <Modal title="パスワードの確認" onClose={() => onDone(false)}>
       <form onSubmit={submit} className="space-y-3">
         <p className="text-sm text-gray-600">影響の大きい操作です。安全のため、パスワードをもう一度入れてください。確認できると、続きの操作がそのまま実行されます。</p>
-        <input className={inp} type="password" autoComplete="current-password" autoFocus aria-label="パスワード" placeholder="パスワード" value={password} onChange={e => setPassword(e.target.value)} />
-        {needCode && <input className={inp} inputMode="numeric" autoComplete="one-time-code" aria-label="認証コード" placeholder="認証コード（6桁）" value={code} onChange={e => setCode(e.target.value)} />}
+        <input className="input" type="password" autoComplete="current-password" autoFocus aria-label="パスワード" placeholder="パスワード" value={password} onChange={e => setPassword(e.target.value)} />
+        {needCode && <input className="input" inputMode="numeric" autoComplete="one-time-code" aria-label="認証コード" placeholder="認証コード（6桁）" value={code} onChange={e => setCode(e.target.value)} />}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
-          <button type="button" onClick={() => onDone(false)} className="rounded-lg border border-gray-300 px-3 py-2 text-sm">やめる</button>
-          <button type="submit" disabled={busy || !password} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50">確認する</button>
+          <button type="button" onClick={() => onDone(false)} className="btn btn-secondary">やめる</button>
+          <button type="submit" disabled={busy || !password} className="btn btn-primary">確認する</button>
         </div>
       </form>
     </Modal>

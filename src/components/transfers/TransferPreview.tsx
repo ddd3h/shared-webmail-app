@@ -29,10 +29,12 @@ function TransferRow({ t }: { t: TransferSummary }) {
  * `all`: list every transfer from the start (the breakdown of a file already made).
  */
 export default function TransferPreview({ data, all = false }: { data: PreviewData; all?: boolean }) {
-  const [open, setOpen] = useState(all);
   const merged = data.transfers.filter(t => t.items.length > 1);
+  // Show every transfer straight away when there is nothing merged; only collapse single transfers behind the toggle when merged ones exist.
+  const [open, setOpen] = useState(all);
+  const showAll = open || merged.length === 0;
   const saved = data.source_count != null ? data.source_count - data.count : 0;
-  const shown = open ? data.transfers : merged;
+  const shown = showAll ? data.transfers : merged;
   return (
     <div className="space-y-2" data-testid="transfer-preview">
       <p className="text-sm text-gray-700" data-testid="transfer-preview-count">
@@ -41,10 +43,10 @@ export default function TransferPreview({ data, all = false }: { data: PreviewDa
           : <>振込 <b>{data.count}件</b>。</>}
         合計 <b className="tabular-nums">{yen(data.total)}</b>
       </p>
-      {merged.length > 0 && !open && <p className="text-xs text-gray-500">同じ口座にまとめて振り込む人（{merged.length}人）:</p>}
+      {merged.length > 0 && !showAll && <p className="text-xs text-gray-500">同じ口座にまとめて振り込む人（{merged.length}人）:</p>}
       {shown.length > 0 && <ul className="max-h-72 space-y-1.5 overflow-y-auto">{shown.map((t, i) => <TransferRow key={i} t={t} />)}</ul>}
-      {!all && data.transfers.length > merged.length && (
-        <button type="button" className="text-xs text-blue-600 hover:underline" onClick={() => setOpen(o => !o)}>
+      {!all && merged.length > 0 && data.transfers.length > merged.length && (
+        <button type="button" className="inline-flex min-h-10 items-center text-xs text-blue-600 hover:underline md:min-h-0" onClick={() => setOpen(o => !o)}>
           {open ? 'まとめた振込だけを見る' : `すべての振込を見る（${data.transfers.length}件）`}
         </button>
       )}

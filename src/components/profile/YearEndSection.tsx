@@ -22,7 +22,7 @@ function Yen({ id, label, value, onChange, help }: { id: string; label: string; 
           onChange={e => { const t = e.target.value.replace(/[^\d]/g, '').slice(0, 9); onChange(t === '' ? null : Number(t)); }} />
         <span className="shrink-0 text-xs text-gray-500">円</span>
       </div>
-      {help && <p className="mt-0.5 text-xs text-gray-400">{help}</p>}
+      {help && <p className="mt-0.5 text-xs text-gray-500">{help}</p>}
     </div>
   );
 }
@@ -38,8 +38,8 @@ function Pick<T extends string>({ id, label, value, options, labels, onChange }:
 
 function Check({ id, label, checked, onChange }: { id: string; label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label htmlFor={id} className="flex items-center gap-2 text-sm text-gray-700">
-      <input id={id} type="checkbox" className="h-4 w-4 rounded border-gray-300" checked={checked} onChange={e => onChange(e.target.checked)} />{label}
+    <label htmlFor={id} className="flex min-h-10 cursor-pointer items-center gap-2.5 text-sm text-gray-700 md:min-h-0">
+      <input id={id} type="checkbox" className="h-4 w-4 shrink-0 rounded border-gray-300" checked={checked} onChange={e => onChange(e.target.checked)} />{label}
     </label>
   );
 }
@@ -73,7 +73,7 @@ function PersonFields({ p, set, id, hint }: { p: Person; set: (p: Person) => voi
 // 年末調整 (year-end tax adjustment) as the person enters it in the profile: spouse, dependants, deductions, a previous job.
 // Saved as a draft; "提出する" hands it to 経理・人事, who check it (組織 > 年末調整). The My Number is not asked for here.
 export default function YearEndSection() {
-  const [st, setSt] = useState<Loaded | null | false>(null); // false = not adjusted here
+  const [st, setSt] = useState<Loaded | null | false | 'error'>(null); // false = not adjusted here, 'error' = could not load
   const [year, setYear] = useState<number | null>(null);
   const [d, setD] = useState<YearEndData>(blankYearEnd());
   const [saved, setSaved] = useState('');
@@ -85,16 +85,24 @@ export default function YearEndSection() {
   const load = useCallback(async (y: number | null) => {
     const mine = ++seq.current;
     const res = await fetch(`/api/profile/year-end${y ? `?year=${y}` : ''}`).catch(() => null);
-    const b = res && res.ok ? await res.json() : null;
+    const b = res && res.ok ? await res.json().catch(() => null) : null;
     if (mine !== seq.current) return;
-    if (!b) { setSt(false); return; }
+    if (!b) { setSt('error'); return; }
     if (!b.applicable) { setSt(false); return; }
     setSt(b); setYear(b.year); setD(b.data); setSaved(JSON.stringify(b.data)); setStatus(b.status);
   }, []);
   useEffect(() => { load(null); }, [load]);
 
   if (st === false) return null; // contractors, dispatched workers: not adjusted by this company
-  if (st === null) return <FoldCard id="year-end" title="年末調整" label="年末調整" className="card rounded-2xl p-5"><p className="text-sm text-gray-400">読み込み中…</p></FoldCard>;
+  if (st === null) return <FoldCard id="year-end" title="年末調整" label="年末調整" className="card rounded-2xl p-5"><p className="text-sm text-gray-500">読み込み中…</p></FoldCard>;
+  if (st === 'error') return (
+    <FoldCard id="year-end" title="年末調整" label="年末調整" className="card rounded-2xl p-5">
+      <div className="rounded-xl border border-gray-200 bg-white px-4 py-6 text-center" role="alert">
+        <p className="text-sm text-red-700">年末調整の情報を読み込めませんでした。時間をおいてもう一度お試しください。</p>
+        <button type="button" onClick={() => { setSt(null); void load(null); }} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10 max-md:h-10">再読み込み</button>
+      </div>
+    </FoldCard>
+  );
 
   const dirty = JSON.stringify(d) !== saved;
   const setDep = (i: number, p: Dependent) => setD({ ...d, dependents: d.dependents.map((x, j) => (j === i ? p : x)) });
@@ -132,7 +140,7 @@ export default function YearEndSection() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
           <label className="text-sm text-gray-700" htmlFor="year-end-year">対象の年</label>
-          <select id="year-end-year" className="rounded-lg border border-gray-300 px-3 py-2 text-sm" value={year ?? ''} disabled={busy}
+          <select id="year-end-year" className="min-h-10 rounded-lg border border-gray-300 px-3 py-2 text-sm md:min-h-0" value={year ?? ''} disabled={busy}
             onChange={e => { if (!dirty || confirm('保存していない変更は消えます。年を切り替えますか？')) load(Number(e.target.value)); }}>
             {st.years.map(y => <option key={y} value={y}>{y}年分</option>)}
           </select>
@@ -156,17 +164,17 @@ export default function YearEndSection() {
       </Group>
 
       <Group title={`扶養親族（${d.dependents.length}人）`}>
-        {d.dependents.length === 0 && <p className="text-sm text-gray-400">扶養している家族がいれば追加してください（子・親など）</p>}
+        {d.dependents.length === 0 && <p className="text-sm text-gray-500">扶養している家族がいれば追加してください（子・親など）</p>}
         {d.dependents.map((p, i) => (
           <div key={i} role="group" aria-label={`扶養親族 ${i + 1}`} className="space-y-3 rounded-lg border border-gray-100 bg-gray-50/50 p-3">
             <div className="flex items-end justify-between gap-3">
               <div className="w-40"><Pick id={`ye-dep${i}-rel`} label="続柄" value={p.relation} options={RELATIONS} labels={RELATION_LABEL} onChange={v => setDep(i, { ...p, relation: v })} /></div>
-              <button type="button" className="text-xs text-red-600 hover:underline" onClick={() => setD({ ...d, dependents: d.dependents.filter((_, j) => j !== i) })}>この人を削除</button>
+              <button type="button" className="inline-flex min-h-10 items-center rounded-lg px-2 text-xs text-red-600 transition-colors hover:bg-red-50 md:min-h-0 md:px-0 md:hover:bg-transparent md:hover:underline" onClick={() => setD({ ...d, dependents: d.dependents.filter((_, j) => j !== i) })}>この人を削除</button>
             </div>
             <PersonFields id={`ye-dep${i}`} p={p} set={q => setDep(i, { ...p, ...q })} hint={dependentHint(p, year ?? st.default_year)} />
           </div>
         ))}
-        {d.dependents.length < MAX_DEPENDENTS && <button type="button" className={btn} onClick={() => setD({ ...d, dependents: [...d.dependents, blankDependent()] })}>＋ 扶養親族を追加</button>}
+        {d.dependents.length < MAX_DEPENDENTS && <button type="button" className={`${btn} max-md:min-h-10`} onClick={() => setD({ ...d, dependents: [...d.dependents, blankDependent()] })}>＋ 扶養親族を追加</button>}
       </Group>
 
       <Group title="保険料・ローンなどの控除">
@@ -196,11 +204,11 @@ export default function YearEndSection() {
         <textarea id="ye-note" className={inp} rows={2} maxLength={500} value={d.note} onChange={e => setD({ ...d, note: e.target.value })} />
       </div>
 
-      <p className="text-xs text-gray-400">「目安」は、入力した内容から控除の対象になりそうかを示すものです。最終的な判断は、経理・人事が行います。</p>
+      <p className="text-xs text-gray-500">「目安」は、入力した内容から控除の対象になりそうかを示すものです。最終的な判断は、経理・人事が行います。</p>
       <Notice msg={msg} />
       <div className="flex flex-wrap justify-end gap-2">
-        <button className={btn} disabled={busy || !dirty} onClick={save}>{busy ? '保存中…' : '下書きを保存'}</button>
-        <button className={btnPrimary} disabled={busy || dirty || status !== 'draft'} onClick={submit} title={dirty ? '先に「下書きを保存」を押してください' : undefined}>提出する</button>
+        <button className={`${btn} max-md:min-h-10`} disabled={busy || !dirty} onClick={save}>{busy ? '保存中…' : '下書きを保存'}</button>
+        <button className={`${btnPrimary} max-md:min-h-10`} disabled={busy || dirty || status !== 'draft'} onClick={submit} title={dirty ? '先に「下書きを保存」を押してください' : undefined}>提出する</button>
       </div>
     </FoldCard>
   );

@@ -643,8 +643,8 @@ export default function ComposeForm({
       <span className="flex-1">
         {draft.conflict.updatedByName ? `${draft.conflict.updatedByName}がフィールドを編集しました` : '他のユーザーがフィールドを編集しました'}
       </span>
-      <button type="button" onClick={handleFieldConflictReload} className="font-medium text-amber-700 underline hover:text-amber-900">最新版を読み込む</button>
-      <button type="button" onClick={draft.dismissConflict} className="text-amber-400 hover:text-amber-700">✕</button>
+      <button type="button" onClick={handleFieldConflictReload} className="shrink-0 font-medium text-amber-700 underline hover:text-amber-900 px-1 py-1.5">最新版を読み込む</button>
+      <button type="button" onClick={draft.dismissConflict} aria-label="通知を閉じる" className="shrink-0 inline-flex items-center justify-center w-8 h-8 text-amber-500 hover:text-amber-700 rounded-lg hover:bg-amber-100/60">✕</button>
     </div>
   ) : null;
 
@@ -653,11 +653,12 @@ export default function ComposeForm({
   const fieldsSection = (
     <div className={`${!isModal ? 'border-b border-gray-100 px-4 py-2 space-y-1 text-xs' : 'px-2 sm:px-5 space-y-0'}`}>
       {/* From */}
-      <div className={!isModal ? 'flex items-center gap-2 py-0.5' : 'flex items-center gap-3 border-b border-gray-100 py-2.5'}>
-        <span className={`text-gray-400 shrink-0 ${!isModal ? 'w-7' : 'w-12 text-xs font-medium'}`}>From</span>
+      <div className={!isModal ? 'flex items-center gap-2 py-0.5' : 'flex items-center gap-3 border-b border-gray-100 py-2'}>
+        <span className={`text-gray-500 shrink-0 ${!isModal ? 'w-7' : 'w-12 text-xs font-medium'}`}>From</span>
         {mailboxes.length > 1 ? (
           <select
             value={selectedMailbox}
+            aria-label="送信元メールアカウント"
             onChange={e => {
               const next = e.target.value;
               const nextTeam = mailboxes.find(m => m.id === next)?.type === 'team';
@@ -669,6 +670,7 @@ export default function ComposeForm({
                 if (!nextTeam) setEditorBody(html); // plain editor starts from this
               }
               setSelectedMailbox(next);
+              setError('');
               // keep the saved draft's sender (and, when leaving a shared draft, its body) in step; only when a draft exists
               if (draft.draftId) {
                 const leaving = isTeam && !nextTeam;
@@ -679,34 +681,34 @@ export default function ComposeForm({
                 });
               }
             }}
-            className={!isModal ? 'flex-1 bg-transparent border-0 outline-hidden text-gray-700 cursor-pointer text-xs' : 'select flex-1 text-sm py-1'}
+            className={!isModal ? 'flex-1 min-w-0 bg-transparent border-0 outline-hidden text-gray-700 cursor-pointer text-base min-h-10 py-2 sm:text-xs sm:min-h-0 sm:py-0' : 'flex-1 min-w-0 min-h-10 sm:min-h-0 rounded-lg border border-gray-300 bg-white px-3 py-1.5 sm:py-1 text-base sm:text-sm text-gray-900 cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500'}
           >
             {mailboxes.map(mb => <option key={mb.id} value={mb.id}>{mb.display_name} &lt;{mb.email_address}&gt;</option>)}
           </select>
         ) : (
-          <span className="text-gray-500 truncate flex-1 text-xs">{selectedMb?.email_address || ''}</span>
+          <span className="text-gray-600 truncate flex-1 text-sm sm:text-xs">{selectedMb?.email_address || ''}</span>
         )}
       </div>
 
       {/* To */}
       <div className={!isModal ? 'flex items-start gap-2 py-0.5' : 'flex items-start gap-3 border-b border-gray-100 py-2'}>
-        <span className={`text-gray-400 shrink-0 pt-0.5 ${!isModal ? 'w-7' : 'w-12 text-xs font-medium'}`}>To</span>
+        <span className={`text-gray-500 shrink-0 pt-2.5 sm:pt-0.5 ${!isModal ? 'w-7' : 'w-12 text-xs font-medium'}`}>To</span>
         <div className="flex-1 min-w-0">
           <EmailChipInput
             chips={toChips}
-            onChange={chips => { setToChips(chips); saveDraft({ to: chips }); }}
-            placeholder="宛先アドレス（Enter・Tab・カンマで確定）"
+            onChange={chips => { setToChips(chips); saveDraft({ to: chips }); setError(''); }}
+            placeholder="宛先アドレス（Enterで確定）"
           />
         </div>
         {(!showCc || !showBcc) && (
-          <div className="flex gap-1">
+          <div className="flex shrink-0 gap-0.5 sm:gap-1">
             {!showCc && (
               <button
                 type="button"
                 onClick={() => setShowCc(true)}
                 className={!isModal
-                  ? 'shrink-0 px-1.5 py-0.5 rounded-sm text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors'
-                  : 'text-xs text-blue-600 hover:underline shrink-0 pt-2'}
+                  ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-blue-600 hover:bg-blue-50 transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs sm:font-normal sm:text-gray-500 sm:hover:text-gray-700 sm:hover:bg-gray-100'
+                  : 'text-sm sm:text-xs font-medium text-blue-600 hover:underline shrink-0 inline-flex items-center min-h-10 px-2 -my-2 sm:min-h-0 sm:my-0 sm:px-0 sm:pt-2'}
               >
                 CC
               </button>
@@ -716,8 +718,8 @@ export default function ComposeForm({
                 type="button"
                 onClick={() => setShowBcc(true)}
                 className={!isModal
-                  ? 'shrink-0 px-1.5 py-0.5 rounded-sm text-xs text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors'
-                  : 'text-xs text-blue-600 hover:underline shrink-0 pt-2'}
+                  ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-blue-600 hover:bg-blue-50 transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs sm:font-normal sm:text-gray-500 sm:hover:text-gray-700 sm:hover:bg-gray-100'
+                  : 'text-sm sm:text-xs font-medium text-blue-600 hover:underline shrink-0 inline-flex items-center min-h-10 px-2 -my-2 sm:min-h-0 sm:my-0 sm:px-0 sm:pt-2'}
               >
                 BCC
               </button>
@@ -729,22 +731,24 @@ export default function ComposeForm({
       {/* CC */}
       {showCc && (
         <div className={!isModal ? 'flex items-start gap-2 py-0.5' : 'flex items-start gap-3 border-b border-gray-100 py-2'}>
-          <span className={`text-gray-400 shrink-0 pt-0.5 ${!isModal ? 'w-7' : 'w-12 text-xs font-medium'}`}>CC</span>
+          <span className={`text-gray-500 shrink-0 pt-2.5 sm:pt-0.5 ${!isModal ? 'w-7' : 'w-12 text-xs font-medium'}`}>CC</span>
           <div className="flex-1 min-w-0">
             <EmailChipInput
               chips={ccChips}
-              onChange={chips => { setCcChips(chips); saveDraft({ cc: chips }); }}
-              placeholder="CCアドレス（Enter・Tab・カンマで確定）"
+              onChange={chips => { setCcChips(chips); saveDraft({ cc: chips }); setError(''); }}
+              placeholder="CCアドレス（Enterで確定）"
             />
           </div>
           <button
             type="button"
+            aria-label="CCを削除"
+            title="CCを削除"
             onClick={() => { setShowCc(false); setCcChips([]); }}
             className={!isModal
-              ? 'shrink-0 px-1.5 py-0.5 rounded-sm text-xs text-blue-600 bg-blue-50 transition-colors'
-              : 'text-xs text-gray-400 hover:text-gray-600 shrink-0 pt-2'}
+              ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs'
+              : 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 -my-1 rounded-lg text-base sm:min-w-6 sm:min-h-6 sm:my-1 sm:p-0 sm:text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500'}
           >
-            {!isModal ? 'CC' : '×'}
+            {isModal ? '×' : (<><span className="sm:hidden text-base leading-none">×</span><span className="hidden sm:inline">CC</span></>)}
           </button>
         </div>
       )}
@@ -752,36 +756,38 @@ export default function ComposeForm({
       {/* BCC */}
       {showBcc && (
         <div className={!isModal ? 'flex items-start gap-2 py-0.5' : 'flex items-start gap-3 border-b border-gray-100 py-2'}>
-          <span className={`text-gray-400 shrink-0 pt-0.5 ${!isModal ? 'w-7' : 'w-12 text-xs font-medium'}`}>BCC</span>
+          <span className={`text-gray-500 shrink-0 pt-2.5 sm:pt-0.5 ${!isModal ? 'w-7' : 'w-12 text-xs font-medium'}`}>BCC</span>
           <div className="flex-1 min-w-0">
             <EmailChipInput
               chips={bccChips}
-              onChange={chips => { setBccChips(chips); saveDraft({ bcc: chips }); }}
-              placeholder="BCCアドレス（Enter・Tab・カンマで確定）"
+              onChange={chips => { setBccChips(chips); saveDraft({ bcc: chips }); setError(''); }}
+              placeholder="BCCアドレス（Enterで確定）"
             />
           </div>
           <button
             type="button"
+            aria-label="BCCを削除"
+            title="BCCを削除"
             onClick={() => { setShowBcc(false); setBccChips([]); }}
             className={!isModal
-              ? 'shrink-0 px-1.5 py-0.5 rounded-sm text-xs text-blue-600 bg-blue-50 transition-colors'
-              : 'text-xs text-gray-400 hover:text-gray-600 shrink-0 pt-2'}
+              ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs'
+              : 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 -my-1 rounded-lg text-base sm:min-w-6 sm:min-h-6 sm:my-1 sm:p-0 sm:text-sm text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500'}
           >
-            {!isModal ? 'BCC' : '×'}
+            {isModal ? '×' : (<><span className="sm:hidden text-base leading-none">×</span><span className="hidden sm:inline">BCC</span></>)}
           </button>
         </div>
       )}
 
       {/* Subject (compose + forward) */}
       {mode !== 'reply' && (
-        <div className={!isModal ? 'flex items-center gap-2 py-0.5' : 'flex items-center gap-3 border-b border-gray-100 py-2.5'}>
-          <span className={`text-gray-400 shrink-0 ${!isModal ? 'w-7' : 'w-12 text-xs font-medium'}`}>件名</span>
+        <div className={!isModal ? 'flex items-center gap-2 py-0.5' : 'flex items-center gap-3 border-b border-gray-100 py-2'}>
+          <span className={`text-gray-500 shrink-0 ${!isModal ? 'w-7' : 'w-12 text-xs font-medium'}`}>件名</span>
           <input
             type="text"
-            className="flex-1 text-sm text-gray-900 focus:outline-hidden placeholder-gray-400 bg-transparent"
+            className="flex-1 min-w-0 min-h-10 sm:min-h-0 text-base sm:text-sm text-gray-900 focus:outline-hidden placeholder-gray-400 bg-transparent py-1"
             placeholder="件名を入力"
             value={subject}
-            onChange={e => { setSubject(e.target.value); saveDraft({ subject: e.target.value }); }}
+            onChange={e => { setSubject(e.target.value); saveDraft({ subject: e.target.value }); setError(''); }}
           />
         </div>
       )}
@@ -827,6 +833,7 @@ export default function ComposeForm({
         initialHTML={editorBody}
         onInput={() => {
           richContentRef.current = editorRef.current?.getHTML() || richContentRef.current;
+          setError('');
           saveDraft();
         }}
         ydoc={ydoc ?? undefined}
@@ -847,8 +854,8 @@ export default function ComposeForm({
     <div className={`border-t border-dashed border-gray-200 pt-2 pb-2 ${px} mx-0`}>
       <div className="flex items-start justify-between gap-2">
         {sigVisible && signature
-          ? <p className="text-sm text-gray-900 whitespace-pre-wrap flex-1">{'\n'}{signature}</p>
-          : <span className="flex-1 text-xs text-gray-300 self-center">署名なし</span>}
+          ? <p className="text-sm text-gray-900 whitespace-pre-wrap break-words flex-1">{'\n'}{signature}</p>
+          : <span className="flex-1 text-xs text-gray-500 self-center">署名なし</span>}
         <div className="relative shrink-0" ref={sigPickerRef}>
           <button
             type="button"
@@ -860,23 +867,24 @@ export default function ComposeForm({
               }
             }}
             title="署名を選択"
-            className={`p-1 rounded-sm transition-colors ${(sigVisible && signature) ? 'text-blue-500 hover:text-blue-700' : 'text-gray-300 hover:text-gray-500'}`}
+            aria-label="署名を選択"
+            className={`inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1 rounded-lg transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 ${(sigVisible && signature) ? 'text-blue-600 hover:text-blue-800 hover:bg-blue-50' : 'text-gray-400 hover:text-gray-600 hover:bg-gray-100'}`}
           >
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
             </svg>
           </button>
           {showSigPicker && (
-            <div className="absolute right-0 bottom-full mb-1 z-50 bg-white border border-gray-200 rounded-lg shadow-lg py-1 min-w-[140px]">
+            <div className="absolute right-0 bottom-full mb-1 z-50 bg-white border border-gray-200 rounded-lg shadow-lg py-1 min-w-[160px]">
               {replyUsers.map(u => (
                 <button
                   key={u.id}
                   type="button"
                   onClick={() => { syncSignature(u.signature, true); setShowSigPicker(false); }}
-                  className={`w-full text-left px-3 py-1.5 text-sm hover:bg-gray-50 flex items-center gap-2 ${selectedSigUser?.id === u.id && sigVisible ? 'text-blue-700 font-medium' : 'text-gray-700'}`}
+                  className={`w-full text-left px-3 py-2.5 sm:py-1.5 min-h-10 sm:min-h-0 text-sm hover:bg-gray-50 flex items-center gap-2 ${selectedSigUser?.id === u.id && sigVisible ? 'text-blue-700 font-medium' : 'text-gray-700'}`}
                 >
                   {selectedSigUser?.id === u.id && sigVisible && (
-                    <svg className="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
+                    <svg className="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
                   )}
                   <span className={selectedSigUser?.id === u.id && sigVisible ? '' : 'ml-5'}>{u.name}</span>
                 </button>
@@ -885,10 +893,10 @@ export default function ComposeForm({
                 <button
                   type="button"
                   onClick={() => { syncSignature(null, false); setShowSigPicker(false); }}
-                  className={`w-full text-left px-3 py-1.5 text-sm hover:bg-gray-50 flex items-center gap-2 ${!sigVisible ? 'text-blue-700 font-medium' : 'text-gray-500'}`}
+                  className={`w-full text-left px-3 py-2.5 sm:py-1.5 min-h-10 sm:min-h-0 text-sm hover:bg-gray-50 flex items-center gap-2 ${!sigVisible ? 'text-blue-700 font-medium' : 'text-gray-500'}`}
                 >
                   {!sigVisible && (
-                    <svg className="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
+                    <svg className="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
                   )}
                   <span className={!sigVisible ? '' : 'ml-5'}>署名なし</span>
                 </button>
@@ -905,14 +913,14 @@ export default function ComposeForm({
       <button
         type="button"
         onClick={() => setShowQuote(v => !v)}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs text-gray-500 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors"
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 min-h-10 sm:min-h-0 text-xs text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-md transition-colors"
       >
         <span className="tracking-widest leading-none">···</span>
         {showQuote ? '引用を閉じる' : '前のメールを表示'}
       </button>
       {showQuote && (
         <div className="mt-2 border-l-2 border-gray-200 pl-3">
-          <p className="text-xs text-gray-400 mb-1">{quote.header}</p>
+          <p className="text-xs text-gray-500 mb-1">{quote.header}</p>
           <div className="prose prose-sm max-w-none text-gray-500 overflow-x-auto text-xs" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(quote.html) }} />
         </div>
       )}
@@ -935,7 +943,7 @@ export default function ComposeForm({
               >
                 {a.filename}
               </a>
-              <button type="button" onClick={() => void removeAttachment(a.id)} className="text-gray-400 hover:text-red-500 ml-0.5">×</button>
+              <button type="button" onClick={() => void removeAttachment(a.id)} aria-label={`${a.filename} を削除`} title="削除" className="inline-flex items-center justify-center w-7 h-7 -mr-1.5 rounded-full text-gray-500 hover:text-red-600 hover:bg-red-50 ml-0.5">×</button>
             </span>
           ))}
           {uploading && (
@@ -946,7 +954,7 @@ export default function ComposeForm({
           )}
         </div>
       )}
-      {attachError && <p className="text-xs text-red-600">{attachError}</p>}
+      {attachError && <p role="alert" className="text-xs text-red-600">{attachError}</p>}
     </div>
   ) : null;
 
@@ -959,21 +967,24 @@ export default function ComposeForm({
       type="button"
       onClick={handleAI}
       disabled={aiLoading}
-      className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+      title="AIで本文を作成"
+      className="inline-flex items-center gap-1 px-2.5 min-h-10 sm:min-h-0 sm:px-2 sm:py-1.5 rounded-lg text-xs font-medium border border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-purple-400 focus-visible:ring-offset-1"
     >
       {aiLoading
-        ? <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" /></svg>
-        : <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" /></svg>}
+        ? <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" /></svg>
+        : <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" /></svg>}
       {aiLoading ? '生成中…' : 'AI'}
     </button>
   );
 
   const cancelBtn = (
     <button
+      type="button"
+      aria-label="キャンセル"
       onClick={onCancel}
-      className={`inline-flex items-center justify-center rounded-lg text-xs font-medium text-gray-600 bg-white border border-gray-200 hover:bg-gray-100 transition-colors ${!isModal ? 'p-1.5 md:px-3 md:py-1.5' : 'p-1.5 sm:px-3 sm:py-1.5'}`}
+      className={`inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 rounded-lg text-xs font-medium text-gray-600 bg-white border border-gray-200 hover:bg-gray-100 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-gray-400 focus-visible:ring-offset-1 ${!isModal ? 'p-2.5 md:px-3 md:py-1.5' : 'p-2.5 sm:px-3 sm:py-1.5'}`}
     >
-      <svg className={`w-4 h-4 ${!isModal ? 'md:hidden' : 'sm:hidden'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className={`w-4 h-4 ${!isModal ? 'md:hidden' : 'sm:hidden'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
       </svg>
       <span className={!isModal ? 'hidden md:inline' : 'hidden sm:inline'}>キャンセル</span>
@@ -981,8 +992,8 @@ export default function ComposeForm({
   );
 
   const sendBtn = (
-    <button onClick={triggerSend} disabled={sending || scheduling} className="btn btn-primary btn-sm gap-1">
-      <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <button onClick={triggerSend} disabled={sending || scheduling} className="btn btn-primary gap-1 min-h-10 sm:min-h-9 px-4">
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
       </svg>
       {scheduling ? '予約中…' : sending ? '送信中…' : scheduledAtInput ? '予約送信' : mode === 'forward' ? '転送する' : '送信'}
@@ -994,11 +1005,12 @@ export default function ComposeForm({
       type="button"
       onClick={() => setShowSchedulePicker(true)}
       title="送信日時を指定"
-      className={`inline-flex items-center justify-center p-1.5 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+      aria-label="送信日時を指定"
+      className={`inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:px-3 sm:py-1.5 rounded-lg text-xs font-medium border transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${
         scheduledAtInput ? 'text-blue-700 bg-blue-50 border-blue-200' : 'text-gray-600 bg-white border-gray-200 hover:bg-gray-100'
       }`}
     >
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
       </svg>
     </button>
@@ -1021,12 +1033,13 @@ export default function ComposeForm({
   );
 
   const fileInput = (
-    <label className={`cursor-pointer flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 p-1.5 rounded-lg hover:bg-gray-200 transition-colors ${isModal ? 'border border-gray-200 bg-white' : ''}`} title="ファイル添付">
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <label className={`cursor-pointer inline-flex items-center justify-center gap-1 text-xs font-medium text-gray-600 hover:text-gray-800 min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1.5 rounded-lg hover:bg-gray-200 transition-colors focus-within:ring-2 focus-within:ring-blue-500 focus-within:ring-offset-1 ${isModal ? 'border border-gray-200 bg-white' : ''}`} title="ファイル添付">
+      <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
       </svg>
-      <span className={!isModal ? 'hidden md:inline' : 'hidden sm:inline'}>ファイル添付</span>
-      <input type="file" multiple className="sr-only" onChange={e => {
+      <span className="sm:hidden">添付</span>
+      <span className="hidden sm:inline">ファイル添付</span>
+      <input type="file" multiple aria-label="ファイルを添付" className="sr-only" onChange={e => {
         if (!e.target.files) return;
         void addFiles(Array.from(e.target.files));
         e.target.value = '';
@@ -1084,8 +1097,8 @@ export default function ComposeForm({
   }
 
   const minimizeBtn = !isInline ? (
-    <button onClick={() => setMinimized(true)} className="p-1.5 rounded-sm text-gray-300 hover:text-white hover:bg-gray-700 transition-colors" title="最小化">
-      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" /></svg>
+    <button onClick={() => setMinimized(true)} aria-label="最小化" className="inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1.5 rounded-lg text-gray-300 hover:text-white hover:bg-gray-700 transition-colors" title="最小化">
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" /></svg>
     </button>
   ) : null;
 
@@ -1094,16 +1107,17 @@ export default function ComposeForm({
       type="button"
       onClick={() => setIsFullscreen(v => !v)}
       title={isFullscreen ? '元のサイズに戻す' : 'フルスクリーンで開く'}
+      aria-label={isFullscreen ? '元のサイズに戻す' : 'フルスクリーンで開く'}
       className={isFullscreen
-        ? 'p-1.5 rounded-sm text-gray-300 hover:text-white hover:bg-gray-700 transition-colors'
-        : 'text-gray-400 hover:text-gray-600 p-1 rounded-sm hover:bg-gray-200 transition-colors'}
+        ? 'inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1.5 rounded-lg text-gray-300 hover:text-white hover:bg-gray-700 transition-colors'
+        : 'inline-flex items-center justify-center w-10 h-10 sm:w-auto sm:h-auto sm:p-1 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-colors'}
     >
       {isFullscreen ? (
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15v4.5M15 15H4.5m10.5 0l5.25 5.25M9 15H4.5M9 15v4.5M9 15l-5.25 5.25" />
         </svg>
       ) : (
-        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3.75 3.75h4.5m-4.5 0v4.5m0-4.5L9 9M20.25 3.75h-4.5m4.5 0v4.5m0-4.5L15 9M3.75 20.25h4.5m-4.5 0v-4.5m0 4.5L9 15M20.25 20.25h-4.5m4.5 0v-4.5m0 4.5L15 15" />
         </svg>
       )}
@@ -1111,18 +1125,18 @@ export default function ComposeForm({
   ) : null;
 
   const modalHeaderBar = (
-    <div className="flex items-center justify-between px-3 sm:px-5 py-3 border-b border-gray-200 shrink-0 bg-gray-800 sm:rounded-t-2xl">
+    <div className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-3 border-b border-gray-200 shrink-0 bg-gray-800 sm:rounded-t-2xl">
       <div className="flex items-center gap-2 min-w-0">
         {modalIcon}
         <h2 className="font-semibold text-white text-sm shrink-0">{modalTitle}</h2>
-        {modalSub && <span className="text-gray-400 text-xs truncate">→ {modalSub}</span>}
+        {modalSub && <span className="text-gray-300 text-xs truncate">→ {modalSub}</span>}
       </div>
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
         {presenceAvatars}
         {minimizeBtn}
         {fullscreenToggleBtn}
-        <button onClick={onCancel} className="p-1.5 rounded-sm text-gray-300 hover:text-white hover:bg-gray-700 transition-colors" title="閉じる">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <button onClick={onCancel} aria-label="閉じる" className="inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1.5 rounded-lg text-gray-300 hover:text-white hover:bg-gray-700 transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-300" title="閉じる">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
@@ -1135,13 +1149,13 @@ export default function ComposeForm({
       <div className="flex items-center gap-2 text-sm text-gray-700 min-w-0">
         {inlineIcon}
         <span className="font-medium shrink-0">{modalTitle}</span>
-        {modalSub && <span className="text-gray-400 text-xs truncate">→ {modalSub}</span>}
+        {modalSub && <span className="text-gray-500 text-xs truncate">→ {modalSub}</span>}
       </div>
       <div className="flex items-center gap-1 shrink-0">
         {presenceAvatars}
         {fullscreenToggleBtn}
-        <button onClick={onCancel} className="text-gray-400 hover:text-gray-600 p-1 rounded-sm hover:bg-gray-200 transition-colors">
-          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <button onClick={onCancel} aria-label="閉じる" className="inline-flex items-center justify-center w-10 h-10 md:w-auto md:h-auto md:p-1 rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-colors" title="閉じる">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
@@ -1162,34 +1176,34 @@ export default function ComposeForm({
 
   const footerBar = (
     <div className="bg-gray-50 border-t border-gray-200 shrink-0" style={isModal ? { paddingBottom: 'env(safe-area-inset-bottom)' } : undefined}>
-      <div className="flex items-center justify-between px-3 pt-2 pb-0 md:hidden">
-        <p className="text-xs text-amber-600 flex items-center gap-1">
-          <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-0 md:hidden">
+        <p className="text-xs font-medium text-amber-700 flex items-center gap-1">
+          <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
           </svg>
           外部に送信されます
         </p>
         {syncStatus}
       </div>
-      <div className="flex items-center justify-between px-3 py-2 md:px-4 md:py-2.5">
-        <div className="flex items-center gap-1.5">
+      <div className="flex items-center justify-between gap-2 px-3 py-2 md:px-4 md:py-2.5">
+        <div className="flex items-center gap-1.5 min-w-0">
           {fileInput}
-          <p className="hidden md:flex text-xs text-amber-600 items-center gap-1">
-            <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <p className="hidden md:flex text-xs font-medium text-amber-700 items-center gap-1">
+            <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
             </svg>
             外部に送信されます
           </p>
           <span className="hidden md:block">{syncStatus}</span>
         </div>
-        <div className="flex items-center gap-1.5">{aiBtn}{scheduleBtn}{cancelBtn}{sendBtn}</div>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">{aiBtn}{scheduleBtn}{cancelBtn}{sendBtn}</div>
       </div>
     </div>
   );
 
   const errorBanner = error && (
-    <div className="px-3 pb-2 shrink-0">
-      <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>
+    <div className="px-3 sm:px-5 py-2 shrink-0 border-t border-red-100 bg-red-50/60" role="alert">
+      <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>
     </div>
   );
 
@@ -1200,11 +1214,11 @@ export default function ComposeForm({
           <div className="flex items-center justify-between px-4 py-2.5 bg-gray-800 text-white cursor-pointer hover:bg-gray-700 transition-colors" onClick={() => setMinimized(false)}>
             <span className="text-sm font-medium truncate">{modalTitle}</span>
             <div className="flex items-center gap-1.5 ml-2 shrink-0" onClick={e => e.stopPropagation()}>
-              <button onClick={() => setMinimized(false)} className="p-1 rounded-sm hover:bg-gray-600 transition-colors" title="展開">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" /></svg>
+              <button onClick={() => setMinimized(false)} aria-label="展開" className="p-1.5 rounded-sm hover:bg-gray-600 transition-colors" title="展開">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" /></svg>
               </button>
-              <button onClick={onCancel} className="p-1 rounded-sm hover:bg-gray-600 transition-colors" title="閉じる">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
+              <button onClick={onCancel} aria-label="閉じる" className="p-1.5 rounded-sm hover:bg-gray-600 transition-colors" title="閉じる">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
           </div>
@@ -1219,6 +1233,9 @@ export default function ComposeForm({
         {overlay}
         {scheduleModal}
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={modalTitle}
           className={`relative w-full h-full sm:h-auto sm:max-w-5xl sm:max-h-[94vh] bg-white sm:rounded-2xl sm:shadow-2xl border ${accent} flex flex-col overflow-hidden`}
           {...dragHandlers}
         >
@@ -1227,9 +1244,9 @@ export default function ComposeForm({
           <div className="flex-1 overflow-y-auto">
             <div className="pt-3 pb-2">
               {bodyContent}
-              {errorBanner}
             </div>
           </div>
+          {errorBanner}
           {footerBar}
         </div>
       </div>
@@ -1245,8 +1262,8 @@ export default function ComposeForm({
       {scheduleModal}
       {inlineHeaderBar}
       {bodyContent}
-      {footerBar}
       {errorBanner}
+      {footerBar}
     </div>
   );
 }
@@ -1290,22 +1307,22 @@ function NewContactsPrompt({ emails, onDone }: { emails: string[]; onDone: () =>
 
   return (
     <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-black/40">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
-        <h3 className="font-semibold text-gray-900 mb-1">連絡先に追加</h3>
+      <div role="dialog" aria-modal="true" aria-labelledby="new-contacts-title" className="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+        <h3 id="new-contacts-title" className="font-semibold text-gray-900 mb-1">連絡先に追加</h3>
         <p className="text-xs text-gray-500 mb-4">
           未登録のアドレスに名前を入力してください。空欄はスキップします。
         </p>
         <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
           {emails.map((email, i) => (
             <div key={email}>
-              <p className="text-xs text-gray-400 truncate mb-1">{email}</p>
+              <p className="text-xs text-gray-600 truncate mb-1">{email}</p>
               <input
                 type="text"
                 placeholder="名前（例: 田中 太郎）"
                 value={names[email]}
                 onChange={e => setNames(prev => ({ ...prev, [email]: e.target.value }))}
                 onKeyDown={e => { if (e.key === 'Enter') handleSubmit(); }}
-                className="input w-full text-sm"
+                className="input w-full min-h-10 text-base sm:text-sm"
                 autoFocus={i === 0}
               />
             </div>
@@ -1315,7 +1332,7 @@ function NewContactsPrompt({ emails, onDone }: { emails: string[]; onDone: () =>
           <button
             type="button"
             onClick={onDone}
-            className="px-3 py-1.5 text-sm text-gray-500 hover:text-gray-700 rounded-lg hover:bg-gray-100 transition-colors"
+            className="inline-flex items-center justify-center min-h-10 sm:min-h-0 px-4 py-1.5 text-sm text-gray-600 hover:text-gray-800 rounded-lg hover:bg-gray-100 transition-colors"
           >
             スキップ
           </button>
@@ -1323,7 +1340,7 @@ function NewContactsPrompt({ emails, onDone }: { emails: string[]; onDone: () =>
             type="button"
             onClick={handleSubmit}
             disabled={saving}
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary min-h-10 sm:min-h-9 px-4"
           >
             {saving ? '保存中…' : '登録する'}
           </button>

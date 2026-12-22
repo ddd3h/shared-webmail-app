@@ -17,7 +17,7 @@ function TopLink({ item, pathname, iconOnly, badge = 0 }: { item: NavItem; pathn
   return (
     <Link
       href={item.href} aria-label={item.label} title={item.label} aria-current={active ? 'page' : undefined}
-      className={`relative flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors ${
+      className={`relative flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${
         active ? 'bg-blue-50 text-blue-700' : 'text-gray-600 hover:text-gray-900 hover:bg-gray-100'
       }`}
     >
@@ -33,7 +33,7 @@ function MenuLink({ item, pathname }: { item: NavItem; pathname: string }) {
   return (
     <Link
       href={item.href} aria-current={active ? 'page' : undefined}
-      className={`flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors ${active ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'}`}
+      className={`flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${active ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-100'}`}
     >
       <Icon d={item.icon} className="w-5 h-5 mt-0.5" />
       <span className="min-w-0">
@@ -64,7 +64,7 @@ export default function DesktopNav({ user }: { user: NavUser }) {
             <Dropdown active={workItems.some(i => isActivePath(pathname, i.href))} trigger={<>{WORK_GROUP_LABEL}<Chevron /></>}>
               {workItems.map(i => <MenuLink key={i.href} item={i} pathname={pathname} />)}
             </Dropdown>
-            <Dropdown active={ORG_ITEMS.some(i => isActivePath(pathname, i.href))} trigger={<>{ORG_GROUP_LABEL}<Chevron /></>}>
+            <Dropdown active={ORG_ITEMS.some(i => isActivePath(pathname, i.href))} align="auto" trigger={<>{ORG_GROUP_LABEL}<Chevron /></>}>
               {ORG_ITEMS.map(i => <MenuLink key={i.href} item={i} pathname={pathname} />)}
             </Dropdown>
           </nav>
@@ -81,11 +81,11 @@ export default function DesktopNav({ user }: { user: NavUser }) {
             {user.name && <div className="px-3 py-2 text-xs text-gray-500 border-b border-gray-100 mb-1">{user.name} さん</div>}
             {accountItems.map(i => <MenuLink key={i.href} item={i} pathname={pathname} />)}
             <div className="border-t border-gray-100 mt-1 pt-1">
-              <button onClick={logout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50">
+              <button onClick={logout} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-1">
                 <Icon d={iconPath('logout')} />ログアウト
               </button>
             </div>
-            {APP_VERSION && <div className="px-3 pt-2 pb-1 text-[11px] text-gray-400">v{APP_VERSION}</div>}
+            {APP_VERSION && <div className="px-3 pt-2 pb-1 text-[11px] text-gray-500">v{APP_VERSION}</div>}
           </Dropdown>
         </div>
       </div>

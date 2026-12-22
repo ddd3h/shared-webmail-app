@@ -25,17 +25,17 @@ function UnitCard({ data }: NodeProps<UnitNode>) {
       <Handle type="target" position={Position.Top} isConnectable={data.editable} className={data.editable ? '!h-3 !w-3 !bg-blue-500' : '!opacity-0'} aria-label={`${data.name}の上（親からの線の受け口）`} />
       <div className="flex items-baseline justify-between gap-2 rounded-t-xl border-b border-gray-200 bg-gray-50 px-3 py-2">
         <h3 className="truncate text-sm font-semibold text-gray-900">{data.name}</h3>
-        <span className="shrink-0 text-xs text-gray-400">{data.people.length}人</span>
+        <span className="shrink-0 text-xs text-gray-500">{data.people.length}人</span>
       </div>
       <ul className="space-y-0.5 px-3 py-2">
         {shown.map(p => (
-          <li key={p.id} className="flex items-center gap-1 text-xs text-gray-700">
+          <li key={p.id} className="flex items-center gap-1 text-sm text-gray-700 md:text-xs">
             <span className="truncate">{p.name}</span>
-            {p.position && <span className="shrink-0 text-gray-400">{p.position}</span>}
+            {p.position && <span className="shrink-0 text-gray-500">{p.position}</span>}
           </li>
         ))}
-        {data.people.length > MAX_SHOWN && <li className="text-xs text-gray-400">ほか {data.people.length - MAX_SHOWN}人</li>}
-        {data.people.length === 0 && <li className="text-xs text-gray-400">（メンバーなし）</li>}
+        {data.people.length > MAX_SHOWN && <li className="text-sm text-gray-500 md:text-xs">ほか {data.people.length - MAX_SHOWN}人</li>}
+        {data.people.length === 0 && <li className="text-sm text-gray-500 md:text-xs">（メンバーなし）</li>}
       </ul>
       <Handle type="source" position={Position.Bottom} isConnectable={data.editable} className={data.editable ? '!h-3 !w-3 !bg-blue-500' : '!opacity-0'} aria-label={`${data.name}の下（子への線の出口）`} />
     </section>
@@ -52,7 +52,7 @@ function OrgEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targe
         <EdgeLabelRenderer>
           <button type="button" aria-label="この線を外す" title="この線を外す（上の部署とのつながりを切ります）"
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`, pointerEvents: 'all' }}
-            className="nodrag nopan absolute h-5 w-5 rounded-full border border-gray-300 bg-white text-[11px] leading-none text-gray-500 shadow-sm hover:border-red-300 hover:text-red-600"
+            className="nodrag nopan absolute flex h-11 w-11 items-center justify-center rounded-full border border-gray-300 bg-white text-sm leading-none text-gray-500 shadow-sm hover:border-red-300 hover:text-red-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 md:h-5 md:w-5 md:text-[11px]"
             onClick={() => data.onCut(target)}>✕</button>
         </EdgeLabelRenderer>
       )}
@@ -68,6 +68,10 @@ const edgeTypes = { org: OrgEdge };
 function Diagram({ data, editable, onChanged }: { data: OrgData; editable: boolean; onChanged: () => void }) {
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const flow = useReactFlow();
+  // On a phone, fitting the whole tree makes the card text tiny. Keep a readable zoom at first and let the user pan
+  // (the 「全体を表示」 button still fits everything). The component is loaded only in the browser (ssr: false).
+  const [compact] = useState(() => typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+  const fitOptions = useMemo(() => ({ padding: 0.2, minZoom: compact ? 0.9 : 0.2 }), [compact]);
 
   const build = useCallback((): UnitNode[] => {
     const pos = positionsFor(data.units);
@@ -115,6 +119,11 @@ function Diagram({ data, editable, onChanged }: { data: OrgData; editable: boole
   return (
     <div className="space-y-2">
       <Notice msg={msg} />
+      <p className="text-xs text-gray-500 md:hidden">
+        {editable
+          ? 'カードはドラッグで移動できます。「全体を表示」で全体を見渡せ、線の✕でつながりを外せます。「一覧」に切り替えると大きな文字で読めます。'
+          : '背景をドラッグすると動かせ、「全体を表示」で全体を見渡せます。「一覧」に切り替えると大きな文字で読めます。'}
+      </p>
       <div data-testid="org-diagram" className="h-[70vh] min-h-[420px] w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50">
         <ReactFlow<UnitNode, Edge<CutEdgeData>>
           nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
@@ -122,18 +131,18 @@ function Diagram({ data, editable, onChanged }: { data: OrgData; editable: boole
           nodesDraggable={editable} nodesConnectable={editable} edgesFocusable={false} elementsSelectable={editable}
           onConnect={onConnect}
           onNodeDragStop={(_, __, dragged) => { if (editable) void savePositions(dragged.map(n => ({ id: n.id, x: n.position.x, y: n.position.y }))); }}
-          fitView fitViewOptions={{ padding: 0.2 }} minZoom={0.2} maxZoom={1.5}
+          fitView fitViewOptions={fitOptions} minZoom={0.2} maxZoom={1.5}
           zoomOnScroll={false} preventScrolling={false} deleteKeyCode={null}
         >
           <Background gap={20} />
-          <Controls showInteractive={false} aria-label="拡大・縮小" />
+          <Controls showInteractive={false} aria-label="拡大・縮小" className="max-md:[&>button]:!h-10 max-md:[&>button]:!w-10" />
           <Panel position="top-left" className="flex flex-wrap items-center gap-2">
-            {editable && <button type="button" className={btn} onClick={arrange}>自動で整列</button>}
-            <button type="button" className={btn} onClick={() => flow.fitView({ padding: 0.2, duration: 300 })}>全体を表示</button>
+            {editable && <button type="button" className={`${btn} max-md:min-h-10`} onClick={arrange}>自動で整列</button>}
+            <button type="button" className={`${btn} max-md:min-h-10`} onClick={() => flow.fitView({ padding: 0.2, duration: 300 })}>全体を表示</button>
           </Panel>
         </ReactFlow>
       </div>
-      <p className="text-xs text-gray-500">
+      <p className="hidden text-xs text-gray-500 md:block">
         {editable
           ? '部署のカードをドラッグして、好きな場所に動かせます（線は自動でついてきます）。カードの下の青い丸から別のカードの上の丸へ線を引くと、そのカードが下の部署になります。線の真ん中の ✕ で外せます。拡大・縮小は左下のボタン（Ctrl＋ホイールでも）。'
           : '部署のカードの位置は、システム管理者が決めます。背景をドラッグすると動かせ、左下のボタンで拡大・縮小できます。'}
