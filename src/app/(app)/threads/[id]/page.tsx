@@ -667,7 +667,7 @@ function ThreadDetailPageInner({ params }: Props) {
               <span className="hidden sm:inline text-xs">{searchParams.get('back') ? '検索結果' : '受信トレイ'}</span>
             </Link>
 
-            <h1 className="flex-1 min-w-0 text-sm font-semibold text-gray-900 leading-snug line-clamp-1">
+            <h1 className="flex-1 min-w-0 text-sm font-semibold text-gray-900 leading-snug line-clamp-2 sm:line-clamp-1 break-words">
               {data.subject || '(件名なし)'}
             </h1>
 
@@ -689,11 +689,13 @@ function ThreadDetailPageInner({ params }: Props) {
           </div>
 
           {/* Bottom row: status + assign + mailbox + actions */}
-          <div className="flex items-center gap-2 py-2 min-w-0">
+          {/* スマホ: メールボックス名は1行目に分け、操作のチップが1文字ずつ折り返さないようにする */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 py-2 min-w-0">
             {/* Mailbox badge */}
+            <div className="order-first flex min-w-0 flex-1 basis-[calc(100%-3rem)] sm:order-none sm:flex-none">
             <span
               title={data.mailbox.email_address || data.mailbox.name}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border shrink-0 ${
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border min-w-0 ${
                 isTeam
                   ? 'bg-blue-50 text-blue-700 border-blue-200'
                   : 'bg-violet-50 text-violet-700 border-violet-200'
@@ -708,14 +710,15 @@ function ThreadDetailPageInner({ params }: Props) {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                 </svg>
               )}
-              {data.mailbox.name}
+              <span className="truncate">{data.mailbox.name}</span>
             </span>
+            </div>
 
             {/* 重要度 (重要度モード): which panel of the list the thread is in */}
             {!data.is_spam && (
               <InlineDropdown
                 trigger={
-                  <button data-testid="importance-chip" title="重要度" className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-white text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50 cursor-pointer transition-colors">
+                  <button data-testid="importance-chip" title="重要度" className="inline-flex items-center gap-1 px-2 py-1.5 sm:py-0.5 whitespace-nowrap rounded-full text-xs font-medium bg-white text-gray-700 ring-1 ring-inset ring-gray-200 hover:bg-gray-50 cursor-pointer transition-colors">
                     <span className={`w-2 h-2 rounded-full shrink-0 ${IMPORTANCE_DOT[data.importance]}`} aria-hidden />
                     {IMPORTANCE_LABELS[data.importance]}
                     <svg className="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -754,7 +757,7 @@ function ThreadDetailPageInner({ params }: Props) {
             {isTeam && (
               <InlineDropdown
                 trigger={
-                  <button className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset cursor-pointer transition-colors ${STATUS_CHIP[data.status] || ''}`}>
+                  <button className={`inline-flex items-center gap-1 px-2.5 py-1.5 sm:py-0.5 whitespace-nowrap rounded-full text-xs font-medium ring-1 ring-inset cursor-pointer transition-colors ${STATUS_CHIP[data.status] || ''}`}>
                     {STATUS_LABELS[data.status]}
                     <svg className="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -788,11 +791,11 @@ function ThreadDetailPageInner({ params }: Props) {
               canAssign ? (
                 <InlineDropdown
                   trigger={
-                    <button className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100 hover:border-gray-300 cursor-pointer transition-colors">
+                    <button className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-0.5 whitespace-nowrap rounded-full text-xs font-medium bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100 hover:border-gray-300 cursor-pointer transition-colors">
                       <svg className="w-3 h-3 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                       </svg>
-                      {data.assigned_user ? data.assigned_user.name : '未担当'}
+                      <span className="max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '未担当'}</span>
                       <svg className="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                       </svg>
@@ -825,22 +828,22 @@ function ThreadDetailPageInner({ params }: Props) {
                   </div>
                 </InlineDropdown>
               ) : (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gray-50 text-gray-400 border border-gray-200 cursor-not-allowed" title="担当変更権限がありません">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 sm:py-0.5 whitespace-nowrap rounded-full text-xs font-medium bg-gray-50 text-gray-400 border border-gray-200 cursor-not-allowed" title="担当変更権限がありません">
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                   </svg>
-                  {data.assigned_user ? data.assigned_user.name : '未担当'}
+                  <span className="max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '未担当'}</span>
                 </span>
               )
             )}
 
             {/* Spacer */}
-            <div className="flex-1" />
+            <div className="hidden sm:block flex-1" />
 
             {/* Action buttons — inline on desktop, collapsed into ⋯ on mobile */}
 
-            {/* Desktop inline */}
-            <div className="hidden sm:flex items-center gap-1.5">
+            {/* Desktop inline (lg以上。狭いと文字が折り返すので、それ未満は ⋯ に畳む) */}
+            <div className="hidden lg:flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                               <button onClick={openMoveModal} title="チームメールに移動"
                   className="inline-flex items-center gap-1 px-2 py-1 text-xs text-amber-600 hover:text-amber-700 hover:bg-amber-50 border border-amber-200 hover:border-amber-300 rounded-lg transition-colors">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -894,7 +897,7 @@ function ThreadDetailPageInner({ params }: Props) {
             </div>
 
             {/* Mobile overflow ⋯ menu */}
-            <div className="sm:hidden">
+            <div className="order-first shrink-0 sm:order-none lg:hidden">
               <InlineDropdown align="right" trigger={
                 <button className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors" title="その他の操作">
                   <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -1195,7 +1198,7 @@ function ThreadDetailPageInner({ params }: Props) {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
               </svg>
             </div>
-            <span className="text-sm text-gray-400 group-hover:text-gray-600">返信を入力… （クリックして返信フォームを開く）</span>
+            <span className="text-sm text-gray-400 group-hover:text-gray-600">返信を入力…<span className="hidden sm:inline">（クリックして返信フォームを開く）</span></span>
           </div>
         ) : (
           <div className="card px-4 py-3 bg-gray-50 border-gray-200 text-center">

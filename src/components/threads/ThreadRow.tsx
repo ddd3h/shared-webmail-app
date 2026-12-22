@@ -71,7 +71,7 @@ export function formatDate(d: string) {
     return m <= 0 ? 'たった今' : `${m}分前`;
   }
   if (diff < 24 * 60 * 60 * 1000) return date.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
-  if (diff < 7 * 24 * 60 * 60 * 1000) return date.toLocaleDateString('ja-JP', { weekday: 'short' });
+  if (diff < 7 * 24 * 60 * 60 * 1000) return `${date.toLocaleDateString('ja-JP', { weekday: 'short' })}曜`;
   if (now.getFullYear() === date.getFullYear()) return date.toLocaleDateString('ja-JP', { month: 'short', day: 'numeric' });
   return date.toLocaleDateString('ja-JP', { year: 'numeric', month: 'short', day: 'numeric' });
 }
