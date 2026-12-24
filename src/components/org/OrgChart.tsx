@@ -1,5 +1,6 @@
 'use client';
 import dynamic from 'next/dynamic';
+import Segmented from '@/components/ui/Segmented';
 import { useEffect, useState } from 'react';
 import { flattenTree, type OrgData } from './types';
 import { membersOfUnit } from './memberships';
@@ -18,11 +19,7 @@ export default function OrgChart({ data, onChanged }: { data: OrgData; onChanged
   if (data.units.length === 0) return <p className="text-sm text-ink-3">まだ組織が登録されていません。</p>;
   return (
     <div className="space-y-3">
-      <div role="group" aria-label="表示" className="inline-flex overflow-hidden rounded-lg border border-edge text-sm">
-        {([['diagram', '図'], ['list', '一覧']] as const).map(([k, l]) => (
-          <button key={k} type="button" aria-pressed={mode === k} onClick={() => choose(k)} className={`inline-flex min-h-10 items-center justify-center px-5 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark md:min-h-0 md:px-4 md:py-1.5 ${mode === k ? 'bg-primary text-white' : 'bg-panel text-ink-2 hover:bg-side'}`}>{l}</button>
-        ))}
-      </div>
+      <Segmented label="表示" options={[{ k: 'diagram', l: '図' }, { k: 'list', l: '一覧' }]} value={mode} onChange={choose} />
       {mode === 'diagram' ? <OrgDiagram data={data} editable={data.me.is_admin} onChanged={onChanged} /> : <OrgList data={data} />}
     </div>
   );
@@ -34,11 +31,11 @@ function OrgList({ data }: { data: OrgData }) {
   const positionName = (id: string | null) => positions.find(p => p.id === id)?.name;
   const unassigned = members.filter(m => !m.memberships.some(x => units.some(u => u.id === x.unit_id)));
   return (
-    <div className="space-y-3">
+    <div className="rows">
       {flattenTree(units).map(({ unit, depth }) => {
         const people = membersOfUnit(data, unit.id);
         return (
-          <section key={unit.id} aria-label={unit.name} style={{ marginLeft: `${Math.min(depth, 5) * 1.25}rem` }} className="rounded-xl border border-line bg-panel p-3">
+          <section key={unit.id} aria-label={unit.name} className="row"><div style={{ marginLeft: `${Math.min(depth, 5) * 1.25}rem` }}>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h3 className="text-base font-semibold text-ink md:text-sm">{unit.name}</h3>
               <span className="text-sm text-ink-3 md:text-xs">{people.length}人</span>
@@ -46,7 +43,7 @@ function OrgList({ data }: { data: OrgData }) {
             {people.length > 0 ? (
               <ul className="mt-2 flex flex-wrap gap-1.5">
                 {people.map(({ member, position_id }) => (
-                  <li key={member.id} className="rounded-full bg-soft px-3 py-1.5 text-sm text-ink-2 md:px-2.5 md:py-1 md:text-xs">
+                  <li key={member.id} className="rounded-md bg-soft px-2.5 py-1 text-sm text-ink-2 md:text-[0.8125rem]">
                     {member.name}{positionName(position_id) && <span className="ml-1 text-ink-3">{positionName(position_id)}</span>}
                   </li>
                 ))}
@@ -54,13 +51,13 @@ function OrgList({ data }: { data: OrgData }) {
             ) : (
               <p className="mt-1.5 text-sm text-ink-3 md:text-xs">（メンバーなし）</p>
             )}
-          </section>
+          </div></section>
         );
       })}
       {unassigned.length > 0 && (
-        <section aria-label="未所属" className="rounded-xl border border-dashed border-edge p-3">
+        <section aria-label="未所属" className="row">
           <h3 className="text-base font-semibold text-ink-2 md:text-sm">未所属 <span className="text-sm font-normal text-ink-3 md:text-xs">{unassigned.length}人</span></h3>
-          <ul className="mt-2 flex flex-wrap gap-1.5">{unassigned.map(m => <li key={m.id} className="rounded-full bg-side px-3 py-1.5 text-sm text-ink-2 md:px-2.5 md:py-1 md:text-xs">{m.name}</li>)}</ul>
+          <ul className="mt-2 flex flex-wrap gap-1.5">{unassigned.map(m => <li key={m.id} className="rounded-md bg-soft px-2.5 py-1 text-sm text-ink-2 md:text-[0.8125rem]">{m.name}</li>)}</ul>
         </section>
       )}
     </div>

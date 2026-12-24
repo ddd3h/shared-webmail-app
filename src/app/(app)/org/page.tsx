@@ -1,4 +1,6 @@
 'use client';
+import PageHeader from '@/components/ui/PageHeader';
+import Tabs from '@/components/ui/Tabs';
 import { useCallback, useEffect, useState } from 'react';
 import OrgChart from '@/components/org/OrgChart';
 import UnitsPanel from '@/components/org/UnitsPanel';
@@ -39,7 +41,7 @@ export default function OrgPage() {
             <h1 className="text-xl font-bold text-ink">組織</h1>
             <p className="mt-0.5 hidden text-xs text-ink-3 md:block">部署・役職・権限を登録します。承認や人事評価の担当は、ここから決まります</p>
           </div>
-          <div className="rounded-xl border border-line bg-panel px-4 py-10 text-center" role="alert">
+          <div className="border-y border-line px-4 py-10 text-center" role="alert">
             <p className="text-sm text-alert">組織の情報を読み込めませんでした。時間をおいてもう一度お試しください。</p>
             <button type="button" onClick={() => void load()} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10 max-md:h-10">再読み込み</button>
           </div>
@@ -55,31 +57,15 @@ export default function OrgPage() {
         <div className="flex gap-2">
           {[0, 1, 2].map(i => <div key={i} className="h-9 w-20 animate-pulse rounded-lg bg-soft" />)}
         </div>
-        <div className="h-64 animate-pulse rounded-2xl border border-line bg-panel" />
+        <div className="h-64 animate-pulse rounded-lg bg-soft" />
       </div>
     );
   }
   const tabs = TABS.filter(t => (!t.admin || data.me.is_admin) && (!t.yearEnd || data.me.can_year_end) && (!t.designate || data.me.can_designate));
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-ink">組織</h1>
-        <p className="mt-0.5 hidden text-xs text-ink-3 md:block">{data.me.is_admin ? '部署・役職・権限を登録します。承認や人事評価の担当は、ここから決まります' : '部署と、所属しているメンバー'}</p>
-      </div>
-      {tabs.length > 1 && (
-        <div className="flex flex-wrap gap-1.5 md:flex-nowrap md:gap-1 md:overflow-x-auto md:border-b md:border-line md:scrollbar-none">
-          {tabs.map(t => (
-            <button
-              key={t.k}
-              type="button"
-              onClick={() => setTab(t.k)}
-              className={`inline-flex min-h-10 items-center justify-center whitespace-nowrap rounded-lg border px-3.5 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:min-h-0 md:-mb-px md:rounded-none md:border-x-0 md:border-t-0 md:border-b-2 md:px-4 md:py-2 ${tab === t.k ? 'border-ink bg-mark-soft text-ink md:border-ink md:bg-transparent' : 'border-line bg-panel text-ink-2 hover:bg-side md:border-transparent md:bg-transparent md:text-ink-3 md:hover:text-ink'}`}
-            >
-              {t.l}
-            </button>
-          ))}
-        </div>
-      )}
+      <PageHeader title="組織" />
+      {tabs.length > 1 && <Tabs tabs={tabs} value={tab} onChange={setTab} />}
       <div key={tab} className="tab-fade">
         {tab === 'chart' && <OrgChart data={data} onChanged={load} />}
         {tab === 'units' && <UnitsPanel data={data} onChanged={load} />}

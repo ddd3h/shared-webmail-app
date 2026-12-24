@@ -1,13 +1,14 @@
 'use client';
+import StatusMark, { type Progress } from '@/components/ui/StatusMark';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Notice, PanelSkeleton, TYPE_LABEL, api, btn, btnPrimary, yen, type WorkerType } from '@/components/work/ui';
+import { Notice, PanelSkeleton, TYPE_LABEL, api, btn, btnPrimary, yen, type WorkerType, Stat, Stats } from '@/components/work/ui';
 import {
   DISABILITY_LABEL, RELATION_LABEL, SINGLE_STATUS_LABEL, STATUS_LABEL, dependentHint, spouseHint,
   type Person, type YearEndData, type YearEndStatus,
 } from '@/lib/year-end';
 
 type Item = { user: { id: string; name: string; worker_type: string }; status: YearEndStatus | 'none'; data: YearEndData | null; submitted_at: string | null; confirmed_at: string | null; version: string | null };
-const STYLE: Record<string, string> = { none: 'bg-soft text-ink-2', draft: 'bg-wait-soft text-wait', submitted: 'bg-mark-soft text-mark', confirmed: 'bg-ok-soft text-ok' };
+const PROGRESS: Record<string, Progress> = { none: 'none', draft: 'doing', submitted: 'doing', confirmed: 'done' };
 const label = (s: string) => (s === 'none' ? '未入力' : STATUS_LABEL[s as YearEndStatus]);
 const amount = (n: number | null) => (n === null ? '—' : yen(n));
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('ja-JP') : '');
@@ -16,7 +17,7 @@ const Row = ({ k, v }: { k: string; v: string }) => <div><dt className="text-xs 
 
 function PersonView({ title, p, hint }: { title: string; p: Person; hint: string }) {
   return (
-    <div className="rounded-lg border border-line bg-side p-3">
+    <div className="rounded-lg bg-side p-3">
       <p className="text-sm font-semibold text-ink">{title}: {p.name || '（氏名なし）'}</p>
       <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Row k="生年月日" v={p.birth_date || '—'} /><Row k="所得の見込み" v={amount(p.income_estimate)} />
@@ -97,34 +98,35 @@ export default function YearEndPanel() {
       <Notice msg={msg} />
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-sm text-ink-2" htmlFor="ye-admin-year">対象の年</label>
-        <select id="ye-admin-year" className="min-h-10 rounded-lg border border-edge px-3 py-2 text-sm md:min-h-0" value={year ?? ''} onChange={e => { setLoaded(false); load(Number(e.target.value)); }}>
+        <select id="ye-admin-year" className="select w-auto min-h-10 md:min-h-9" value={year ?? ''} onChange={e => { setLoaded(false); load(Number(e.target.value)); }}>
           {years.map(y => <option key={y} value={y}>{y}年分</option>)}
         </select>
-        <a className={`${btn} ml-auto max-md:min-h-10 max-md:px-3`} href={year ? `/api/year-end/export?year=${year}` : undefined} download>CSVでダウンロード</a>
+        <a className={`${btn} ml-auto`} href={year ? `/api/year-end/export?year=${year}` : undefined} download>CSVでダウンロード</a>
       </div>
       <p className="hidden text-xs text-ink-3 md:block">年末調整の申告は、家族の名前・生年月日・所得などを含みます。見るたび・ダウンロードするたびに、記録が残ります。マイナンバーは扱いません。</p>
       <p className="text-xs text-ink-3 md:hidden">見るたび・ダウンロードするたびに記録が残ります。マイナンバーは扱いません。</p>
 
       {!loaded && <PanelSkeleton cols={3} />}
       {loaded && loadError && (
-        <div className="rounded-xl border border-line bg-panel px-4 py-10 text-center" role="alert">
+        <div className="border-y border-line px-4 py-10 text-center" role="alert">
           <p className="text-sm text-alert">年末調整の申告を読み込めませんでした。時間をおいてもう一度お試しください。</p>
-          <button type="button" onClick={() => { setLoaded(false); void load(year); }} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10 max-md:h-10">再読み込み</button>
+          <button type="button" onClick={() => { setLoaded(false); void load(year); }} className="btn btn-secondary btn-sm mt-3 max-md:h-10">再読み込み</button>
         </div>
       )}
       {loaded && !loadError && (
         <div className="tab-fade space-y-3">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="year-end-counts">
+          <div data-testid="year-end-counts"><Stats>
             {(['none', 'draft', 'submitted', 'confirmed'] as const).map(s => (
-              <div key={s} className="rounded-xl border border-line bg-panel p-3"><div className="text-xs text-ink-3">{label(s)}</div><div className="text-lg font-semibold text-ink">{count(s)}<span className="text-xs font-normal text-ink-3">人</span></div></div>
+              <Stat key={s} label={label(s)} value={`${count(s)}人`} />
             ))}
-          </div>
+          </Stats></div>
           {items.length === 0 && <p className="text-sm text-ink-3">年末調整の対象（正社員・パート・従業員・役員）の人がいません</p>}
+          <div className="rows">
           {items.map(it => (
-            <div key={it.user.id} className="rounded-xl border border-line bg-panel">
-              <button className="flex w-full items-center gap-3 p-3 text-left transition-colors hover:bg-side disabled:hover:bg-transparent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark" aria-expanded={open === it.user.id} disabled={!it.data} onClick={() => setOpen(open === it.user.id ? null : it.user.id)}>
-                <div className="min-w-0 flex-1"><div className="truncate font-medium text-ink">{it.user.name}</div><div className="text-xs text-ink-3">{TYPE_LABEL[it.user.worker_type as WorkerType] ?? it.user.worker_type}{it.submitted_at ? `　提出 ${day(it.submitted_at)}` : ''}{it.confirmed_at ? `　確認 ${day(it.confirmed_at)}` : ''}</div></div>
-                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${STYLE[it.status]}`}>{label(it.status)}</span>
+            <div key={it.user.id}>
+              <button className="flex w-full items-center gap-3 px-4 py-3 text-left sm:px-2 transition-colors hover:bg-side disabled:hover:bg-transparent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark" aria-expanded={open === it.user.id} disabled={!it.data} onClick={() => setOpen(open === it.user.id ? null : it.user.id)}>
+                <div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold text-ink">{it.user.name}</div><div className="text-xs text-ink-3">{TYPE_LABEL[it.user.worker_type as WorkerType] ?? it.user.worker_type}{it.submitted_at ? `　提出 ${day(it.submitted_at)}` : ''}{it.confirmed_at ? `　確認 ${day(it.confirmed_at)}` : ''}</div></div>
+                <StatusMark chip progress={PROGRESS[it.status]} label={label(it.status)} />
                 {it.data && (
                   <svg aria-hidden className={`h-4 w-4 shrink-0 text-ink-3 transition-transform ${open === it.user.id ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
@@ -132,13 +134,14 @@ export default function YearEndPanel() {
                 )}
               </button>
               {open === it.user.id && it.data && year && (
-                <div className="space-y-3 border-t border-line p-3">
+                <div className="space-y-3 px-4 pb-4 sm:px-2">
                   <Detail d={it.data} year={year} />
-                  {it.status === 'submitted' && <div className="flex justify-end"><button className={`${btnPrimary} max-md:min-h-10`} onClick={() => confirm(it)}>確認済みにする</button></div>}
+                  {it.status === 'submitted' && <div className="flex justify-end"><button className={btnPrimary} onClick={() => confirm(it)}>確認済みにする</button></div>}
                 </div>
               )}
             </div>
           ))}
+          </div>
         </div>
       )}
     </div>

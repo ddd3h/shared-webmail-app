@@ -21,9 +21,9 @@ const MAX_SHOWN = 6;
 function UnitCard({ data }: NodeProps<UnitNode>) {
   const shown = data.people.slice(0, MAX_SHOWN);
   return (
-    <section aria-label={data.name} style={{ width: NODE_WIDTH }} className={`rounded-xl border border-edge bg-panel shadow-sm ${data.editable ? 'cursor-grab active:cursor-grabbing' : ''}`}>
+    <section aria-label={data.name} style={{ width: NODE_WIDTH }} className={`rounded-lg border border-edge bg-panel ${data.editable ? 'cursor-grab active:cursor-grabbing' : ''}`}>
       <Handle type="target" position={Position.Top} isConnectable={data.editable} className={data.editable ? '!h-3 !w-3 !bg-mark' : '!opacity-0'} aria-label={`${data.name}の上（親からの線の受け口）`} />
-      <div className="flex items-baseline justify-between gap-2 rounded-t-xl border-b border-line bg-side px-3 py-2">
+      <div className="flex items-baseline justify-between gap-2 border-b border-line px-3 py-2">
         <h3 className="truncate text-sm font-semibold text-ink">{data.name}</h3>
         <span className="shrink-0 text-xs text-ink-3">{data.people.length}人</span>
       </div>
@@ -47,7 +47,7 @@ function OrgEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targe
   const [path, labelX, labelY] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 12 });
   return (
     <>
-      <BaseEdge id={id} path={path} style={{ stroke: selected ? '#2563eb' : '#94a3b8', strokeWidth: 2 }} />
+      <BaseEdge id={id} path={path} style={{ stroke: selected ? 'var(--color-mark)' : 'var(--color-edge)', strokeWidth: 1.5 }} />
       {data?.editable && (
         <EdgeLabelRenderer>
           <button type="button" aria-label="この線を外す" title="この線を外す（上の部署とのつながりを切ります）"
@@ -124,7 +124,7 @@ function Diagram({ data, editable, onChanged }: { data: OrgData; editable: boole
           ? 'カードはドラッグで移動できます。「全体を表示」で全体を見渡せ、線の✕でつながりを外せます。「一覧」に切り替えると大きな文字で読めます。'
           : '背景をドラッグすると動かせ、「全体を表示」で全体を見渡せます。「一覧」に切り替えると大きな文字で読めます。'}
       </p>
-      <div data-testid="org-diagram" className="h-[70vh] min-h-[420px] w-full overflow-hidden rounded-xl border border-line bg-side">
+      <div data-testid="org-diagram" className="h-[70vh] min-h-[420px] w-full overflow-hidden rounded-lg border border-line bg-side">
         <ReactFlow<UnitNode, Edge<CutEdgeData>>
           nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
@@ -137,8 +137,8 @@ function Diagram({ data, editable, onChanged }: { data: OrgData; editable: boole
           <Background gap={20} />
           <Controls showInteractive={false} aria-label="拡大・縮小" className="max-md:[&>button]:!h-10 max-md:[&>button]:!w-10" />
           <Panel position="top-left" className="flex flex-wrap items-center gap-2">
-            {editable && <button type="button" className={`${btn} max-md:min-h-10`} onClick={arrange}>自動で整列</button>}
-            <button type="button" className={`${btn} max-md:min-h-10`} onClick={() => flow.fitView({ padding: 0.2, duration: 300 })}>全体を表示</button>
+            {editable && <button type="button" className={btn} onClick={arrange}>自動で整列</button>}
+            <button type="button" className={btn} onClick={() => flow.fitView({ padding: 0.2, duration: 300 })}>全体を表示</button>
           </Panel>
         </ReactFlow>
       </div>

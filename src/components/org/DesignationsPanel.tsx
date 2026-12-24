@@ -56,9 +56,9 @@ export default function DesignationsPanel({ data, onChanged }: { data: OrgData; 
         <p className="text-xs text-ink-3 md:hidden">部署ごとに経費の承認者と評価者を決めます。<b className="font-medium text-ink-2">人を選ぶとすぐに保存されます</b>。</p>
       </div>
       {tree.length === 0 && <p className="text-sm text-ink-3">部署がありません</p>}
-      <ul className="space-y-2">
+      <ul className="rows">
         {tree.map(({ unit, depth }) => (
-          <li key={unit.id} aria-label={unit.name} style={{ marginLeft: `${Math.min(depth, 5) * 1.25}rem` }} className="rounded-xl border border-line bg-panel p-3 space-y-3">
+          <li key={unit.id} aria-label={unit.name} className="row"><div style={{ marginLeft: `${Math.min(depth, 5) * 1.25}rem` }} className="space-y-3">
             <div className="text-sm font-semibold text-ink">{unit.name}</div>
             {KINDS.map(({ k, label, none, help }) => {
               const ids = named(unit.id, k);
@@ -71,14 +71,14 @@ export default function DesignationsPanel({ data, onChanged }: { data: OrgData; 
                   <div className="flex flex-wrap items-center gap-1.5">
                     {ids.length === 0 && <span className="text-xs text-ink-3">{none}</span>}
                     {ids.map((id, i) => (
-                      <span key={id} className="inline-flex items-center gap-1 rounded-full bg-mark-soft py-0.5 pl-2.5 pr-0.5 text-xs text-mark">
-                        {k === 'evaluation' && ids.length > 1 && <span className="text-mark">{i + 1}.</span>}{nameOf(id)}
-                        <button className="inline-flex h-10 w-10 items-center justify-center rounded-full text-base leading-none text-mark transition-colors hover:bg-soft hover:text-alert focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark disabled:opacity-50 md:h-6 md:w-6 md:text-sm" disabled={saving} aria-label={`${unit.name}の${label}から${nameOf(id)}を外す`} onClick={() => save(unit.id, k, ids.filter(x => x !== id))}>×</button>
+                      <span key={id} className="inline-flex items-center gap-1 rounded-md bg-soft py-0.5 pl-2.5 pr-0.5 text-[0.8125rem] text-ink-2">
+                        {k === 'evaluation' && ids.length > 1 && <span className="text-ink-3">{i + 1}.</span>}{nameOf(id)}
+                        <button className="inline-flex h-10 w-10 items-center justify-center rounded-md text-base leading-none text-ink-3 transition-colors hover:bg-soft hover:text-alert focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark disabled:opacity-50 md:h-6 md:w-6 md:text-sm" disabled={saving} aria-label={`${unit.name}の${label}から${nameOf(id)}を外す`} onClick={() => save(unit.id, k, ids.filter(x => x !== id))}>×</button>
                       </span>
                     ))}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <select className={`${inp} w-full max-w-none max-md:min-h-10 sm:max-w-56`} aria-label={`${unit.name}の${label}に加える人`} value="" disabled={saving}
+                    <select className={`${inp} w-full max-w-none sm:max-w-56`} aria-label={`${unit.name}の${label}に加える人`} value="" disabled={saving}
                       onChange={e => { const id = e.target.value; if (id) void save(unit.id, k, [...ids, id]); }}>
                       <option value="">＋ 人を選んで加える</option>
                       {data.members.filter(m => !ids.includes(m.id)).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -91,7 +91,7 @@ export default function DesignationsPanel({ data, onChanged }: { data: OrgData; 
                 </div>
               );
             })}
-          </li>
+          </div></li>
         ))}
       </ul>
     </div>
