@@ -53,7 +53,7 @@ function ResultCard({ result }: { result: Result }) {
         {!email.sent && email.missing.length > 0 && <><br />未設定: {missingText(email.missing)}</>}
       </p>
       {!email.sent && email.error && (
-        <details className="rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-xs text-alert">
+        <details className="rounded-lg bg-alert-soft px-3 py-2 text-xs text-alert">
           <summary className="cursor-pointer">SMTPのエラー内容</summary>
           <p className="mt-1 break-all font-mono">{email.error}</p>
         </details>
@@ -68,7 +68,7 @@ function ResultCard({ result }: { result: Result }) {
         </p>
       )}
       {(result.lockdown?.engaged || result.lockdown?.alreadyOn) && (
-        <div className="rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-sm text-alert">
+        <div className="rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">
           <p className="font-semibold">{result.lockdown.engaged ? 'シャットアウトしました（全接続停止）。' : 'シャットアウトはすでに発動中です。'}</p>
           <p className="mt-1">解除するには、サーバー上で次を実行してください。設定された時間（既定120分）で自動解除されます。</p>
           <code className="mt-1 block break-all rounded-sm bg-panel px-2 py-1 text-xs">{releaseCommand}</code>
@@ -189,7 +189,7 @@ export default function IncidentPanel() {
     <div className="space-y-5">
       {loadError && <p className="rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert" role="alert">{loadError}</p>}
       {config && !config.configured && (
-        <div className="rounded-xl border border-wait-line bg-wait-soft p-4 text-sm text-wait" role="status">
+        <div className="rounded-lg bg-wait-soft p-4 text-sm text-wait" role="status">
           <p className="font-semibold">通知メールが未設定です</p>
           <p className="mt-1">
             インシデントの記録は保存されますが、メールは送信されません。
@@ -203,7 +203,7 @@ export default function IncidentPanel() {
         <p className="text-xs text-ink-3">通知先: <span className="font-mono text-ink-2">{config.to ?? '—'}</span></p>
       )}
 
-      <FoldCard title="インシデントを報告" label="インシデントを報告" defaultOpen bodyClass="space-y-4">
+      <FoldCard title="インシデントを報告" label="インシデントを報告" defaultOpen bodyClass="max-w-2xl space-y-4">
         <p className="text-xs text-ink-3">
           不正アクセスや個人情報の漏洩など、セキュリティ上の問題が起きた（または疑われる）ときに記録し、管理者へメール通知します。
           個人情報そのものやパスワード・APIキーは書かないでください。
@@ -211,24 +211,24 @@ export default function IncidentPanel() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="label text-xs" htmlFor="incident-type">種別</label>
+            <label className="label" htmlFor="incident-type">種別</label>
             <select id="incident-type" className="input" value={type} onChange={e => setType(e.target.value as IncidentType)} data-testid="incident-type">
               {INCIDENT_TYPES.map(t => <option key={t} value={t}>{INCIDENT_TYPE_LABEL[t]}</option>)}
             </select>
           </div>
           <div>
-            <label className="label text-xs" htmlFor="incident-occurred-at">発生日時（日本時間・任意。空なら「いま」として扱います）</label>
+            <label className="label" htmlFor="incident-occurred-at">発生日時（日本時間・任意。空なら「いま」として扱います）</label>
             <input id="incident-occurred-at" type="datetime-local" className="input" value={occurredAt} onChange={e => setOccurredAt(e.target.value)} />
           </div>
         </div>
 
         <div>
-          <label className="label text-xs" htmlFor="incident-summary">概要（必須・10文字以上）</label>
+          <label className="label" htmlFor="incident-summary">概要（必須・10文字以上）</label>
           <textarea id="incident-summary" className="input min-h-[120px]" rows={5} value={summary} onChange={e => setSummary(e.target.value)} placeholder="例: 退職者のアカウントが不正に使われ、メールボックスが閲覧された可能性があります。ログイン履歴では海外IPからアクセスがありました。" data-testid="incident-summary" />
         </div>
 
         <div>
-          <label className="label text-xs">漏洩した可能性のある情報</label>
+          <label className="label">漏洩した可能性のある情報</label>
           <div className="grid gap-2 sm:grid-cols-2">
             {DATA_CATEGORIES.map(c => (
               <label key={c} className="flex items-center gap-2 text-sm text-ink-2">
@@ -241,16 +241,16 @@ export default function IncidentPanel() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="label text-xs" htmlFor="incident-affected">影響を受けた可能性のある人数（任意）</label>
+            <label className="label" htmlFor="incident-affected">影響を受けた可能性のある人数（任意）</label>
             <input id="incident-affected" type="number" min={0} className="input" value={affectedCount} onChange={e => setAffectedCount(e.target.value)} placeholder="例: 12" />
           </div>
           <div>
-            <label className="label text-xs" htmlFor="incident-actions">現在の対応（任意）</label>
+            <label className="label" htmlFor="incident-actions">現在の対応（任意）</label>
             <textarea id="incident-actions" className="input" rows={3} value={actions} onChange={e => setActions(e.target.value)} placeholder="例: 該当アカウントをロックし、全端末をログアウトしました。ログを保全しています。" />
           </div>
         </div>
 
-        <div className="rounded-xl border border-alert-line bg-alert-soft p-3 space-y-2">
+        <div className="rounded-lg bg-alert-soft p-3 space-y-2">
           <p className="text-sm font-semibold text-alert">任意の封じ込め</p>
           <label className="flex items-start gap-2 text-sm text-ink">
             <input type="checkbox" className="mt-1" checked={endAllSessions} onChange={e => setEndAllSessions(e.target.checked)} />

@@ -75,9 +75,9 @@ export default function FreeeSettingsCard() {
             <div><label className="label" htmlFor="freee-secret">Client Secret</label><input id="freee-secret" type="password" autoComplete="off" className="input font-mono text-xs" value={secret} onChange={e => setSecret(e.target.value)} placeholder={st.has_secret ? '設定済み（変更するときだけ入力）' : ''} /></div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-primary" disabled={busy || !clientId.trim() || (!secret && !st.has_secret)} onClick={() => put({ client_id: clientId.trim(), ...(secret ? { client_secret: secret } : {}) }, 'アプリの情報を保存しました')}>アプリの情報を保存</button>
-            {st.client_id && st.has_secret && <a className="btn" href="/api/freee/auth">{st.connected ? 'freeeに接続し直す' : 'freeeに接続'}</a>}
-            {st.connected && <button type="button" className="btn" onClick={disconnect}>接続を外す</button>}
+            <button type="button" className="btn btn-secondary" disabled={busy || !clientId.trim() || (!secret && !st.has_secret)} onClick={() => put({ client_id: clientId.trim(), ...(secret ? { client_secret: secret } : {}) }, 'アプリの情報を保存しました')}>アプリの情報を保存</button>
+            {st.client_id && st.has_secret && <a className="btn btn-secondary" href="/api/freee/auth">{st.connected ? 'freeeに接続し直す' : 'freeeに接続'}</a>}
+            {st.connected && <button type="button" className="btn btn-secondary" onClick={disconnect}>接続を外す</button>}
           </div>
         </div>
 
@@ -112,14 +112,14 @@ export default function FreeeSettingsCard() {
                   </div>
                 ))}
               </div>
-              <button type="button" className="btn btn-primary" disabled={busy || !st.company} onClick={saveMap}>勘定科目を保存</button>
+              <button type="button" className="btn btn-secondary" disabled={busy || !st.company} onClick={saveMap}>勘定科目を保存</button>
             </div>
 
             <div className="space-y-2">
               <h3 className="text-sm font-semibold text-ink">4. 送る範囲と自動送信</h3>
               <div className="max-w-xs"><label className="label" htmlFor="freee-from">この日以降に支払ったものを送る</label>
                 <div className="flex gap-2"><input id="freee-from" type="date" className="input" value={syncFrom} onChange={e => setSyncFrom(e.target.value)} />
-                  <button type="button" className="btn" disabled={busy} onClick={() => put({ sync_from: syncFrom }, '連携の開始日を保存しました')}>開始日を保存</button></div>
+                  <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => put({ sync_from: syncFrom }, '連携の開始日を保存しました')}>開始日を保存</button></div>
                 <p className="text-xs text-ink-3 mt-1">これより前の分は、すでにfreeeに入っている想定で送りません。</p></div>
               <label className="flex items-start gap-2 text-sm text-ink"><input type="checkbox" className="mt-1" checked={st.auto_sync} disabled={busy} onChange={e => put({ auto_sync: e.target.checked }, e.target.checked ? '自動送信をオンにしました' : '自動送信をオフにしました')} />
                 <span>支払い済みになったら自動でfreeeに送る<span className="block text-xs text-ink-3">オフのときは「振込データ › freee連携」の「今すぐ送る」で送ります。</span></span></label>
@@ -129,7 +129,7 @@ export default function FreeeSettingsCard() {
           </>
         )}
         {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-ok' : 'text-alert'}`}>{msg.text}</p>}
-        <p className="text-xs text-ink-3">このカードの設定は、それぞれのボタンですぐ保存されます（画面下の「設定を保存」は押さなくて構いません）。</p>
+        <p className="text-xs text-ink-3">この項目の設定は、それぞれのボタンですぐ保存されます（画面下の「設定を保存」は押さなくて構いません）。</p>
       </div>
     </FoldCard>
   );

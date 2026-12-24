@@ -34,9 +34,9 @@ export default function SessionsPanel() {
   }
 
   return (
-    <section aria-label="ログイン中の端末" className="card p-4 sm:p-5 space-y-3">
+    <section aria-label="ログイン中の端末" className="border-t border-line pt-5 space-y-3">
       <div className="flex items-center gap-2">
-        <h2 className="flex-1 text-sm font-semibold text-ink">ログイン中の端末{rows && <span className="ml-2 text-xs font-normal text-ink-3">{rows.length}件</span>}</h2>
+        <h2 className="flex-1 text-base font-bold text-ink">ログイン中の端末{rows && <span className="ml-2 text-xs font-normal text-ink-3">{rows.length}件</span>}</h2>
         <button onClick={load} className="btn btn-secondary btn-sm max-md:min-h-10">更新</button>
       </div>
       {msg && <p role="status" className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>{msg.text}</p>}
@@ -54,7 +54,7 @@ export default function SessionsPanel() {
                   </span>
                   <div className="order-3 flex basis-full flex-wrap items-center gap-x-2 gap-y-0.5 md:order-3 md:basis-auto">
                     <span className="font-mono text-xs text-ink-2">{s.ip_address}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${nw.cls}`}>{nw.label}</span>
+                    <span className={`badge ${nw.cls}`}>{nw.label}</span>
                     <span className="text-xs text-ink-3">{deviceLabel(s.user_agent)}</span>
                   </div>
                   <span className="order-4 basis-full text-xs text-ink-3 md:order-4 md:basis-auto">開始 {when(s.created_at)} ・ 期限 {when(s.expires_at)}</span>

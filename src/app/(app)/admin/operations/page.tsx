@@ -1,4 +1,5 @@
 'use client';
+import PageHeader from '@/components/ui/PageHeader';
 import { useEffect, useState } from 'react';
 
 type SyncState = {
@@ -123,13 +124,8 @@ export default function OperationsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-ink">運用状況</h1>
-          <p className="hidden md:block text-xs text-ink-3 mt-0.5">同期エラー・通知失敗・監査ログを確認します</p>
-        </div>
-        <button onClick={load} className="btn btn-secondary btn-sm shrink-0 max-md:min-h-10">更新</button>
-      </div>
+      <PageHeader title="運用状況" hint="同期エラー・通知失敗・監査ログを確認します"
+        actions={<button onClick={load} className="btn btn-secondary btn-sm max-md:min-h-10">更新</button>} />
 
       {/* Tabs */}
       <div className="border-b border-line">
@@ -139,9 +135,9 @@ export default function OperationsPage() {
               key={t.id}
               onClick={() => setTab(t.id)}
               aria-pressed={tab === t.id}
-              className={`inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-t-md border-b-2 px-0.5 pb-2 pt-0.5 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark ${
+              className={`inline-flex min-h-10 items-center gap-2 whitespace-nowrap rounded-t-md border-b-2 px-0.5 text-sm -mb-px transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark ${
                 tab === t.id
-                  ? 'border-ink text-ink'
+                  ? 'border-ink font-semibold text-ink'
                   : 'border-transparent text-ink-2 hover:text-ink'
               }`}
             >
@@ -157,7 +153,7 @@ export default function OperationsPage() {
       {loading ? (
         <div role="status" className="flex items-center justify-center h-48 text-sm text-ink-3">読み込み中…</div>
       ) : loadError ? (
-        <div className="card px-4 py-10 text-center" role="alert">
+        <div className="px-4 py-10 text-center" role="alert">
           <p className="text-sm text-alert">運用状況を読み込めませんでした。時間をおいてもう一度お試しください。</p>
           <button type="button" onClick={() => void load()} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10">再読み込み</button>
         </div>
@@ -165,39 +161,39 @@ export default function OperationsPage() {
         <>
           {/* Sync tab */}
           {tab === 'sync' && (
-            <div className="card overflow-hidden">
+            <div className="border-y border-line">
               {syncs.length === 0 ? (
                 <p className="px-4 py-10 text-center text-sm text-ink-3">データなし</p>
               ) : (
                 <>
-                  <p className="px-4 py-2 text-xs text-ink-3 sm:hidden">表は横にスワイプできます</p>
+                  <p className="py-2 text-xs text-ink-3 sm:hidden">表は横にスワイプできます</p>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm min-w-[720px]">
                       <thead>
-                        <tr className="border-b border-line bg-side">
-                          <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">メールアカウント</th>
-                          <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">同期状態</th>
-                          <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">最終成功</th>
-                          <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">接続テスト</th>
-                          <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">エラー</th>
+                        <tr className="border-b border-line text-[0.8125rem]">
+                          <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">メールアカウント</th>
+                          <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">同期状態</th>
+                          <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">最終成功</th>
+                          <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">接続テスト</th>
+                          <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">エラー</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
                         {syncs.map((s) => (
-                          <tr key={s.mailbox_id} className={s.status === 'error' ? 'bg-alert-soft' : 'hover:bg-side'}>
-                            <td className="px-4 py-3">
+                          <tr key={s.mailbox_id} className="hover:bg-side">
+                            <td className="px-2 py-2.5">
                               <p className="font-medium text-ink">{s.mailbox_name}</p>
                               <p className="text-xs text-ink-3">{s.mailbox_email}</p>
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap">
+                            <td className="px-2 py-2.5 whitespace-nowrap">
                               <div className="flex items-center gap-2">
                                 <StatusDot status={s.status} />
                                 <span className="text-ink-2">{syncStatusLabel(s.status)}</span>
                               </div>
                               <p className="text-xs text-ink-3 mt-0.5">{formatDate(s.last_sync_started_at)}</p>
                             </td>
-                            <td className="px-4 py-3 text-ink-3 text-xs whitespace-nowrap">{formatDate(s.last_success_at)}</td>
-                            <td className="px-4 py-3 whitespace-nowrap">
+                            <td className="px-2 py-2.5 text-ink-3 text-xs whitespace-nowrap">{formatDate(s.last_success_at)}</td>
+                            <td className="px-2 py-2.5 whitespace-nowrap">
                               {s.last_test_status ? (
                                 <span className={`badge ${s.last_test_status === 'success' ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>
                                   {testStatusLabel(s.last_test_status)}
@@ -205,7 +201,7 @@ export default function OperationsPage() {
                               ) : <span className="text-ink-3">未テスト</span>}
                               <p className="text-xs text-ink-3 mt-0.5">{formatDate(s.last_tested_at)}</p>
                             </td>
-                            <td className={`px-4 py-3 text-xs max-w-xs truncate ${s.last_error ? 'text-alert' : 'text-ink-3'}`} title={s.last_error || ''}>
+                            <td className={`px-2 py-2.5 text-xs max-w-xs truncate ${s.last_error ? 'text-alert' : 'text-ink-3'}`} title={s.last_error || ''}>
                               {s.last_error || '—'}
                             </td>
                           </tr>
@@ -220,31 +216,31 @@ export default function OperationsPage() {
 
           {/* Notification fails tab */}
           {tab === 'notif' && (
-            <div className="card overflow-hidden">
+            <div className="border-y border-line">
               {notifFails.length === 0 ? (
                 <p className="px-4 py-10 text-center text-sm text-ink-3">通知失敗なし</p>
               ) : (
                 <>
-                  <p className="px-4 py-2 text-xs text-ink-3 sm:hidden">表は横にスワイプできます</p>
+                  <p className="py-2 text-xs text-ink-3 sm:hidden">表は横にスワイプできます</p>
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm min-w-[640px]">
                       <thead>
-                        <tr className="border-b border-line bg-side">
-                          <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">通知タイトル</th>
-                          <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">チャンネル</th>
-                          <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">エラー</th>
-                          <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">日時</th>
-                          <th className="px-4 py-3"></th>
+                        <tr className="border-b border-line text-[0.8125rem]">
+                          <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">通知タイトル</th>
+                          <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">チャンネル</th>
+                          <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">エラー</th>
+                          <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">日時</th>
+                          <th className="px-2 py-2"></th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-line">
                         {notifFails.map((f) => (
                           <tr key={f.id} className="hover:bg-side">
-                            <td className="px-4 py-3 font-medium text-ink">{f.event?.title || '—'}</td>
-                            <td className="px-4 py-3 text-ink-3 whitespace-nowrap">{f.channel}</td>
-                            <td className="px-4 py-3 text-xs text-alert max-w-xs truncate" title={f.error_message || ''}>{f.error_message || '—'}</td>
-                            <td className="px-4 py-3 text-xs text-ink-3 whitespace-nowrap">{formatDate(f.created_at)}</td>
-                            <td className="px-4 py-3 whitespace-nowrap">
+                            <td className="px-2 py-2.5 font-medium text-ink">{f.event?.title || '—'}</td>
+                            <td className="px-2 py-2.5 text-ink-3 whitespace-nowrap">{f.channel}</td>
+                            <td className="px-2 py-2.5 text-xs text-alert max-w-xs truncate" title={f.error_message || ''}>{f.error_message || '—'}</td>
+                            <td className="px-2 py-2.5 text-xs text-ink-3 whitespace-nowrap">{formatDate(f.created_at)}</td>
+                            <td className="px-2 py-2.5 whitespace-nowrap">
                               <button
                                 onClick={() => retryNotif(f.id)}
                                 disabled={retrying.has(f.id)}
@@ -278,33 +274,33 @@ export default function OperationsPage() {
                 />
                 <button onClick={searchLogs} className="btn btn-primary shrink-0">検索</button>
               </div>
-              <div className="card overflow-hidden">
+              <div className="border-y border-line">
                 {logs.length === 0 ? (
                   <p className="px-4 py-10 text-center text-sm text-ink-3">ログなし</p>
                 ) : (
                   <>
-                    <p className="px-4 py-2 text-xs text-ink-3 sm:hidden">表は横にスワイプできます</p>
+                    <p className="py-2 text-xs text-ink-3 sm:hidden">表は横にスワイプできます</p>
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm min-w-[600px]">
                         <thead>
-                          <tr className="border-b border-line bg-side">
-                            <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">操作者</th>
-                            <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">操作</th>
-                            <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">対象</th>
-                            <th className="text-left px-4 py-3 font-medium text-ink-3 whitespace-nowrap">日時</th>
+                          <tr className="border-b border-line text-[0.8125rem]">
+                            <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">操作者</th>
+                            <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">操作</th>
+                            <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">対象</th>
+                            <th className="text-left px-2 py-2 font-normal text-ink-3 whitespace-nowrap">日時</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-line">
                           {logs.map((l) => (
                             <tr key={l.id} className="hover:bg-side">
-                              <td className="px-4 py-3 text-ink-2 whitespace-nowrap">{l.actor?.name || l.actor_user_id || '—'}</td>
-                              <td className="px-4 py-3">
+                              <td className="px-2 py-2.5 text-ink-2 whitespace-nowrap">{l.actor?.name || l.actor_user_id || '—'}</td>
+                              <td className="px-2 py-2.5">
                                 <span className="badge bg-soft text-ink-2 font-mono text-xs">{l.action_type}</span>
                               </td>
-                              <td className="px-4 py-3 text-xs text-ink-3">
+                              <td className="px-2 py-2.5 text-xs text-ink-3">
                                 {l.target_type}{l.target_id ? ` / ${l.target_id.slice(0, 8)}…` : ''}
                               </td>
-                              <td className="px-4 py-3 text-xs text-ink-3 whitespace-nowrap">{formatDate(l.created_at)}</td>
+                              <td className="px-2 py-2.5 text-xs text-ink-3 whitespace-nowrap">{formatDate(l.created_at)}</td>
                             </tr>
                           ))}
                         </tbody>

@@ -14,7 +14,7 @@ export const btnPrimary = 'btn-primary min-h-10 md:min-h-9';
 // Row actions (編集・取り下げ etc.): words that still give a 40px touch area on phones. Add text-alert for the ones that take something away.
 export const textAction = 'inline-flex min-h-10 items-center rounded-md px-2.5 text-[0.8125rem] font-semibold hover:bg-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:min-h-8';
 // The footer of a dialog: always reachable at the bottom while the form scrolls.
-export const modalFooter = 'sticky bottom-0 z-10 -mx-4 mt-4 flex flex-wrap justify-end gap-2 border-t border-line bg-panel px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:rounded-b-2xl md:pb-3';
+export const modalFooter = 'modal-footer sticky bottom-0 z-10 -mx-4 mt-4 flex flex-wrap justify-end gap-2 border-t border-line bg-panel px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:rounded-b-2xl md:pb-3';
 
 export const yen = (n: number) => `¥${n.toLocaleString('ja-JP')}`;
 
@@ -105,7 +105,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   useModalLayer(true, onClose);
   useFocusTrap(panelRef, true);
   return (
-    <div className="fixed inset-0 z-70 flex items-end md:items-center justify-center bg-ink/40 p-0 md:p-4" onClick={onClose}>
+    <div className="fixed inset-0 z-70 m-0! flex items-end md:items-center justify-center bg-ink/40 p-0 md:p-4" onClick={onClose}>
       <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="w-full md:max-w-xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-t-sheet md:rounded-2xl bg-panel px-4 pt-4 pb-0 shadow-xl focus:outline-hidden" onClick={e => e.stopPropagation()}>
         <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-edge md:hidden" />
         <h3 className="mb-3 text-base font-bold text-ink">{title}</h3>

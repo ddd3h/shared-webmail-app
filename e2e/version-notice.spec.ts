@@ -9,8 +9,9 @@ test('初めて開いたときは、ポップアップを出さずに版だけ�
   await page.goto('/threads');
   await expect(page.getByRole('heading', { name: 'メール', exact: true })).toBeVisible();
   await expect(page.getByRole('status')).toHaveCount(0);
-  const stored = await page.evaluate(() => localStorage.getItem('app-version'));
-  expect(stored).toMatch(/^\d+\.\d+\.\d+$/);
+  // the heading is in the HTML from the server, so it can be there before the script that remembers the version has run
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('app-version') ?? '')).toMatch(/^\d+\.\d+\.\d+$/);
+  await expect(page.getByRole('status')).toHaveCount(0);
 });
 
 test('版が上がったら、数秒だけ「アップデートしました」と新しい版を出す', async ({ page }) => {

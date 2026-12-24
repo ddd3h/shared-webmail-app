@@ -33,7 +33,7 @@ export default function LoginHistoryPanel() {
   useEffect(() => { const t = setTimeout(() => { setRows(null); void load(q, onlyFailed); }, 250); return () => clearTimeout(t); }, [q, onlyFailed, load]);
 
   return (
-    <section aria-label="ログイン履歴" className="card p-4 sm:p-5 space-y-3">
+    <section aria-label="ログイン履歴" className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <input type="search" aria-label="履歴を検索" placeholder="メール・IP・組織・場所で検索…" className="input min-w-48 max-w-sm flex-1 text-sm max-md:min-h-10" value={q} onChange={e => setQ(e.target.value)} />
         <label className="flex min-h-10 cursor-pointer items-center gap-1.5 text-sm text-ink-2 md:min-h-0"><input type="checkbox" className="h-4 w-4" checked={onlyFailed} onChange={e => setOnlyFailed(e.target.checked)} />失敗だけ</label>
@@ -51,7 +51,7 @@ export default function LoginHistoryPanel() {
                 {rows.map(l => (
                   <tr key={l.id}>
                     <td className="py-1.5 whitespace-nowrap text-ink-2">{when(l.at)}</td>
-                    <td className="py-1.5"><span className={`rounded-sm px-1.5 py-0.5 text-[11px] ${l.success ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>{l.success ? '成功' : `失敗${l.reason ? `（${reasonLabel(l.reason)}）` : ''}`}</span></td>
+                    <td className="py-1.5"><span className={`badge ${l.success ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>{l.success ? '成功' : `失敗${l.reason ? `（${reasonLabel(l.reason)}）` : ''}`}</span></td>
                     <td className="py-1.5">{l.name ?? <span className="font-mono text-xs text-ink-3">{l.email}</span>}</td>
                     <td className="py-1.5 text-ink-2"><span className="font-mono text-xs">{l.ip}</span> {l.place}</td>
                     <td className="py-1.5 text-ink-3">{l.device}</td>

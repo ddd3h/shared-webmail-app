@@ -100,7 +100,7 @@ export default function ScheduleSendModal({ initialValue, initialError, onConfir
   const minDate = toLocalInput(new Date()).split('T')[0];
 
   return (
-    <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-ink/40" onClick={onClose}>
+    <div className="fixed inset-0 z-300 m-0! flex items-center justify-center p-4 bg-ink/40" onClick={onClose}>
       <div
         ref={dialogRef}
         tabIndex={-1}

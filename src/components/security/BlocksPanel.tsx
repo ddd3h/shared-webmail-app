@@ -31,11 +31,11 @@ export default function BlocksPanel({ blocks, page, pages, total, onPage, onChan
   }
 
   return (
-    <section aria-label="ブロック中のアドレス" className="card p-4 sm:p-5">
+    <section aria-label="ブロック中のアドレス" className="border-t border-line pt-5">
       <h2>
         <button type="button" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(v => !v)}
           className="flex min-h-11 w-full items-center gap-2 rounded-lg text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark">
-          <span className="font-semibold text-ink">ブロック中のアドレス</span>
+          <span className="text-base font-bold text-ink">ブロック中のアドレス</span>
           <span className="rounded-full bg-soft px-2 py-0.5 text-xs tabular-nums text-ink-2">全{total}件</span>
           <span className="ml-auto text-xs text-ink-2">{open ? '閉じる' : '一覧を見る'}</span>
           <svg aria-hidden className={`h-4 w-4 shrink-0 text-ink-3 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
@@ -48,7 +48,7 @@ export default function BlocksPanel({ blocks, page, pages, total, onPage, onChan
             {blocks.map(b => (
               <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
                 <span className="font-mono text-ink">{b.ip}</span>
-                <span className={`rounded-sm px-1.5 py-0.5 text-[11px] ${b.source === 'auto' ? 'bg-alert-soft text-alert' : 'bg-soft text-ink-2'}`}>{b.source === 'auto' ? '自動' : '手動'}</span>
+                <span className={`badge ${b.source === 'auto' ? 'bg-alert-soft text-alert' : 'bg-soft text-ink-2'}`}>{b.source === 'auto' ? '自動' : '手動'}</span>
                 {b.trusted && <span className="rounded-sm bg-ok-soft px-1.5 py-0.5 text-[11px] text-ok">信頼するアドレスのため無効</span>}
                 <span className="min-w-40 flex-1 text-xs text-ink-3">{b.reason}</span>
                 <span className="text-xs text-ink-3">{b.expires_at ? `${when(b.expires_at)} まで` : '解除するまで'}</span>
@@ -71,9 +71,9 @@ export default function BlocksPanel({ blocks, page, pages, total, onPage, onChan
           </div>
         )}
         <div className="grid gap-2 sm:grid-cols-[1fr_1fr_6rem_auto] items-end border-t border-line pt-3">
-          <div><label className="label text-xs">アドレス / 範囲</label><input className="input" placeholder="203.0.113.7 または 203.0.113.0/24" value={ip} onChange={e => setIp(e.target.value)} /></div>
-          <div><label className="label text-xs">理由</label><input className="input" value={reason} onChange={e => setReason(e.target.value)} /></div>
-          <div><label className="label text-xs">分（空=無期限）</label><input className="input" type="number" min={1} value={minutes} onChange={e => setMinutes(e.target.value)} /></div>
+          <div><label className="label">アドレス / 範囲</label><input className="input" placeholder="203.0.113.7 または 203.0.113.0/24" value={ip} onChange={e => setIp(e.target.value)} /></div>
+          <div><label className="label">理由</label><input className="input" value={reason} onChange={e => setReason(e.target.value)} /></div>
+          <div><label className="label">分（空=無期限）</label><input className="input" type="number" min={1} value={minutes} onChange={e => setMinutes(e.target.value)} /></div>
           <button onClick={add} disabled={!ip.trim() || !reason.trim()} className="btn btn-primary">ブロック</button>
         </div>
       </div>

@@ -33,7 +33,7 @@ export default function FeatureSetFields({ value, onChange, idPrefix }: {
   }
 
   return (
-    <div className="rounded-xl border border-line bg-panel p-3 sm:col-span-2">
+    <div className="border-t border-line pt-4 sm:col-span-2">
       <label className="label" htmlFor={`${idPrefix}-preset`}>利用できる機能</label>
       <select
         id={`${idPrefix}-preset`}
@@ -45,7 +45,7 @@ export default function FeatureSetFields({ value, onChange, idPrefix }: {
       </select>
 
       <fieldset className="mt-3">
-        <legend className="text-xs font-medium text-ink-2">使う機能（チェックを外すと、その画面とAPIを使えなくなります）</legend>
+        <legend className="text-[0.8125rem] text-ink-2">使う機能（チェックを外すと、その画面とAPIを使えなくなります）</legend>
         <div className="mt-1 grid grid-cols-1 gap-0.5 sm:grid-cols-2">
           {FEATURE_IDS.map(f => {
             const id = `${idPrefix}-${f}`;
@@ -54,7 +54,7 @@ export default function FeatureSetFields({ value, onChange, idPrefix }: {
                 <input
                   id={id}
                   type="checkbox"
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-edge text-mark focus:ring-mark"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-edge focus:ring-mark"
                   checked={!value.disabled.includes(f)}
                   onChange={() => toggle(f)}
                 />

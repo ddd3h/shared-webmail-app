@@ -1226,7 +1226,7 @@ export default function ComposeForm({
     }
 
     return (
-      <div className="fixed inset-0 z-110 flex flex-col sm:items-center sm:justify-center sm:p-4">
+      <div className="fixed inset-0 z-110 m-0! flex flex-col sm:items-center sm:justify-center sm:p-4">
         <div className="absolute inset-0 bg-ink/40" onClick={requestCollapse} />
         {newContactsPrompt}
         {overlay}
@@ -1305,7 +1305,7 @@ function NewContactsPrompt({ emails, onDone }: { emails: string[]; onDone: () =>
   }
 
   return (
-    <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-ink/40">
+    <div className="fixed inset-0 z-300 m-0! flex items-center justify-center p-4 bg-ink/40">
       <div role="dialog" aria-modal="true" aria-labelledby="new-contacts-title" className="bg-panel rounded-2xl shadow-xl w-full max-w-sm p-6">
         <h3 id="new-contacts-title" className="font-semibold text-ink mb-1">連絡先に追加</h3>
         <p className="text-xs text-ink-3 mb-4">

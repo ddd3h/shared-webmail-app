@@ -45,7 +45,7 @@ export default function MileageSettingsCard() {
           <label className="label" htmlFor="mileage-rate">1kmあたりの単価（円）</label>
           <div className="flex gap-2">
             <input id="mileage-rate" type="number" min={1} max={1000} className="input" value={rate} onChange={e => setRate(e.target.value)} />
-            <button type="button" className="btn btn-primary whitespace-nowrap" disabled={saving || !rate} onClick={() => save({ rate_per_km: Number(rate) }, '単価を保存しました')}>保存</button>
+            <button type="button" className="btn btn-secondary whitespace-nowrap" disabled={saving || !rate} onClick={() => save({ rate_per_km: Number(rate) }, '単価を保存しました')}>保存</button>
           </div>
           <p className="text-xs text-ink-3 mt-1">出発地（初期値は自宅）から行き先までの往復距離にこの単価をかけた額が、自家用車の経費になります。変更は、これから申請する分に反映されます（申請済みの金額は変わりません）。</p>
         </div>
@@ -66,7 +66,7 @@ export default function MileageSettingsCard() {
             <label className="label" htmlFor="osrm-url">ルート検索サーバーのアドレス（任意）</label>
             <div className="flex gap-2">
               <input id="osrm-url" className="input font-mono text-xs" value={osrm} onChange={e => setOsrm(e.target.value)} placeholder="空欄なら公開サーバー（router.project-osrm.org）" />
-              <button type="button" className="btn btn-primary whitespace-nowrap" disabled={saving} onClick={() => save({ osrm_url: osrm.trim() }, osrm.trim() ? 'サーバーのアドレスを保存しました' : '公開サーバーに戻しました')}>保存</button>
+              <button type="button" className="btn btn-secondary whitespace-nowrap" disabled={saving} onClick={() => save({ osrm_url: osrm.trim() }, osrm.trim() ? 'サーバーのアドレスを保存しました' : '公開サーバーに戻しました')}>保存</button>
             </div>
             <p className="text-xs text-ink-3 mt-1">件数が増えたときは、自分で立てたOSRMサーバー（日本のOpenStreetMapデータ）のアドレスを入れると、公開サーバーに頼らずに済みます。</p>
           </div>
@@ -76,13 +76,13 @@ export default function MileageSettingsCard() {
           <label className="label" htmlFor="maps-key">Google Maps APIキー（Routes API）</label>
           <div className="flex gap-2">
             <input id="maps-key" type="password" autoComplete="off" className="input font-mono text-xs" value={key} onChange={e => setKey(e.target.value)} placeholder={st.maps_api_key_set ? '設定済み（変更するときだけ入力）' : 'AIza…（Googleマップを使うときだけ）'} />
-            <button type="button" className="btn btn-primary whitespace-nowrap" disabled={saving || !key.trim()} onClick={() => save({ maps_api_key: key.trim() }, 'APIキーを保存しました')}>保存</button>
-            {st.maps_api_key_set && <button type="button" className="btn whitespace-nowrap" disabled={saving} onClick={() => { if (confirm('APIキーを削除しますか？ Googleマップは使えなくなります')) void save({ maps_api_key: '' }, 'APIキーを削除しました'); }}>削除</button>}
+            <button type="button" className="btn btn-secondary whitespace-nowrap" disabled={saving || !key.trim()} onClick={() => save({ maps_api_key: key.trim() }, 'APIキーを保存しました')}>保存</button>
+            {st.maps_api_key_set && <button type="button" className="btn btn-secondary whitespace-nowrap" disabled={saving} onClick={() => { if (confirm('APIキーを削除しますか？ Googleマップは使えなくなります')) void save({ maps_api_key: '' }, 'APIキーを削除しました'); }}>削除</button>}
           </div>
           <p className="text-xs text-ink-3 mt-1">{st.maps_api_key_set ? 'キーは設定済みです。' : 'キーは未設定です。'}Googleマップは、上で選んでいるときだけ使います。</p>
         </div>
         {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-ok' : 'text-alert'}`}>{msg.text}</p>}
-        <p className="text-xs text-ink-3">このカードの設定は、それぞれのボタンですぐ保存されます（画面下の「設定を保存」は押さなくて構いません）。</p>
+        <p className="text-xs text-ink-3">この項目の設定は、それぞれのボタンですぐ保存されます（画面下の「設定を保存」は押さなくて構いません）。</p>
       </div>
     </FoldCard>
   );
