@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import type { ReactNode } from 'react';
 import AdminTabs from '@/components/admin/AdminTabs';
 
-// 管理: one place, with a list of screens on the left (a row that scrolls sideways when there is no room beside the content) (システム設定 / ユーザー / メールアカウント / 迷惑メール / セキュリティ / 運用ログ).
+// 管理: one place, with a list of screens on the left (rows above the content when there is no room beside it; they wrap, so that every name is in sight on a phone) (システム設定 / ユーザー / メールアカウント / 迷惑メール / セキュリティ / 運用ログ).
 // Only system administrators get in (proxy.ts sends everybody else back to the top page; every /api/admin route checks too).
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (

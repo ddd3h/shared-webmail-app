@@ -800,7 +800,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                 <label className="label">VAPID Subject</label>
                 <input className="input" value={getVal('VAPID_SUBJECT')} onChange={e => setVal('VAPID_SUBJECT', e.target.value)} placeholder="mailto:admin@example.com" />
               </div>
-              <button onClick={generateVapid} className="btn btn-secondary btn-sm max-md:min-h-10">🔑 VAPID鍵を自動生成</button>
+              <button onClick={generateVapid} className="btn btn-secondary btn-sm max-md:min-h-10">VAPID鍵を自動生成</button>
             </div>
           </FoldCard>
 

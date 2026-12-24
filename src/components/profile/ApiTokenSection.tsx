@@ -256,7 +256,7 @@ export default function ApiTokenSection() {
             <button onClick={copy} className="btn btn-secondary btn-sm max-md:min-h-10">{copied ? 'コピーしました' : 'コピー'}</button>
             <span role="status" aria-live="polite" className="text-[11px] text-wait">{copied ? 'クリップボードにコピーしました' : 'トークンは安全な場所に保管し、会話や文書に貼らないでください'}</span>
           </div>
-          <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-primary p-2.5 text-[11px] leading-relaxed text-gray-100">{`curl -H "Authorization: Bearer $TOKEN" ${origin}/api/token/${exampleScope}`}</pre>
+          <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-primary p-2.5 text-[11px] leading-relaxed text-white">{`curl -H "Authorization: Bearer $TOKEN" ${origin}/api/token/${exampleScope}`}</pre>
         </div>
       )}
 

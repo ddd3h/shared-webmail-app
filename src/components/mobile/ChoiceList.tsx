@@ -14,7 +14,7 @@ export default function ChoiceList({ choices, value, onPick }: { choices: Choice
               <span className="block text-base text-ink">{c.label}</span>
               {c.hint && <span className="block text-xs text-ink-3">{c.hint}</span>}
             </span>
-            {c.value === value && <span aria-hidden className="text-mark">✓</span>}
+            {c.value === value && <span aria-hidden className="text-ink">✓</span>}
           </button>
         </li>
       ))}

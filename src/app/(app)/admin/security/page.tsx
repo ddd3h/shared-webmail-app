@@ -111,10 +111,10 @@ export default function SecurityAdminPage() {
   return (
     <div className="space-y-5">
       <PageHeader title="セキュリティ" hint="ログインの状況、攻撃の分析、アクセスの条件、インシデントの報告（システム管理者だけが見られます）" />
-      <div role="tablist" aria-label="セキュリティの項目" className="-mx-4 flex gap-5 overflow-x-auto whitespace-nowrap border-b border-line px-4 scrollbar-none sm:mx-0 sm:px-0">
+      <div role="tablist" aria-label="セキュリティの項目" className="flex flex-wrap gap-x-5 border-b border-line">
         {TABS.map(t => (
           <button key={t.k} id={`tab-${t.k}`} role="tab" aria-selected={tab === t.k} aria-controls={`panel-${t.k}`} onClick={() => choose(t.k)}
-            className={`-mb-px min-h-10 shrink-0 border-b-2 px-0.5 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark ${tab === t.k ? 'border-ink font-semibold text-ink' : 'border-transparent text-ink-2 hover:text-ink'}`}>{t.l}</button>
+            className={`-mb-px min-h-10 shrink-0 whitespace-nowrap border-b-2 px-0.5 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark ${tab === t.k ? 'border-ink font-semibold text-ink' : 'border-transparent text-ink-2 hover:text-ink'}`}>{t.l}</button>
         ))}
       </div>
       {/* only the selected tab is on the page, so only its data is asked for */}

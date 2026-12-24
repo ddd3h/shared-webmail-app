@@ -11,7 +11,7 @@ const METHOD_COLOR: Record<string, string> = {
 };
 
 const Code = ({ children }: { children: string }) => (
-  <pre className="overflow-x-auto rounded-lg bg-primary p-3 text-xs leading-relaxed text-gray-100 whitespace-pre-wrap break-all">{children}</pre>
+  <pre className="overflow-x-auto rounded-lg bg-primary p-3 text-xs leading-relaxed text-white whitespace-pre-wrap break-all">{children}</pre>
 );
 
 // Only reachable when signed in: it lives under (app), and src/proxy.ts sends everyone else to /login.

@@ -1,5 +1,4 @@
 'use client';
-import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -15,16 +14,9 @@ export const ADMIN_TABS = [
 
 export default function AdminTabs() {
   const pathname = usePathname();
-  const listRef = useRef<HTMLUListElement>(null);
-  // on a phone the row is wider than the screen: bring the open screen's name into view
-  useEffect(() => {
-    const list = listRef.current;
-    const current = list?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (list && current) list.scrollLeft = current.offsetLeft - (list.clientWidth - current.offsetWidth) / 2;
-  }, [pathname]);
   return (
     <nav aria-label="管理メニュー">
-      <ul ref={listRef} className="relative -mx-4 flex gap-5 overflow-x-auto border-b border-line px-4 scrollbar-none sm:mx-0 sm:px-0 xl:flex-col xl:gap-0.5 xl:border-b-0">
+      <ul className="flex flex-wrap gap-x-5 border-b border-line xl:flex-col xl:flex-nowrap xl:gap-0.5 xl:border-b-0">
         {ADMIN_TABS.map(t => {
           const active = pathname === t.href || pathname.startsWith(`${t.href}/`);
           return (

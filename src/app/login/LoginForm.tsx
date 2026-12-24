@@ -185,7 +185,7 @@ export default function LoginForm() {
   }
 
   if (resuming) {
-    return <div className="card p-8 shadow-xl text-center text-sm text-ink-3" role="status">ログインしています…</div>;
+    return <div className="text-sm text-ink-3" role="status">ログインしています…</div>;
   }
 
   return (
