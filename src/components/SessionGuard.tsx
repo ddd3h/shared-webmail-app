@@ -121,7 +121,7 @@ function ProofDialog({ onDone }: { onDone: (ok: boolean) => void }) {
 /** The address changed: no way past it but the proof (or logging out), so the dialog cannot be dismissed. */
 function AddressDialog({ onDone }: { onDone: (r: AddressResult) => void }) {
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="address-check-title">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-labelledby="address-check-title">
       <div className="w-full max-w-sm rounded-xl bg-panel p-5 shadow-xl">
         <h2 id="address-check-title" className="mb-3 text-base font-semibold text-ink">本人確認</h2>
         <AddressCheck onDone={onDone} />

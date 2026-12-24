@@ -116,7 +116,7 @@ export default function MobileNav({ user }: { user: NavUser }) {
 
       {sheet.mounted && (
         <div className="md:hidden fixed inset-0 z-60 flex flex-col justify-end">
-          <div className={`absolute inset-0 bg-black/40 transition-opacity duration-300 ${sheet.shown ? 'opacity-100' : 'opacity-0'}`} onClick={sheet.close} />
+          <div className={`absolute inset-0 bg-ink/40 transition-opacity duration-300 ${sheet.shown ? 'opacity-100' : 'opacity-0'}`} onClick={sheet.close} />
           <div
             ref={sheet.sheetRef} {...sheet.touch}
             id="mobile-menu-sheet" role="dialog" aria-modal="true" aria-label="メニュー" tabIndex={-1}
