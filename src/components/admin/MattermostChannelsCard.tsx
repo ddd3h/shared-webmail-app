@@ -61,23 +61,23 @@ export default function MattermostChannelsCard() {
   return (
     <FoldCard title="Mattermost 議論の投稿先" label="Mattermost 議論の投稿先" className="card p-6" bodyClass="">
       <div className="space-y-4">
-        <p className="text-xs text-gray-500">「Mattermostで議論」ボタンで選べるチャンネルを登録します。公開は、スレッドを見られる人なら誰でも選べます。非公開は、選んだ人（と管理者）だけが選べます。</p>
-        {msg && <p className={`text-sm ${msg.ok ? 'text-green-700' : 'text-red-600'}`}>{msg.text}</p>}
+        <p className="text-xs text-ink-3">「Mattermostで議論」ボタンで選べるチャンネルを登録します。公開は、スレッドを見られる人なら誰でも選べます。非公開は、選んだ人（と管理者）だけが選べます。</p>
+        {msg && <p className={`text-sm ${msg.ok ? 'text-ok' : 'text-alert'}`}>{msg.text}</p>}
         <ul className="space-y-1.5">
-          {items.length === 0 && <li className="text-sm text-gray-500">登録されたチャンネルはありません</li>}
+          {items.length === 0 && <li className="text-sm text-ink-3">登録されたチャンネルはありません</li>}
           {items.map(c => (
-            <li key={c.id} className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm">
+            <li key={c.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2 text-sm">
               <span className="flex-1 truncate">{c.name}</span>
-              <span className={`text-xs ${c.visibility === 'private' ? 'text-amber-700' : 'text-gray-500'}`}>{c.visibility === 'private' ? `非公開・${c.user_ids.length}人` : '公開'}</span>
-              <button type="button" className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs text-blue-600 transition-colors hover:bg-blue-50 md:min-h-0 md:px-0 md:hover:bg-transparent md:hover:underline" onClick={() => edit(c)}>編集</button>
-              <button type="button" className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs text-red-600 transition-colors hover:bg-red-50 md:min-h-0 md:px-0 md:hover:bg-transparent md:hover:underline" onClick={() => remove(c)}>外す</button>
+              <span className={`text-xs ${c.visibility === 'private' ? 'text-wait' : 'text-ink-3'}`}>{c.visibility === 'private' ? `非公開・${c.user_ids.length}人` : '公開'}</span>
+              <button type="button" className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs text-mark transition-colors hover:bg-side md:min-h-0 md:px-0 md:hover:bg-transparent md:hover:underline" onClick={() => edit(c)}>編集</button>
+              <button type="button" className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs text-alert transition-colors hover:bg-alert-soft md:min-h-0 md:px-0 md:hover:bg-transparent md:hover:underline" onClick={() => remove(c)}>外す</button>
             </li>
           ))}
         </ul>
         {editId === null ? (
           <button type="button" className="btn btn-secondary btn-sm max-md:min-h-10" onClick={() => edit(null)}>チャンネルを追加</button>
         ) : (
-          <div className="space-y-3 rounded-lg border border-gray-200 p-3">
+          <div className="space-y-3 rounded-lg border border-line p-3">
             {editId === 'new' && (
               <div>
                 <button type="button" className="btn btn-secondary btn-sm max-md:min-h-10" onClick={loadAvailable}>Botが入っているチャンネルから選ぶ</button>
@@ -97,7 +97,7 @@ export default function MattermostChannelsCard() {
               <label className="flex min-h-10 cursor-pointer items-center gap-2"><input type="radio" name="mmc-vis" checked={form.visibility === 'private'} onChange={() => setForm({ ...form, visibility: 'private' })} />非公開（選んだ人だけ）</label>
             </fieldset>
             {form.visibility === 'private' && (
-              <div className="max-h-48 overflow-y-auto rounded-lg border border-gray-200 p-2">
+              <div className="max-h-48 overflow-y-auto rounded-lg border border-line p-2">
                 {people.map(p => (
                   <label key={p.id} className="flex min-h-10 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={form.user_ids.includes(p.id)} onChange={() => toggleUser(p.id)} />{p.name}</label>
                 ))}

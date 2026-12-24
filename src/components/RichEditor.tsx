@@ -319,8 +319,8 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
         title={title}
         aria-label={title}
         aria-pressed={active}
-        className={`inline-flex items-center justify-center shrink-0 h-10 w-10 sm:h-auto sm:w-auto sm:min-h-0 sm:min-w-0 px-2 py-1 rounded-lg sm:rounded text-sm transition-colors select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${
-          active ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-200 hover:text-gray-900'
+        className={`inline-flex items-center justify-center shrink-0 h-10 w-10 sm:h-auto sm:w-auto sm:min-h-0 sm:min-w-0 px-2 py-1 rounded-lg sm:rounded text-sm transition-colors select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1 ${
+          active ? 'bg-mark-soft text-mark' : 'text-ink-2 hover:bg-line hover:text-ink'
         }`}
       >
         {children}
@@ -328,9 +328,9 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
     );
 
     return (
-      <div className="border border-gray-200 rounded-lg focus-within:ring-2 focus-within:ring-blue-500 focus-within:border-blue-500">
+      <div className="border border-line rounded-lg focus-within:ring-2 focus-within:ring-mark focus-within:border-mark">
         {/* Toolbar */}
-        <div role="toolbar" aria-label="書式設定" className="flex flex-wrap sm:flex-nowrap items-center gap-0.5 px-2 py-1.5 border-b border-gray-200 bg-gray-50 rounded-t-lg">
+        <div role="toolbar" aria-label="書式設定" className="flex flex-wrap sm:flex-nowrap items-center gap-0.5 px-2 py-1.5 border-b border-line bg-side rounded-t-lg">
           <ToolBtn onClick={() => editor.chain().focus().toggleBold().run()} title="太字 (Ctrl+B)" active={editor.isActive('bold')}>
             <strong>B</strong>
           </ToolBtn>
@@ -344,7 +344,7 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
             <span className="line-through">S</span>
           </ToolBtn>
 
-          <div aria-hidden="true" className="w-px h-5 bg-gray-300 mx-1 shrink-0" />
+          <div aria-hidden="true" className="w-px h-5 bg-edge mx-1 shrink-0" />
 
           {/* Font size */}
           <select
@@ -354,7 +354,7 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
               editor.chain().focus().setFontSize(`${e.target.value}pt`).run();
             }}
             onMouseDown={(e) => e.stopPropagation()}
-            className="shrink-0 h-10 sm:h-auto text-xs border border-gray-200 rounded-lg sm:rounded-sm px-2 sm:px-1.5 py-1 bg-white text-gray-600 cursor-pointer hover:border-gray-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
+            className="shrink-0 h-10 sm:h-auto text-xs border border-line rounded-lg sm:rounded-sm px-2 sm:px-1.5 py-1 bg-panel text-ink-2 cursor-pointer hover:border-edge focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
             title="フォントサイズ (pt)"
           >
             {FONT_SIZES.map(pt => <option key={pt} value={pt}>{pt}pt</option>)}
@@ -370,7 +370,7 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
               aria-label="文字色"
               aria-haspopup="true"
               aria-expanded={colorOpen}
-              className={`inline-flex items-center justify-center min-w-10 sm:min-w-0 h-10 sm:h-auto px-2 py-1 rounded-lg sm:rounded text-sm text-gray-600 hover:bg-gray-200 select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 ${colorOpen ? 'bg-blue-100 text-blue-700' : ''}`}
+              className={`inline-flex items-center justify-center min-w-10 sm:min-w-0 h-10 sm:h-auto px-2 py-1 rounded-lg sm:rounded text-sm text-ink-2 hover:bg-line select-none focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark ${colorOpen ? 'bg-mark-soft text-mark' : ''}`}
             >
               <span className="font-bold leading-none" style={{ borderBottom: '3px solid #ef4444' }}>A</span>
               <svg className="w-2 h-2 ml-0.5" viewBox="0 0 8 6" fill="currentColor"><path d="M4 6L0 0h8z" /></svg>
@@ -379,8 +379,8 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
               <>
                 {/* On phones the palette can reach the fixed bottom bar; catch the first outside tap instead of following it. */}
                 <div aria-hidden="true" className="fixed inset-0 z-50 sm:hidden" onMouseDown={e => e.stopPropagation()} onClick={() => setColorOpen(false)} />
-                <div className="absolute top-full right-0 sm:left-0 sm:right-auto mt-1 z-[60] bg-white border border-gray-200 rounded-xl shadow-xl p-3 w-64 sm:w-56">
-                  <p className="text-xs text-gray-500 mb-2 font-medium">文字色</p>
+                <div className="absolute top-full right-0 sm:left-0 sm:right-auto mt-1 z-[60] bg-panel border border-line rounded-xl shadow-xl p-3 w-64 sm:w-56">
+                  <p className="text-xs text-ink-3 mb-2 font-medium">文字色</p>
                   <div className="grid grid-cols-5 gap-1.5 mb-2">
                     {PALETTE_COLORS.map(c => (
                       <button
@@ -394,17 +394,17 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
                         }}
                         title={c}
                         aria-label={`文字色 ${c}`}
-                        className="w-10 h-10 sm:w-7 sm:h-7 rounded-md border border-gray-200 hover:scale-110 transition-transform cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
+                        className="w-10 h-10 sm:w-7 sm:h-7 rounded-md border border-line hover:scale-110 transition-transform cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
                         style={{ backgroundColor: c }}
                       />
                     ))}
                   </div>
                   <div>
-                    <p className="text-xs text-gray-500 mb-1">カスタム</p>
+                    <p className="text-xs text-ink-3 mb-1">カスタム</p>
                     <input
                       type="color"
                       aria-label="カスタム文字色"
-                      className="w-full h-10 sm:h-7 rounded-sm cursor-pointer border border-gray-200"
+                      className="w-full h-10 sm:h-7 rounded-sm cursor-pointer border border-line"
                       defaultValue="#000000"
                       onMouseDown={(e) => e.stopPropagation()}
                       onChange={(e) => { editor.chain().focus().setColor(e.target.value).run(); onInput?.(); setColorOpen(false); }}
@@ -415,7 +415,7 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
             )}
           </div>
 
-          <div aria-hidden="true" className="w-px h-5 bg-gray-300 mx-1 shrink-0" />
+          <div aria-hidden="true" className="w-px h-5 bg-edge mx-1 shrink-0" />
 
           <ToolBtn onClick={() => editor.chain().focus().setTextAlign('left').run()} title="左揃え" active={editor.isActive({ textAlign: 'left' })}>
             <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><path d="M2 4h12v1.5H2zm0 3h8v1.5H2zm0 3h12v1.5H2zm0 3h8v1.5H2z" /></svg>
@@ -424,7 +424,7 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
             <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><path d="M2 4h12v1.5H2zm2 3h8v1.5H4zm-2 3h12v1.5H2zm2 3h8v1.5H4z" /></svg>
           </ToolBtn>
 
-          <div aria-hidden="true" className="w-px h-5 bg-gray-300 mx-1 shrink-0" />
+          <div aria-hidden="true" className="w-px h-5 bg-edge mx-1 shrink-0" />
 
           <ToolBtn onClick={() => editor.chain().focus().toggleBlockquote().run()} title="引用を挿入" active={editor.isActive('blockquote')}>
             <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><path d="M3.5 5C2.67 5 2 5.67 2 6.5v2C2 9.33 2.67 10 3.5 10H5v.5c0 .83-.67 1.5-1.5 1.5H3v1.5h.5c1.66 0 3-1.34 3-3V6.5C6.5 5.67 5.83 5 5 5H3.5zm7 0C9.67 5 9 5.67 9 6.5v2c0 .83.67 1.5 1.5 1.5H12v.5c0 .83-.67 1.5-1.5 1.5H10v1.5h.5c1.66 0 3-1.34 3-3V6.5c0-.83-.67-1.5-1.5-1.5h-1.5z" /></svg>
@@ -443,7 +443,7 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
             <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M6.5 9.5a3.5 3.5 0 005 0l2-2a3.5 3.5 0 00-5-5l-1 1" /><path d="M9.5 6.5a3.5 3.5 0 00-5 0l-2 2a3.5 3.5 0 005 5l1-1" /></svg>
           </ToolBtn>
 
-          <div aria-hidden="true" className="w-px h-5 bg-gray-300 mx-1 shrink-0" />
+          <div aria-hidden="true" className="w-px h-5 bg-edge mx-1 shrink-0" />
 
           <ToolBtn onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()} title="書式をクリア">
             <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="currentColor"><path d="M3.27 1L2 2.27l5.11 5.11L4 13h2.5l1.64-3.89L13.73 15 15 13.73 3.27 1zm1.15 2.38L12 11l-1.5 2H8l1.5-3.5-5.08-4.12z" /></svg>
@@ -455,7 +455,7 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
         <div className="relative rounded-b-lg overflow-hidden">
           <EditorContent editor={editor} />
           {placeholder && showPlaceholder && (
-            <div aria-hidden="true" className="pointer-events-none select-none absolute left-3 top-3 right-3 text-base leading-relaxed text-gray-400">
+            <div aria-hidden="true" className="pointer-events-none select-none absolute left-3 top-3 right-3 text-base leading-relaxed text-ink-3">
               {placeholder}
             </div>
           )}

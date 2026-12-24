@@ -56,33 +56,33 @@ export default function MyTrips({ types }: { types: RateType[] }) {
       <FilterBar filters={FILTERS} value={filter} onChange={setFilter} action={{ label: '＋ 出張を申請', className: btnPrimary, onClick: () => setForm({ draft: blank(), resubmit: false }) }} />
 
       {!loaded && !loadError && (
-        <p role="status" className="rounded-xl border border-gray-200 bg-white px-4 py-8 text-center text-sm text-gray-500">読み込み中…</p>
+        <p role="status" className="rounded-xl border border-line bg-panel px-4 py-8 text-center text-sm text-ink-3">読み込み中…</p>
       )}
       <div className={`space-y-2 ${loaded ? 'tab-fade' : ''}`}>
         {loaded && items.length === 0 && !loadError && (
-          <div className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-10 text-center">
-            <p className="text-sm font-medium text-gray-700">出張の申請はありません</p>
-            <p className="mt-1 text-xs text-gray-500">「＋」から新しく申請できます</p>
+          <div className="rounded-xl border border-dashed border-line bg-panel px-4 py-10 text-center">
+            <p className="text-sm font-medium text-ink-2">出張の申請はありません</p>
+            <p className="mt-1 text-xs text-ink-3">「＋」から新しく申請できます</p>
           </div>
         )}
         {items.map(t => (
-          <div key={t.id} className="rounded-xl border border-gray-200 bg-white">
-            <button type="button" className="w-full rounded-xl p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><TripHeader t={t} /></button>
+          <div key={t.id} className="rounded-xl border border-line bg-panel">
+            <button type="button" className="w-full rounded-xl p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-inset" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><TripHeader t={t} /></button>
             {open === t.id && (
-              <div className="border-t border-gray-100 p-3 space-y-3">
+              <div className="border-t border-line p-3 space-y-3">
                 <TripDetail t={t} />
                 <div className="flex flex-wrap gap-1 text-xs">
-                  {t.status === 'approved' && <Link className={`${textAction} text-blue-600`} href={`/expenses?trip=${t.id}`}>＋ この出張の経費を申請</Link>}
+                  {t.status === 'approved' && <Link className={`${textAction} text-mark`} href={`/expenses?trip=${t.id}`}>＋ この出張の経費を申請</Link>}
                   {(t.status === 'pending' || t.status === 'rejected') && (
                     <>
-                      <button type="button" className={`${textAction} text-blue-600`} onClick={() => setForm({ draft: draftFromTrip(t), resubmit: t.status === 'rejected' })}>{t.status === 'rejected' ? '修正して再申請' : '編集'}</button>
-                      <button type="button" className={`${textAction} text-red-600`} onClick={() => withdraw(t.id)}>取り下げ</button>
+                      <button type="button" className={`${textAction} text-mark`} onClick={() => setForm({ draft: draftFromTrip(t), resubmit: t.status === 'rejected' })}>{t.status === 'rejected' ? '修正して再申請' : '編集'}</button>
+                      <button type="button" className={`${textAction} text-alert`} onClick={() => withdraw(t.id)}>取り下げ</button>
                     </>
                   )}
                   {t.status === 'approved' && t.can_edit && (
-                    <button type="button" className={`${textAction} text-blue-600`} onClick={() => setForm({ draft: draftFromTrip(t), resubmit: false, approvedEdit: true })}>変更して再承認</button>
+                    <button type="button" className={`${textAction} text-mark`} onClick={() => setForm({ draft: draftFromTrip(t), resubmit: false, approvedEdit: true })}>変更して再承認</button>
                   )}
-                  {t.status === 'approved' && <button type="button" className={`${textAction} text-red-600`} onClick={() => cancel(t.id)}>出張を取り消す</button>}
+                  {t.status === 'approved' && <button type="button" className={`${textAction} text-alert`} onClick={() => cancel(t.id)}>出張を取り消す</button>}
                 </div>
               </div>
             )}

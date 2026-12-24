@@ -54,39 +54,39 @@ export default function EvaluationForm({ id, onClose, onChanged }: { id: string;
   const setScore = (cid: string, score: number) => setDraft(x => ({ ...x, [cid]: { ...x[cid], score } }));
   const setCriterionComment = (cid: string, text: string) => setDraft(x => ({ ...x, [cid]: { ...x[cid], comment: text } }));
 
-  if (!d) return <Modal title="人事評価" onClose={onClose}><p className="pb-4 text-sm text-gray-500">{msg?.text ?? '読み込み中…'}</p></Modal>;
+  if (!d) return <Modal title="人事評価" onClose={onClose}><p className="pb-4 text-sm text-ink-3">{msg?.text ?? '読み込み中…'}</p></Modal>;
   const preview = totalScore(d.criteria, d.criteria.map(c => ({ criterion_id: c.id, manager_score: side === 'manager' ? draft[c.id]?.score ?? null : c.manager_score })));
   return (
     <Modal title={`${d.user.name} さん ・ ${d.cycle.name}${d.unit ? ` ・ ${d.unit.name}` : ''}`} onClose={onClose}>
       <div className={`space-y-4 ${side ? '' : 'pb-4'}`}>
-        <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
           <span className={`rounded-full px-2 py-0.5 font-medium ${STAGE_STYLE[d.stage]}`}>{STAGE_LABEL[d.stage]}</span>
           <span>評価者: {d.evaluator?.name ?? '未設定'}</span>
           <span>{d.cycle.period_start} 〜 {d.cycle.period_end}</span>
         </div>
         {d.finalized_at && d.grade && (
-          <div className="rounded-xl bg-emerald-50 px-4 py-3" role="status">
-            <div className="text-xs text-emerald-700">評価結果</div>
-            <div className="text-2xl font-bold text-emerald-800">{d.grade}<span className="ml-2 text-sm font-medium">{GRADE_LABEL[d.grade as Grade]}</span></div>
-            <div className="text-xs text-emerald-700">総合点 {d.score} / 5{d.final_comment ? ` ・ ${d.final_comment}` : ''}</div>
+          <div className="rounded-xl bg-ok-soft px-4 py-3" role="status">
+            <div className="text-xs text-ok">評価結果</div>
+            <div className="text-2xl font-bold text-ok">{d.grade}<span className="ml-2 text-sm font-medium">{GRADE_LABEL[d.grade as Grade]}</span></div>
+            <div className="text-xs text-ok">総合点 {d.score} / 5{d.final_comment ? ` ・ ${d.final_comment}` : ''}</div>
           </div>
         )}
         <Notice msg={msg} />
         <ul className="space-y-3">
           {d.criteria.map(c => (
-            <li key={c.id} className="rounded-xl border border-gray-200 p-3 space-y-2">
-              <div><div className="text-sm font-semibold text-gray-900">{c.name}<span className="ml-2 text-xs font-normal text-gray-500">重み {c.weight}</span></div>{c.description && <div className="text-xs text-gray-500">{c.description}</div>}</div>
+            <li key={c.id} className="rounded-xl border border-line p-3 space-y-2">
+              <div><div className="text-sm font-semibold text-ink">{c.name}<span className="ml-2 text-xs font-normal text-ink-3">重み {c.weight}</span></div>{c.description && <div className="text-xs text-ink-3">{c.description}</div>}</div>
               {side ? (
                 <div className="space-y-1.5">
-                  <div className="text-xs text-gray-500">{side === 'self' ? '自己評価' : '上長評価'}</div>
+                  <div className="text-xs text-ink-3">{side === 'self' ? '自己評価' : '上長評価'}</div>
                   <ScorePicker label={c.name} value={draft[c.id]?.score ?? null} onChange={n => setScore(c.id, n)} />
                   <input className={inp} placeholder="コメント（任意）" aria-label={`${c.name}のコメント`} value={draft[c.id]?.comment ?? ''} onChange={e => setCriterionComment(c.id, e.target.value)} />
-                  {side === 'manager' && c.self_score !== null && <div className="text-xs text-gray-500">本人の自己評価: {c.self_score} 点{c.self_comment ? ` ・ ${c.self_comment}` : ''}</div>}
+                  {side === 'manager' && c.self_score !== null && <div className="text-xs text-ink-3">本人の自己評価: {c.self_score} 点{c.self_comment ? ` ・ ${c.self_comment}` : ''}</div>}
                 </div>
               ) : (
                 <dl className="grid grid-cols-2 gap-2 text-xs">
-                  <div><dt className="text-gray-500">自己評価</dt><dd><ScorePicker label={c.name} value={c.self_score} readOnly />{c.self_comment && <p className="text-gray-600">{c.self_comment}</p>}</dd></div>
-                  <div><dt className="text-gray-500">上長評価</dt><dd><ScorePicker label={c.name} value={c.manager_score} readOnly />{c.manager_comment && <p className="text-gray-600">{c.manager_comment}</p>}</dd></div>
+                  <div><dt className="text-ink-3">自己評価</dt><dd><ScorePicker label={c.name} value={c.self_score} readOnly />{c.self_comment && <p className="text-ink-2">{c.self_comment}</p>}</dd></div>
+                  <div><dt className="text-ink-3">上長評価</dt><dd><ScorePicker label={c.name} value={c.manager_score} readOnly />{c.manager_comment && <p className="text-ink-2">{c.manager_comment}</p>}</dd></div>
                 </dl>
               )}
             </li>
@@ -94,14 +94,14 @@ export default function EvaluationForm({ id, onClose, onChanged }: { id: string;
         </ul>
         {side ? (
           <div className="space-y-2">
-            <label className="text-xs text-gray-600" htmlFor="evaluation-overall-comment">{side === 'self' ? '全体のコメント（任意）' : '評価者としての総評（任意）'}</label>
+            <label className="text-xs text-ink-2" htmlFor="evaluation-overall-comment">{side === 'self' ? '全体のコメント（任意）' : '評価者としての総評（任意）'}</label>
             <textarea id="evaluation-overall-comment" className={inp} rows={3} value={comment} onChange={e => setComment(e.target.value)} />
-            {side === 'manager' && preview !== null && <p className="text-xs text-gray-500">総合点（見込み）{preview} / 5 → {gradeFor(preview)}</p>}
+            {side === 'manager' && preview !== null && <p className="text-xs text-ink-3">総合点（見込み）{preview} / 5 → {gradeFor(preview)}</p>}
           </div>
         ) : (
           <>
-            {d.self_comment && <p className="text-sm text-gray-700"><b className="text-xs text-gray-500">本人のコメント: </b>{d.self_comment}</p>}
-            {d.manager_comment && <p className="text-sm text-gray-700"><b className="text-xs text-gray-500">評価者の総評: </b>{d.manager_comment}</p>}
+            {d.self_comment && <p className="text-sm text-ink-2"><b className="text-xs text-ink-3">本人のコメント: </b>{d.self_comment}</p>}
+            {d.manager_comment && <p className="text-sm text-ink-2"><b className="text-xs text-ink-3">評価者の総評: </b>{d.manager_comment}</p>}
           </>
         )}
         {d.viewer.isHr && <HrActions detail={d} onChanged={async () => { onChanged(); await load(); }} setMsg={setMsg} preview={preview} />}

@@ -30,15 +30,15 @@ function InvalidLinkContent() {
 
   return (
     <div className="text-center space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
-      <div className="w-16 h-16 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-2 ring-8 ring-rose-50/50">
+      <div className="w-16 h-16 bg-alert-soft text-alert rounded-full flex items-center justify-center mx-auto mb-2 ring-8 ring-alert-line/50">
         <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
         </svg>
       </div>
       
       <div>
-        <h1 className="text-xl font-bold text-gray-900">{content.title}</h1>
-        <p className="mt-2 text-sm text-gray-500 leading-relaxed px-4">
+        <h1 className="text-xl font-bold text-ink">{content.title}</h1>
+        <p className="mt-2 text-sm text-ink-3 leading-relaxed px-4">
           {content.detail}
         </p>
       </div>
@@ -46,7 +46,7 @@ function InvalidLinkContent() {
       <div className="pt-2">
         <button 
           onClick={() => window.close()}
-          className="btn btn-primary w-full justify-center py-3 shadow-lg shadow-blue-100 font-bold"
+          className="btn btn-primary w-full justify-center py-3 shadow-lg  font-bold"
         >
           この画面を閉じる
         </button>
@@ -57,9 +57,9 @@ function InvalidLinkContent() {
 
 export default function InvalidLinkPage() {
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="card p-10 w-full max-w-sm shadow-xl bg-white rounded-4xl">
-        <Suspense fallback={<div className="text-center text-sm text-gray-400">読み込み中…</div>}>
+    <div className="min-h-screen bg-side flex items-center justify-center p-4">
+      <div className="card p-10 w-full max-w-sm shadow-xl bg-panel rounded-4xl">
+        <Suspense fallback={<div className="text-center text-sm text-ink-3">読み込み中…</div>}>
           <InvalidLinkContent />
         </Suspense>
       </div>

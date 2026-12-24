@@ -18,10 +18,10 @@ function ConfirmAddress() {
 
 export default function ConfirmAddressPage() {
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-      <div className="card p-8 w-full max-w-sm shadow-xl bg-white rounded-4xl">
-        <h1 className="mb-4 text-lg font-bold text-gray-900">本人確認</h1>
-        <Suspense fallback={<div className="text-sm text-gray-400">読み込み中…</div>}>
+    <div className="min-h-screen bg-side flex items-center justify-center p-4">
+      <div className="card p-8 w-full max-w-sm shadow-xl bg-panel rounded-4xl">
+        <h1 className="mb-4 text-lg font-bold text-ink">本人確認</h1>
+        <Suspense fallback={<div className="text-sm text-ink-3">読み込み中…</div>}>
           <ConfirmAddress />
         </Suspense>
       </div>

@@ -65,20 +65,20 @@ export default function AdminTrips({ meId, types, canReview = true }: { meId: st
       <div className="-mx-2 flex items-center gap-2 overflow-x-auto px-2 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 scrollbar-none">
         {FILTERS.map(f => (
           <button key={f.k} type="button" onClick={() => setFilter(f.k)} aria-pressed={filter === f.k}
-            className={`min-h-10 shrink-0 rounded-full px-3.5 py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${filter === f.k ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'}`}>{f.l}</button>
+            className={`min-h-10 shrink-0 rounded-full px-3.5 py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1 ${filter === f.k ? 'bg-primary text-white' : 'bg-panel border border-line text-ink-2 hover:bg-side'}`}>{f.l}</button>
         ))}
       </div>
       <div className={`space-y-2 ${loaded ? 'tab-fade' : ''}`}>
         {loaded && items.length === 0 && !loadError && (
-          <div className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-10 text-center">
-            <p className="text-sm font-medium text-gray-700">該当する出張はありません</p>
+          <div className="rounded-xl border border-dashed border-line bg-panel px-4 py-10 text-center">
+            <p className="text-sm font-medium text-ink-2">該当する出張はありません</p>
           </div>
         )}
         {items.map(t => (
-          <div key={t.id} className="rounded-xl border border-gray-200 bg-white">
-            <button type="button" className="w-full rounded-xl p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><TripHeader t={t} showUser /></button>
+          <div key={t.id} className="rounded-xl border border-line bg-panel">
+            <button type="button" className="w-full rounded-xl p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-inset" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><TripHeader t={t} showUser /></button>
             {(open === t.id || t.status === 'pending') && (
-              <div className="border-t border-gray-100 p-3 space-y-3">
+              <div className="border-t border-line p-3 space-y-3">
                 <TripDetail t={t} />
                 <div className="flex flex-wrap items-center gap-2">
                   {t.status === 'pending' && canReview && (
@@ -91,7 +91,7 @@ export default function AdminTrips({ meId, types, canReview = true }: { meId: st
                   {t.status === 'approved' && canReview && (
                     <button type="button" className={btn} onClick={() => { setRejectError(null); setReject({ id: t.id, comment: '', fromApproved: true }); }}>承認を取り消して却下…</button>
                   )}
-                  {t.status === 'pending' && canReview && t.user.id === meId && <span className="text-xs text-amber-600">自分の申請です（管理者が複数いる場合は他の管理者が承認します）</span>}
+                  {t.status === 'pending' && canReview && t.user.id === meId && <span className="text-xs text-wait">自分の申請です（管理者が複数いる場合は他の管理者が承認します）</span>}
                 </div>
               </div>
             )}
@@ -101,11 +101,11 @@ export default function AdminTrips({ meId, types, canReview = true }: { meId: st
 
       {reject && (
         <Modal title={reject.fromApproved ? '承認を取り消して却下' : '出張申請を却下'} onClose={() => setReject(null)}>
-          {reject.fromApproved && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">承認済みの出張を却下に戻します。申請者に理由が表示されます。紐付いた経費はそのまま残ります。</p>}
-          <label className="text-xs text-gray-600" htmlFor="trip-reject-comment">理由（申請者に表示されます）</label>
+          {reject.fromApproved && <p className="mb-3 rounded-lg bg-wait-soft px-3 py-2 text-xs text-wait">承認済みの出張を却下に戻します。申請者に理由が表示されます。紐付いた経費はそのまま残ります。</p>}
+          <label className="text-xs text-ink-2" htmlFor="trip-reject-comment">理由（申請者に表示されます）</label>
           <textarea id="trip-reject-comment" className={inp} rows={3} value={reject.comment} onChange={e => setReject({ ...reject, comment: e.target.value })} placeholder="例: 日程を調整してください" />
           <div className={modalFooter}>
-            {rejectError && <p role="alert" className="w-full rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{rejectError}</p>}
+            {rejectError && <p role="alert" className="w-full rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{rejectError}</p>}
             <button type="button" className={btn} onClick={() => setReject(null)}>閉じる</button>
             <button type="button" className={btnPrimary} disabled={!reject.comment.trim()} onClick={doReject}>{reject.fromApproved ? '承認を取り消して却下する' : '却下する'}</button>
           </div>

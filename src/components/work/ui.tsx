@@ -6,14 +6,14 @@ import { WORKER_TYPE_LABEL, type WorkerType } from '@/lib/work';
 export type { WorkerType };
 export const TYPE_LABEL = WORKER_TYPE_LABEL;
 
-export const inp = 'w-full min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-50 disabled:text-gray-500';
-const btnBase = 'min-h-10 rounded-lg px-3 py-2 text-center text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:opacity-50';
-export const btn = `${btnBase} border border-gray-300 bg-white text-gray-700 hover:bg-gray-50`;
-export const btnPrimary = `${btnBase} bg-blue-600 px-4 font-medium text-white hover:bg-blue-700`;
+export const inp = 'w-full min-h-10 rounded-lg border border-edge bg-panel px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-mark focus:border-mark disabled:bg-side disabled:text-ink-3';
+const btnBase = 'min-h-10 rounded-lg px-3 py-2 text-center text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1 disabled:opacity-50';
+export const btn = `${btnBase} border border-edge bg-panel text-ink-2 hover:bg-side`;
+export const btnPrimary = `${btnBase} bg-primary px-4 font-medium text-white hover:bg-primary-hover`;
 // Row actions (編集・取り下げ etc.): text links that still give a 40px touch area on phones.
-export const textAction = 'inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs font-medium hover:bg-gray-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500';
+export const textAction = 'inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs font-medium hover:bg-side focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark';
 // The footer of a dialog: always reachable at the bottom while the form scrolls.
-export const modalFooter = 'sticky bottom-0 z-10 -mx-4 mt-4 flex flex-wrap justify-end gap-2 border-t border-gray-100 bg-white px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:rounded-b-2xl md:pb-3';
+export const modalFooter = 'sticky bottom-0 z-10 -mx-4 mt-4 flex flex-wrap justify-end gap-2 border-t border-line bg-panel px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] md:rounded-b-2xl md:pb-3';
 
 export const yen = (n: number) => `¥${n.toLocaleString('ja-JP')}`;
 
@@ -51,7 +51,7 @@ export function MonthNav({ month, onChange }: { month: string; onChange: (m: str
   return (
     <div className="flex items-center gap-2">
       <button type="button" onClick={() => onChange(shiftMonth(month, -1))} className={`${btn} min-h-10 min-w-10 px-0 text-base leading-none`} aria-label="前の月">‹</button>
-      <div className="text-base font-semibold text-gray-900 min-w-28 text-center tabular-nums">{month.slice(0, 4)}年{Number(month.slice(5))}月</div>
+      <div className="text-base font-semibold text-ink min-w-28 text-center tabular-nums">{month.slice(0, 4)}年{Number(month.slice(5))}月</div>
       <button type="button" onClick={() => onChange(shiftMonth(month, 1))} className={`${btn} min-h-10 min-w-10 px-0 text-base leading-none`} aria-label="次の月">›</button>
       <button type="button" onClick={() => onChange(currentMonth())} className={`${btn} ml-1 px-3`}>今月</button>
     </div>
@@ -62,7 +62,7 @@ export function MonthNav({ month, onChange }: { month: string; onChange: (m: str
 export function PanelSkeleton({ cols = 3 }: { cols?: 2 | 3 }) {
   return (
     <div data-testid="panel-skeleton" aria-busy="true" aria-label="読み込み中" className={`grid ${cols === 2 ? 'grid-cols-2 max-w-md' : 'grid-cols-3'} gap-2 sm:gap-3 animate-pulse`}>
-      {Array.from({ length: cols }, (_, i) => <div key={i} className="h-[58px] rounded-xl border border-gray-200 bg-gray-100 sm:h-[74px]" />)}
+      {Array.from({ length: cols }, (_, i) => <div key={i} className="h-[58px] rounded-xl border border-line bg-soft sm:h-[74px]" />)}
     </div>
   );
 }
@@ -71,15 +71,15 @@ export function Stat({ label, value, sub, masked, onReveal, revealLabel }: {
   label: string; value: string; sub?: string; masked?: boolean; onReveal?: () => void; revealLabel?: string;
 }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-2.5 sm:p-3">
+    <div className="rounded-xl border border-line bg-panel p-2.5 sm:p-3">
       {/* reserve two lines on phones so the figures line up when a label wraps */}
-      <div className="min-h-7 sm:min-h-0 text-[11px] sm:text-xs text-gray-500 leading-tight">{label}</div>
-      <div className="text-base sm:text-xl font-bold text-gray-900 mt-0.5 tabular-nums">
+      <div className="min-h-7 sm:min-h-0 text-[11px] sm:text-xs text-ink-3 leading-tight">{label}</div>
+      <div className="text-base sm:text-xl font-bold text-ink mt-0.5 tabular-nums">
         {masked && onReveal
-          ? <button type="button" onClick={onReveal} aria-label={revealLabel ?? `${label}の金額を表示`} className="rounded underline decoration-gray-300 decoration-dotted underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1">{value}</button>
+          ? <button type="button" onClick={onReveal} aria-label={revealLabel ?? `${label}の金額を表示`} className="rounded underline decoration-edge decoration-dotted underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1">{value}</button>
           : value}
       </div>
-      {sub && <div className="hidden sm:block text-[11px] text-gray-500 mt-0.5">{sub}</div>}
+      {sub && <div className="hidden sm:block text-[11px] text-ink-3 mt-0.5">{sub}</div>}
     </div>
   );
 }
@@ -87,9 +87,9 @@ export function Stat({ label, value, sub, masked, onReveal, revealLabel }: {
 /** A failed load, with a way to try again. */
 export function LoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">
       <span>{message}</span>
-      <button type="button" onClick={onRetry} className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1">再読み込み</button>
+      <button type="button" onClick={onRetry} className="inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium underline underline-offset-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1">再読み込み</button>
     </div>
   );
 }
@@ -102,9 +102,9 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   useFocusTrap(panelRef, true);
   return (
     <div className="fixed inset-0 z-70 flex items-end md:items-center justify-center bg-black/40 p-0 md:p-4" onClick={onClose}>
-      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="w-full md:max-w-xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-t-2xl md:rounded-2xl bg-white px-4 pt-4 pb-0 shadow-xl focus:outline-hidden" onClick={e => e.stopPropagation()}>
-        <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-gray-300 md:hidden" />
-        <h3 className="text-base font-semibold text-gray-900 mb-3">{title}</h3>
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="w-full md:max-w-xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-t-2xl md:rounded-2xl bg-panel px-4 pt-4 pb-0 shadow-xl focus:outline-hidden" onClick={e => e.stopPropagation()}>
+        <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-edge md:hidden" />
+        <h3 className="text-base font-semibold text-ink mb-3">{title}</h3>
         {children}
       </div>
     </div>
@@ -113,7 +113,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
 
 export function Notice({ msg }: { msg: { type: 'success' | 'error'; text: string } | null }) {
   if (!msg) return null;
-  return <div role={msg.type === 'error' ? 'alert' : 'status'} className={`text-sm rounded-lg px-3 py-2 ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>{msg.text}</div>;
+  return <div role={msg.type === 'error' ? 'alert' : 'status'} className={`text-sm rounded-lg px-3 py-2 ${msg.type === 'success' ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>{msg.text}</div>;
 }
 
 export async function api(url: string, method: string, body?: unknown) {

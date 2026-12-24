@@ -44,7 +44,7 @@ function ResultCard({ result }: { result: Result }) {
   const saved = result.id !== null;
   return (
     <FoldCard title="報告結果" label="報告結果" defaultOpen bodyClass="space-y-3">
-      <p className={`rounded-lg px-3 py-2 text-sm ${email.sent && saved ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`} role="status">
+      <p className={`rounded-lg px-3 py-2 text-sm ${email.sent && saved ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`} role="status">
         {email.sent
           ? `${saved ? '' : '記録の保存に失敗しましたが、'}通知メールを送信しました${email.to ? `（${email.to}）` : ''}。`
           : saved
@@ -53,13 +53,13 @@ function ResultCard({ result }: { result: Result }) {
         {!email.sent && email.missing.length > 0 && <><br />未設定: {missingText(email.missing)}</>}
       </p>
       {!email.sent && email.error && (
-        <details className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+        <details className="rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-xs text-alert">
           <summary className="cursor-pointer">SMTPのエラー内容</summary>
           <p className="mt-1 break-all font-mono">{email.error}</p>
         </details>
       )}
       {result.sessions_ended !== null && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p className="rounded-lg bg-wait-soft px-3 py-2 text-sm text-wait">
           全端末をログアウトしました（セッション {result.sessions_ended}件
           {result.api_tokens_revoked !== null ? `、APIトークン ${result.api_tokens_revoked}件` : ''}
           {result.remember_keys_cleared !== null ? `、端末の自動ログイン ${result.remember_keys_cleared}件` : ''}
@@ -68,14 +68,14 @@ function ResultCard({ result }: { result: Result }) {
         </p>
       )}
       {(result.lockdown?.engaged || result.lockdown?.alreadyOn) && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+        <div className="rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-sm text-alert">
           <p className="font-semibold">{result.lockdown.engaged ? 'シャットアウトしました（全接続停止）。' : 'シャットアウトはすでに発動中です。'}</p>
           <p className="mt-1">解除するには、サーバー上で次を実行してください。設定された時間（既定120分）で自動解除されます。</p>
-          <code className="mt-1 block break-all rounded-sm bg-white px-2 py-1 text-xs">{releaseCommand}</code>
+          <code className="mt-1 block break-all rounded-sm bg-panel px-2 py-1 text-xs">{releaseCommand}</code>
         </div>
       )}
       {result.containment_errors.length > 0 && (
-        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+        <p className="rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert" role="alert">
           封じ込めに失敗しました: {result.containment_errors.join('、')}。管理画面とサーバーの状態を確認してください。
         </p>
       )}
@@ -182,29 +182,29 @@ export default function IncidentPanel() {
     }
   }
 
-  if (loading && !config) return <p className="text-sm text-gray-500">読み込み中…</p>;
-  if (loadError && !config) return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{loadError}</p>;
+  if (loading && !config) return <p className="text-sm text-ink-3">読み込み中…</p>;
+  if (loadError && !config) return <p className="rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert" role="alert">{loadError}</p>;
 
   return (
     <div className="space-y-5">
-      {loadError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{loadError}</p>}
+      {loadError && <p className="rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert" role="alert">{loadError}</p>}
       {config && !config.configured && (
-        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+        <div className="rounded-xl border border-wait-line bg-wait-soft p-4 text-sm text-wait" role="status">
           <p className="font-semibold">通知メールが未設定です</p>
           <p className="mt-1">
             インシデントの記録は保存されますが、メールは送信されません。
             {config.missing.length > 0 ? <> 未設定: {missingText(config.missing)}。</> : null}
-            <code className="mx-1 rounded-sm bg-white px-1">.env</code>に設定して再起動するか、
+            <code className="mx-1 rounded-sm bg-panel px-1">.env</code>に設定して再起動するか、
             <a href="/admin/settings" className="underline">システム設定</a>から設定してください。
           </p>
         </div>
       )}
       {config?.configured && (
-        <p className="text-xs text-gray-500">通知先: <span className="font-mono text-gray-700">{config.to ?? '—'}</span></p>
+        <p className="text-xs text-ink-3">通知先: <span className="font-mono text-ink-2">{config.to ?? '—'}</span></p>
       )}
 
       <FoldCard title="インシデントを報告" label="インシデントを報告" defaultOpen bodyClass="space-y-4">
-        <p className="text-xs text-gray-500">
+        <p className="text-xs text-ink-3">
           不正アクセスや個人情報の漏洩など、セキュリティ上の問題が起きた（または疑われる）ときに記録し、管理者へメール通知します。
           個人情報そのものやパスワード・APIキーは書かないでください。
         </p>
@@ -231,7 +231,7 @@ export default function IncidentPanel() {
           <label className="label text-xs">漏洩した可能性のある情報</label>
           <div className="grid gap-2 sm:grid-cols-2">
             {DATA_CATEGORIES.map(c => (
-              <label key={c} className="flex items-center gap-2 text-sm text-gray-700">
+              <label key={c} className="flex items-center gap-2 text-sm text-ink-2">
                 <input type="checkbox" checked={categories.includes(c)} onChange={() => toggleCategory(c)} />
                 {DATA_CATEGORY_LABEL[c]}
               </label>
@@ -250,19 +250,19 @@ export default function IncidentPanel() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-red-200 bg-red-50/60 p-3 space-y-2">
-          <p className="text-sm font-semibold text-red-800">任意の封じ込め</p>
-          <label className="flex items-start gap-2 text-sm text-gray-800">
+        <div className="rounded-xl border border-alert-line bg-alert-soft p-3 space-y-2">
+          <p className="text-sm font-semibold text-alert">任意の封じ込め</p>
+          <label className="flex items-start gap-2 text-sm text-ink">
             <input type="checkbox" className="mt-1" checked={endAllSessions} onChange={e => setEndAllSessions(e.target.checked)} />
-            <span>全端末をログアウトする<br /><span className="text-xs text-gray-500">セッションに加えて、APIトークンとアプリの自動ログイン（信頼済みブラウザ）も失効します。パスワード・パスキーは残るため、必要ならアカウントのロックや全リセットも行ってください。あなた自身もログアウトされます。</span></span>
+            <span>全端末をログアウトする<br /><span className="text-xs text-ink-3">セッションに加えて、APIトークンとアプリの自動ログイン（信頼済みブラウザ）も失効します。パスワード・パスキーは残るため、必要ならアカウントのロックや全リセットも行ってください。あなた自身もログアウトされます。</span></span>
           </label>
-          <label className="flex items-start gap-2 text-sm text-gray-800">
+          <label className="flex items-start gap-2 text-sm text-ink">
             <input type="checkbox" className="mt-1" checked={engageLockdown} onChange={e => setEngageLockdown(e.target.checked)} />
-            <span>シャットアウトする（全接続停止）<br /><span className="text-xs text-gray-500">あなた自身もログインできなくなります。設定された時間（既定120分）で自動解除。手動解除はサーバー上で <code>{releaseCommand}</code>。</span></span>
+            <span>シャットアウトする（全接続停止）<br /><span className="text-xs text-ink-3">あなた自身もログインできなくなります。設定された時間（既定120分）で自動解除。手動解除はサーバー上で <code>{releaseCommand}</code>。</span></span>
           </label>
         </div>
 
-        {msg && <p className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-700'}`} role="status">{msg.text}</p>}
+        {msg && <p className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`} role="status">{msg.text}</p>}
 
         <div className="flex flex-wrap items-center justify-end gap-2">
           <button type="button" onClick={testMail} disabled={testing || mustRelogin || lockedOut} className="btn btn-secondary">{testing ? '送信中…' : 'テストメールを送信'}</button>
@@ -273,26 +273,26 @@ export default function IncidentPanel() {
       {result && <ResultCard result={result} />}
 
       <FoldCard title="最近のインシデント報告" label="最近のインシデント報告" badge={`${recent.length}件`} bodyClass="space-y-2">
-        {recent.length === 0 ? <p className="text-sm text-gray-500">まだありません</p> : (
-          <ul className="divide-y divide-gray-100">
+        {recent.length === 0 ? <p className="text-sm text-ink-3">まだありません</p> : (
+          <ul className="divide-y divide-line">
             {recent.map(r => (
               <li key={r.id} className="py-3 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-sm bg-red-100 px-1.5 py-0.5 text-[11px] font-medium text-red-700">{r.type_label}</span>
-                  <span className="text-xs text-gray-500">{when(r.at)}</span>
-                  <span className={`ml-auto text-xs ${r.mail_sent === false ? 'text-red-600' : 'text-gray-500'}`}>
+                  <span className="rounded-sm bg-alert-soft px-1.5 py-0.5 text-[11px] font-medium text-alert">{r.type_label}</span>
+                  <span className="text-xs text-ink-3">{when(r.at)}</span>
+                  <span className={`ml-auto text-xs ${r.mail_sent === false ? 'text-alert' : 'text-ink-3'}`}>
                     {r.mail_sent === true ? 'メール送信済み' : r.mail_sent === false ? 'メール未送信' : 'メール状態不明'}
                   </span>
                 </div>
-                <p className="mt-1 whitespace-pre-wrap text-gray-800">{r.summary || '（概要なし）'}</p>
-                <p className="mt-0.5 text-xs text-gray-500">
+                <p className="mt-1 whitespace-pre-wrap text-ink">{r.summary || '（概要なし）'}</p>
+                <p className="mt-0.5 text-xs text-ink-3">
                   {r.actor ?? '—'}
                   {r.sessions_ended !== null
                     ? ` / 全端末ログアウト セッション${r.sessions_ended}件${r.api_tokens_revoked !== null ? `・APIトークン${r.api_tokens_revoked}件` : ''}${r.remember_keys_cleared !== null ? `・端末${r.remember_keys_cleared}件` : ''}`
                     : ''}
                   {r.lockdown ? ' / シャットアウト' : ''}
                 </p>
-                {r.containment_errors.length > 0 && <p className="mt-0.5 text-xs text-red-600">封じ込め失敗: {r.containment_errors.join('、')}</p>}
+                {r.containment_errors.length > 0 && <p className="mt-0.5 text-xs text-alert">封じ込め失敗: {r.containment_errors.join('、')}</p>}
               </li>
             ))}
           </ul>

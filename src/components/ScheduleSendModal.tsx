@@ -107,7 +107,7 @@ export default function ScheduleSendModal({ initialValue, initialError, onConfir
         role="dialog"
         aria-modal="true"
         aria-labelledby="schedule-send-title"
-        className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden focus:outline-hidden"
+        className="relative bg-panel rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden focus:outline-hidden"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
@@ -133,14 +133,14 @@ export default function ScheduleSendModal({ initialValue, initialError, onConfir
         <div className="p-5 space-y-4">
           {/* Quick picks */}
           <div>
-            <p className="text-xs font-medium text-gray-500 mb-2">よく使う日時</p>
+            <p className="text-xs font-medium text-ink-3 mb-2">よく使う日時</p>
             <div className="flex flex-wrap gap-1.5">
               {QUICK_OPTIONS.map(opt => (
                 <button
                   key={opt.label}
                   type="button"
                   onClick={() => applyQuick(opt.get)}
-                  className="min-h-10 sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1"
+                  className="min-h-10 sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-full text-xs font-medium bg-mark-soft text-mark hover:bg-soft transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1"
                 >
                   {opt.label}
                 </button>
@@ -151,42 +151,42 @@ export default function ScheduleSendModal({ initialValue, initialError, onConfir
           {/* Date / time pickers */}
           <div className="grid grid-cols-2 gap-3">
             <div className="min-w-0">
-              <label htmlFor="schedule-send-date" className="block text-xs font-medium text-gray-500 mb-1">日付</label>
+              <label htmlFor="schedule-send-date" className="block text-xs font-medium text-ink-3 mb-1">日付</label>
               <input
                 id="schedule-send-date"
                 type="date"
                 value={date}
                 min={minDate}
                 onChange={e => setDate(e.target.value)}
-                className="w-full min-h-10 min-w-0 sm:min-h-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base sm:text-sm text-gray-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full min-h-10 min-w-0 sm:min-h-0 rounded-lg border border-edge bg-panel px-3 py-2 text-base sm:text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-mark focus:border-mark"
               />
             </div>
             <div className="min-w-0">
-              <label htmlFor="schedule-send-time" className="block text-xs font-medium text-gray-500 mb-1">時刻</label>
+              <label htmlFor="schedule-send-time" className="block text-xs font-medium text-ink-3 mb-1">時刻</label>
               <input
                 id="schedule-send-time"
                 type="time"
                 value={time}
                 onChange={e => setTime(e.target.value)}
-                className="w-full min-h-10 min-w-0 sm:min-h-0 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base sm:text-sm text-gray-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full min-h-10 min-w-0 sm:min-h-0 rounded-lg border border-edge bg-panel px-3 py-2 text-base sm:text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-mark focus:border-mark"
               />
             </div>
           </div>
 
           {value && !error && (
-            <p aria-live="polite" className="text-sm text-center font-medium text-blue-700 bg-blue-50 rounded-lg py-2.5 px-2">
+            <p aria-live="polite" className="text-sm text-center font-medium text-mark bg-mark-soft rounded-lg py-2.5 px-2">
               {new Date(value).toLocaleString('ja-JP', {
                 year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit',
               })} に送信
             </p>
           )}
-          {error && <p role="alert" className="text-xs text-red-600 text-center">{error}</p>}
+          {error && <p role="alert" className="text-xs text-alert text-center">{error}</p>}
         </div>
 
         {/* Footer */}
-        <div className="flex flex-col gap-2 px-5 py-3 bg-gray-50 border-t border-gray-100">
+        <div className="flex flex-col gap-2 px-5 py-3 bg-side border-t border-line">
           {onClear && (
-            <button type="button" onClick={onClear} className="inline-flex items-center self-start min-h-10 sm:min-h-0 text-xs text-gray-600 hover:text-gray-800 px-2 py-1 -mx-2 rounded-md hover:bg-gray-100 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500">
+            <button type="button" onClick={onClear} className="inline-flex items-center self-start min-h-10 sm:min-h-0 text-xs text-ink-2 hover:text-ink px-2 py-1 -mx-2 rounded-md hover:bg-soft transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark">
               予約を解除
             </button>
           )}
@@ -194,7 +194,7 @@ export default function ScheduleSendModal({ initialValue, initialError, onConfir
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 min-w-0 min-h-10 sm:min-h-0 px-3 py-2 text-xs text-gray-600 hover:text-gray-800 rounded-lg hover:bg-gray-100 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="flex-1 min-w-0 min-h-10 sm:min-h-0 px-3 py-2 text-xs text-ink-2 hover:text-ink rounded-lg hover:bg-soft transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
             >
               キャンセル
             </button>

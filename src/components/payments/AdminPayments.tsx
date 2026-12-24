@@ -82,50 +82,50 @@ export default function AdminPayments({ meId, onVendorsChanged, canReview = true
       <Notice msg={msg} />
       <div className="-mx-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none px-2 pb-1 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0 sm:pb-0">
         {FILTERS.map(f => (
-          <button key={f.k} type="button" onClick={() => setFilter(f.k)} aria-pressed={filter === f.k} className={`min-h-10 shrink-0 rounded-full px-3 py-1.5 text-sm md:min-h-0 sm:px-3.5 ${filter === f.k ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-700'}`}>{f.l}</button>
+          <button key={f.k} type="button" onClick={() => setFilter(f.k)} aria-pressed={filter === f.k} className={`min-h-10 shrink-0 rounded-full px-3 py-1.5 text-sm md:min-h-0 sm:px-3.5 ${filter === f.k ? 'bg-primary text-white' : 'bg-panel border border-line text-ink-2'}`}>{f.l}</button>
         ))}
       </div>
 
       {canSelect && items.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <button className="inline-flex min-h-10 items-center text-blue-600 hover:underline md:min-h-0" onClick={() => setSelected(new Set(items.map(i => i.id)))}>すべて選択</button>
-          <button className="inline-flex min-h-10 items-center text-gray-500 hover:underline md:min-h-0" onClick={() => setSelected(new Set())}>選択解除</button>
+          <button className="inline-flex min-h-10 items-center text-mark hover:underline md:min-h-0" onClick={() => setSelected(new Set(items.map(i => i.id)))}>すべて選択</button>
+          <button className="inline-flex min-h-10 items-center text-ink-3 hover:underline md:min-h-0" onClick={() => setSelected(new Set())}>選択解除</button>
           <div className="hidden flex-1 md:block" />
-          <span className="text-gray-600">選択中 {selected.size}件 ・ <b className="tabular-nums">{yen(selectedTotal)}</b></span>
+          <span className="text-ink-2">選択中 {selected.size}件 ・ <b className="tabular-nums">{yen(selectedTotal)}</b></span>
           <button className={`${btn} min-h-10 md:min-h-0`} onClick={exportCsv}>CSV出力{selected.size ? '（選択分）' : '（全件）'}</button>
           <button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={selected.size === 0} onClick={() => { setPayError(null); setPay({ date: todayJst(), note: '' }); }}>振込済にする</button>
         </div>
       )}
 
       <div className={`space-y-2 ${loaded ? 'tab-fade' : ''}`}>
-        {loaded && items.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-8 text-center text-sm text-gray-400">該当する申請はありません</p>}
+        {loaded && items.length === 0 && <p className="rounded-xl border border-dashed border-line bg-panel px-4 py-8 text-center text-sm text-ink-3">該当する申請はありません</p>}
         {items.map(r => (
-          <div key={r.id} className="rounded-xl border border-gray-200 bg-white">
+          <div key={r.id} className="rounded-xl border border-line bg-panel">
             <div className="flex items-start gap-2 p-3">
-              {canSelect && <label className="-m-2 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-gray-50"><input type="checkbox" className="h-5 w-5 accent-blue-600" checked={selected.has(r.id)} onChange={() => toggle(r.id)} aria-label="選択" /></label>}
-              <button type="button" className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}><RequestHeader r={r} showUser /></button>
+              {canSelect && <label className="-m-2 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-side"><input type="checkbox" className="h-5 w-5 accent-primary" checked={selected.has(r.id)} onChange={() => toggle(r.id)} aria-label="選択" /></label>}
+              <button type="button" className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-inset" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}><RequestHeader r={r} showUser /></button>
             </div>
             {(open === r.id || r.status === 'pending') && (
-              <div className="border-t border-gray-100 p-3 space-y-3">
+              <div className="border-t border-line p-3 space-y-3">
                 <RequestDetail r={r} />
                 {r.account_changed && (
-                  <div className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-800 flex flex-wrap items-center gap-2" data-testid="account-changed">
+                  <div className="rounded-lg bg-alert-soft px-3 py-2 text-xs text-alert flex flex-wrap items-center gap-2" data-testid="account-changed">
                     <span>⚠ 承認のあとに、振込先の口座が変更されています。新しい口座を請求書と照合して、問題がなければ確認してください（それまで振り込めません）。</span>
-                    {canReview && <button className="min-h-10 rounded-lg bg-red-600 px-3 py-2 text-white hover:bg-red-700 md:min-h-0 md:rounded-sm md:px-2 md:py-1" onClick={() => reconfirm(r.id)}>新しい口座で、振り込んでよいと確認する</button>}
+                    {canReview && <button className="min-h-10 rounded-lg bg-alert px-3 py-2 text-white hover:bg-alert-strong md:min-h-0 md:rounded-sm md:px-2 md:py-1" onClick={() => reconfirm(r.id)}>新しい口座で、振り込んでよいと確認する</button>}
                   </div>
                 )}
                 {r.status === 'pending' && (
                   <div className="space-y-2">
                     {!r.vendor.verified && (
-                      <div className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 flex flex-wrap items-center gap-2">
+                      <div className="rounded-lg bg-wait-soft px-3 py-2 text-xs text-wait flex flex-wrap items-center gap-2">
                         <span>この口座は未確認です。請求書の記載と照合してから確認済にしてください。</span>
-                        <button className="min-h-10 rounded-lg bg-emerald-600 px-3 py-2 text-white hover:bg-emerald-700 md:min-h-0 md:rounded-sm md:px-2 md:py-1" onClick={() => verify(r.vendor.id)}>口座を確認済にする</button>
+                        <button className="min-h-10 rounded-lg bg-ok px-3 py-2 text-white hover:bg-ok-strong md:min-h-0 md:rounded-sm md:px-2 md:py-1" onClick={() => verify(r.vendor.id)}>口座を確認済にする</button>
                       </div>
                     )}
                     {canReview && <div className="flex flex-wrap items-center gap-2">
                       <button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={!r.vendor.verified} onClick={() => approve(r.id)}>承認</button>
                       <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => { setRejectError(null); setReject({ id: r.id, comment: '' }); }}>却下…</button>
-                      {r.user.id === meId && <span className="text-xs text-amber-600">自分の申請です（管理者が複数いる場合は他の管理者が承認します）</span>}
+                      {r.user.id === meId && <span className="text-xs text-wait">自分の申請です（管理者が複数いる場合は他の管理者が承認します）</span>}
                     </div>}
                   </div>
                 )}
@@ -137,21 +137,21 @@ export default function AdminPayments({ meId, onVendorsChanged, canReview = true
 
       {reject && (
         <Modal title="振込申請を却下" onClose={() => setReject(null)}>
-          <label className="text-xs text-gray-600">理由（申請者に表示されます）</label>
+          <label className="text-xs text-ink-2">理由（申請者に表示されます）</label>
           <textarea className={inp} rows={3} value={reject.comment} onChange={e => setReject({ ...reject, comment: e.target.value })} placeholder="例: 請求書の金額と一致しません" />
-          {rejectError && <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{rejectError}</p>}
-          <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-gray-100 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3"><button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setReject(null)}>閉じる</button><button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={!reject.comment.trim()} onClick={doReject}>却下する</button></div>
+          {rejectError && <p role="alert" className="mt-2 rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{rejectError}</p>}
+          <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-line bg-panel px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3"><button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setReject(null)}>閉じる</button><button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={!reject.comment.trim()} onClick={doReject}>却下する</button></div>
         </Modal>
       )}
       {pay && (
         <Modal title="振込済にする" onClose={() => setPay(null)}>
-          <p className="text-sm text-gray-700 mb-3">{selected.size}件・合計 <b className="tabular-nums">{yen(selectedTotal)}</b> を振込済にします。実際の振込は、銀行側で済ませてから記録してください。</p>
+          <p className="text-sm text-ink-2 mb-3">{selected.size}件・合計 <b className="tabular-nums">{yen(selectedTotal)}</b> を振込済にします。実際の振込は、銀行側で済ませてから記録してください。</p>
           <div className="space-y-3">
-            <div><label className="text-xs text-gray-600">振込日</label><input type="date" className={inp} value={pay.date} onChange={e => setPay({ ...pay, date: e.target.value })} /></div>
-            <div><label className="text-xs text-gray-600">メモ（任意）</label><input className={inp} placeholder="例: 総合振込 10/31分" value={pay.note} onChange={e => setPay({ ...pay, note: e.target.value })} /></div>
+            <div><label className="text-xs text-ink-2">振込日</label><input type="date" className={inp} value={pay.date} onChange={e => setPay({ ...pay, date: e.target.value })} /></div>
+            <div><label className="text-xs text-ink-2">メモ（任意）</label><input className={inp} placeholder="例: 総合振込 10/31分" value={pay.note} onChange={e => setPay({ ...pay, note: e.target.value })} /></div>
           </div>
-          {payError && <p role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{payError}</p>}
-          <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-gray-100 bg-white px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3"><button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setPay(null)}>閉じる</button><button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={doPay}>振込済にする</button></div>
+          {payError && <p role="alert" className="mt-2 rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{payError}</p>}
+          <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-line bg-panel px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3"><button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setPay(null)}>閉じる</button><button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={doPay}>振込済にする</button></div>
         </Modal>
       )}
     </div>

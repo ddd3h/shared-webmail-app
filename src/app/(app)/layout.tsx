@@ -8,7 +8,7 @@ import VersionNotice from '@/components/VersionNotice';
 
 // The menu reads the current address (usePathname), which is only known when a request comes in. It is wrapped in
 // Suspense so everything else on the page can be prepared in advance; the empty bar keeps the layout from jumping.
-const NavPlaceholder = () => <div aria-hidden className="hidden md:block h-14 border-b border-gray-200 bg-white" />;
+const NavPlaceholder = () => <div aria-hidden className="hidden md:block h-14 border-b border-line bg-panel" />;
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (

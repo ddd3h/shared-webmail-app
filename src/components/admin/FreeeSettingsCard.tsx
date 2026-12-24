@@ -64,12 +64,12 @@ export default function FreeeSettingsCard() {
   return (
     <FoldCard title="freee連携" label="freee連携" badge={st.ready ? '連携中' : st.connected ? '設定中' : '未接続'} className="card p-6" bodyClass="">
       <div className="space-y-5">
-        <p className="text-xs text-gray-500">支払い済みの給与・業務委託費・役員報酬・振込申請・経費の立替金を、実際に払った金額と日付で、freeeの「支出の取引（銀行口座からの支払）」として登録します。1件ずつ1回だけ送り、送れなかったものは「振込データ › freee連携」で確認・再送できます。</p>
+        <p className="text-xs text-ink-3">支払い済みの給与・業務委託費・役員報酬・振込申請・経費の立替金を、実際に払った金額と日付で、freeeの「支出の取引（銀行口座からの支払）」として登録します。1件ずつ1回だけ送り、送れなかったものは「振込データ › freee連携」で確認・再送できます。</p>
 
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-gray-900">1. freeeアプリの情報</h3>
-          <p className="text-xs text-gray-500">freeeの開発者向けサイトでアプリを作り、「コールバックURL」に下のURLを登録してください。</p>
-          <div className="rounded-lg bg-gray-50 px-3 py-2 font-mono text-xs break-all select-all" data-testid="freee-redirect-uri">{st.redirect_uri}</div>
+          <h3 className="text-sm font-semibold text-ink">1. freeeアプリの情報</h3>
+          <p className="text-xs text-ink-3">freeeの開発者向けサイトでアプリを作り、「コールバックURL」に下のURLを登録してください。</p>
+          <div className="rounded-lg bg-side px-3 py-2 font-mono text-xs break-all select-all" data-testid="freee-redirect-uri">{st.redirect_uri}</div>
           <div className="grid gap-2 sm:grid-cols-2">
             <div><label className="label" htmlFor="freee-client-id">Client ID</label><input id="freee-client-id" className="input font-mono text-xs" value={clientId} onChange={e => setClientId(e.target.value)} /></div>
             <div><label className="label" htmlFor="freee-secret">Client Secret</label><input id="freee-secret" type="password" autoComplete="off" className="input font-mono text-xs" value={secret} onChange={e => setSecret(e.target.value)} placeholder={st.has_secret ? '設定済み（変更するときだけ入力）' : ''} /></div>
@@ -84,7 +84,7 @@ export default function FreeeSettingsCard() {
         {st.connected && opts && (
           <>
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-gray-900">2. 会社と、お金が出ていく口座</h3>
+              <h3 className="text-sm font-semibold text-ink">2. 会社と、お金が出ていく口座</h3>
               <div className="grid gap-2 sm:grid-cols-2">
                 <div><label className="label" htmlFor="freee-company">会社（事業所）</label>
                   <select id="freee-company" className="input" value={st.company?.id ?? ''} onChange={e => put({ company_id: Number(e.target.value) }, '会社を選びました。口座と勘定科目を選び直してください')}>
@@ -98,13 +98,13 @@ export default function FreeeSettingsCard() {
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-gray-900">3. 勘定科目の割り当て</h3>
-              <p className="text-xs text-gray-500">お金の種類ごとに、freeeの勘定科目を選びます。税区分は freee の税区分コード（0 = 対象外）で、税理士さんに確認してください。経費は科目ごとに選べ、選ばないものは「経費の立替金」の科目になります。</p>
+              <h3 className="text-sm font-semibold text-ink">3. 勘定科目の割り当て</h3>
+              <p className="text-xs text-ink-3">お金の種類ごとに、freeeの勘定科目を選びます。税区分は freee の税区分コード（0 = 対象外）で、税理士さんに確認してください。経費は科目ごとに選べ、選ばないものは「経費の立替金」の科目になります。</p>
               <div className="space-y-1.5">
-                <div className="hidden sm:grid grid-cols-[16rem_1fr_6rem] gap-2 text-[11px] text-gray-500"><span>お金の種類</span><span>freeeの勘定科目</span><span className="text-right">税区分コード</span></div>
+                <div className="hidden sm:grid grid-cols-[16rem_1fr_6rem] gap-2 text-[11px] text-ink-3"><span>お金の種類</span><span>freeeの勘定科目</span><span className="text-right">税区分コード</span></div>
                 {rows.map(([k, label]) => (
                   <div key={k} className="grid grid-cols-[1fr_auto_5rem] items-center gap-2 sm:grid-cols-[16rem_1fr_6rem]">
-                    <label className="text-xs text-gray-700" htmlFor={`fm-${k}`}>{label}</label>
+                    <label className="text-xs text-ink-2" htmlFor={`fm-${k}`}>{label}</label>
                     <select id={`fm-${k}`} className="input" value={map[k]?.account_item_id ?? ''} onChange={e => setM(k, 'account_item_id', e.target.value)} disabled={!st.company}>
                       <option value="">{k.startsWith('expense:') ? '（経費の立替金と同じ）' : '選んでください'}</option>{opts.account_items.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                     </select>
@@ -116,20 +116,20 @@ export default function FreeeSettingsCard() {
             </div>
 
             <div className="space-y-2">
-              <h3 className="text-sm font-semibold text-gray-900">4. 送る範囲と自動送信</h3>
+              <h3 className="text-sm font-semibold text-ink">4. 送る範囲と自動送信</h3>
               <div className="max-w-xs"><label className="label" htmlFor="freee-from">この日以降に支払ったものを送る</label>
                 <div className="flex gap-2"><input id="freee-from" type="date" className="input" value={syncFrom} onChange={e => setSyncFrom(e.target.value)} />
                   <button type="button" className="btn" disabled={busy} onClick={() => put({ sync_from: syncFrom }, '連携の開始日を保存しました')}>開始日を保存</button></div>
-                <p className="text-xs text-gray-500 mt-1">これより前の分は、すでにfreeeに入っている想定で送りません。</p></div>
-              <label className="flex items-start gap-2 text-sm text-gray-900"><input type="checkbox" className="mt-1" checked={st.auto_sync} disabled={busy} onChange={e => put({ auto_sync: e.target.checked }, e.target.checked ? '自動送信をオンにしました' : '自動送信をオフにしました')} />
-                <span>支払い済みになったら自動でfreeeに送る<span className="block text-xs text-gray-500">オフのときは「振込データ › freee連携」の「今すぐ送る」で送ります。</span></span></label>
-              <label className="flex items-start gap-2 text-sm text-gray-900"><input type="checkbox" className="mt-1" checked={st.send_receipts !== false} disabled={busy} onChange={e => put({ send_receipts: e.target.checked }, e.target.checked ? '証憑も一緒に送ります' : '証憑は送りません（取引だけ送ります）')} />
-                <span>証憑（領収書・請求書）も一緒に送る<span className="block text-xs text-gray-500">経費に添付した領収書、給与明細に合算した経費の領収書、振込申請の請求書を、freeeの「ファイルボックス」に入れて、取引に紐づけます。</span></span></label>
+                <p className="text-xs text-ink-3 mt-1">これより前の分は、すでにfreeeに入っている想定で送りません。</p></div>
+              <label className="flex items-start gap-2 text-sm text-ink"><input type="checkbox" className="mt-1" checked={st.auto_sync} disabled={busy} onChange={e => put({ auto_sync: e.target.checked }, e.target.checked ? '自動送信をオンにしました' : '自動送信をオフにしました')} />
+                <span>支払い済みになったら自動でfreeeに送る<span className="block text-xs text-ink-3">オフのときは「振込データ › freee連携」の「今すぐ送る」で送ります。</span></span></label>
+              <label className="flex items-start gap-2 text-sm text-ink"><input type="checkbox" className="mt-1" checked={st.send_receipts !== false} disabled={busy} onChange={e => put({ send_receipts: e.target.checked }, e.target.checked ? '証憑も一緒に送ります' : '証憑は送りません（取引だけ送ります）')} />
+                <span>証憑（領収書・請求書）も一緒に送る<span className="block text-xs text-ink-3">経費に添付した領収書、給与明細に合算した経費の領収書、振込申請の請求書を、freeeの「ファイルボックス」に入れて、取引に紐づけます。</span></span></label>
             </div>
           </>
         )}
-        {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-emerald-700' : 'text-red-700'}`}>{msg.text}</p>}
-        <p className="text-xs text-gray-500">このカードの設定は、それぞれのボタンですぐ保存されます（画面下の「設定を保存」は押さなくて構いません）。</p>
+        {msg && <p role="status" className={`text-sm ${msg.ok ? 'text-ok' : 'text-alert'}`}>{msg.text}</p>}
+        <p className="text-xs text-ink-3">このカードの設定は、それぞれのボタンですぐ保存されます（画面下の「設定を保存」は押さなくて構いません）。</p>
       </div>
     </FoldCard>
   );

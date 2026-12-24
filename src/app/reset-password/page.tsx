@@ -8,11 +8,11 @@ function AuthShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-linear-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 shadow-lg mb-4">
+          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-mark shadow-lg mb-4">
             <span className="text-white text-2xl font-bold">M</span>
           </div>
-          <h1 className="text-2xl font-bold text-gray-900">共有メールワークスペース</h1>
-          <p className="text-sm text-gray-500 mt-1">社内チームメール管理システム</p>
+          <h1 className="text-2xl font-bold text-ink">共有メールワークスペース</h1>
+          <p className="text-sm text-ink-3 mt-1">社内チームメール管理システム</p>
         </div>
         {children}
       </div>
@@ -116,7 +116,7 @@ function ResetForm() {
   if (validating) {
     return (
       <div className="card p-8 shadow-xl" role="status">
-        <p className="text-center text-sm text-gray-500">検証中…</p>
+        <p className="text-center text-sm text-ink-3">検証中…</p>
       </div>
     );
   }
@@ -124,13 +124,13 @@ function ResetForm() {
   if (done) {
     return (
       <div className="card p-8 shadow-xl text-center tab-fade">
-        <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center mx-auto mb-4">
-          <svg aria-hidden className="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="w-12 h-12 rounded-full bg-ok-soft flex items-center justify-center mx-auto mb-4">
+          <svg aria-hidden className="w-6 h-6 text-ok" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <h2 className="text-lg font-semibold text-gray-900">パスワードを変更しました</h2>
-        <p className="mt-1 text-sm text-gray-500">新しいパスワードでログインしてください。</p>
+        <h2 className="text-lg font-semibold text-ink">パスワードを変更しました</h2>
+        <p className="mt-1 text-sm text-ink-3">新しいパスワードでログインしてください。</p>
         <Link href="/login" className="btn btn-primary mt-6 w-full justify-center py-2.5">ログインページへ</Link>
       </div>
     );
@@ -139,24 +139,24 @@ function ResetForm() {
   return (
     <div className="card p-8 shadow-xl tab-fade">
       <div className="mb-6">
-        <h2 className="text-lg font-semibold text-gray-900">パスワードをリセット</h2>
-        <p className="mt-1 text-sm text-gray-500">新しいパスワードを入力してください。</p>
-        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs text-amber-800">
+        <h2 className="text-lg font-semibold text-ink">パスワードをリセット</h2>
+        <p className="mt-1 text-sm text-ink-3">新しいパスワードを入力してください。</p>
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-wait-line bg-wait-soft px-3 py-1 text-xs text-wait">
           <svg aria-hidden className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
           有効期限まで
-          <span className="font-mono font-semibold tabular-nums text-amber-900">{timeLeft || '--:--'}</span>
+          <span className="font-mono font-semibold tabular-nums text-wait">{timeLeft || '--:--'}</span>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="mb-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700">
+        <div role="alert" className="mb-4 rounded-lg bg-alert-soft border border-alert-line p-3 text-sm text-alert">
           {error}
         </div>
       )}
 
       <form onSubmit={submit} className="space-y-4">
         <div>
-          <label className="label" htmlFor="new-password">新しいパスワード <span className="text-xs font-normal text-gray-600">（8文字以上）</span></label>
+          <label className="label" htmlFor="new-password">新しいパスワード <span className="text-xs font-normal text-ink-2">（8文字以上）</span></label>
           <div className="relative">
             <input id="new-password" type={showPassword ? 'text' : 'password'} className="input min-h-10 pr-12" value={password} onChange={e => setPassword(e.target.value)} placeholder="8文字以上" required autoComplete="new-password" />
             <button
@@ -164,7 +164,7 @@ function ResetForm() {
               onClick={() => setShowPassword(v => !v)}
               aria-label={showPassword ? '新しいパスワードを隠す' : '新しいパスワードを表示'}
               aria-pressed={showPassword}
-              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-ink-3 hover:bg-soft hover:text-ink-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -183,7 +183,7 @@ function ResetForm() {
               onClick={() => setShowConfirm(v => !v)}
               aria-label={showConfirm ? '確認用パスワードを隠す' : '確認用パスワードを表示'}
               aria-pressed={showConfirm}
-              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-ink-3 hover:bg-soft hover:text-ink-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -200,7 +200,7 @@ function ResetForm() {
         </div>
       </form>
       <p className="mt-4 text-center">
-        <Link href="/login" className="inline-flex min-h-10 items-center justify-center px-3 text-xs text-blue-600 hover:underline">ログインに戻る</Link>
+        <Link href="/login" className="inline-flex min-h-10 items-center justify-center px-3 text-xs text-mark hover:underline">ログインに戻る</Link>
       </p>
     </div>
   );
@@ -209,7 +209,7 @@ function ResetForm() {
 export default function ResetPasswordPage() {
   return (
     <AuthShell>
-      <Suspense fallback={<div className="card p-8 shadow-xl" role="status"><p className="text-center text-sm text-gray-500">読み込み中…</p></div>}>
+      <Suspense fallback={<div className="card p-8 shadow-xl" role="status"><p className="text-center text-sm text-ink-3">読み込み中…</p></div>}>
         <ResetForm />
       </Suspense>
     </AuthShell>

@@ -28,30 +28,30 @@ export default function MembersPanel({ data, onChanged }: { data: OrgData; onCha
   return (
     <div className="space-y-3">
       <div className="min-w-0">
-        <p className="hidden text-xs text-gray-500 md:block">部署と役職を選ぶとすぐに反映されます。1人を複数の部署に入れられ、役職は部署ごとに決めます（この部署では班長、あの部署では部長）。部署ごとにまとめて入れるときは「部署」のタブが便利です。評価者は部署ごとに決まります。</p>
-        <p className="text-xs text-gray-500 md:hidden">部署と役職を選ぶとすぐに反映されます。</p>
+        <p className="hidden text-xs text-ink-3 md:block">部署と役職を選ぶとすぐに反映されます。1人を複数の部署に入れられ、役職は部署ごとに決めます（この部署では班長、あの部署では部長）。部署ごとにまとめて入れるときは「部署」のタブが便利です。評価者は部署ごとに決まります。</p>
+        <p className="text-xs text-ink-3 md:hidden">部署と役職を選ぶとすぐに反映されます。</p>
       </div>
       <Notice msg={msg} />
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-        <div className="hidden grid-cols-[240px_minmax(0,1fr)] gap-4 border-b border-gray-100 bg-gray-50 px-4 py-2 text-xs text-gray-500 md:grid">
+      <div className="overflow-hidden rounded-xl border border-line bg-panel">
+        <div className="hidden grid-cols-[240px_minmax(0,1fr)] gap-4 border-b border-line bg-side px-4 py-2 text-xs text-ink-3 md:grid">
           <div>名前</div>
           <div>所属（部署と、その部署での役職）</div>
         </div>
-        <ul className="divide-y divide-gray-100">
+        <ul className="divide-y divide-line">
           {data.members.map(m => {
             const list = current(m);
             const used = new Set(list.map(x => x.unit_id));
             return (
               <li key={m.id} className="grid gap-2 px-4 py-3 md:grid-cols-[240px_minmax(0,1fr)] md:items-start md:gap-4">
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-1.5 font-medium text-gray-900">
+                  <div className="flex flex-wrap items-center gap-1.5 font-medium text-ink">
                     {m.name}
-                    {m.role === 'admin' && <span className="rounded-sm bg-blue-50 px-1 text-[10px] text-blue-700">システム管理者</span>}
+                    {m.role === 'admin' && <span className="rounded-sm bg-mark-soft px-1 text-[10px] text-mark">システム管理者</span>}
                   </div>
-                  <div className="break-all text-xs text-gray-500">{m.email}</div>
+                  <div className="break-all text-xs text-ink-3">{m.email}</div>
                 </div>
                 <div className="min-w-0 space-y-1.5">
-                  {list.length === 0 && <span className="text-xs text-gray-500">（どの部署にも所属していません）</span>}
+                  {list.length === 0 && <span className="text-xs text-ink-3">（どの部署にも所属していません）</span>}
                   {list.map((x, i) => (
                     <div key={x.unit_id} className="flex flex-wrap items-center gap-2">
                       <select className={`${inp} min-w-0 flex-1 basis-36 max-md:min-h-10 sm:max-w-52 sm:flex-none md:min-w-36`} aria-label={`${m.name}の部署${i + 1}`} value={x.unit_id} onChange={e => setAt(m, i, { unit_id: e.target.value })}>
@@ -61,7 +61,7 @@ export default function MembersPanel({ data, onChanged }: { data: OrgData; onCha
                         <option value="">（役職なし）</option>
                         {data.positions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                       </select>
-                      <button className="inline-flex min-h-10 items-center rounded-lg px-2 text-xs text-red-600 transition-colors hover:bg-red-50 md:min-h-0 md:px-0 md:hover:bg-transparent md:hover:underline" aria-label={`${m.name}の部署${i + 1}から外す`} onClick={() => save(m, list.filter((_, j) => j !== i))}>外す</button>
+                      <button className="inline-flex min-h-10 items-center rounded-lg px-2 text-xs text-alert transition-colors hover:bg-alert-soft md:min-h-0 md:px-0 md:hover:bg-transparent md:hover:underline" aria-label={`${m.name}の部署${i + 1}から外す`} onClick={() => save(m, list.filter((_, j) => j !== i))}>外す</button>
                     </div>
                   ))}
                   {used.size < units.length && <button className={`${btn} !px-2 !py-1 text-xs max-md:min-h-10 max-md:!px-3`} aria-label={`${m.name}の所属を追加`} onClick={() => addFor(m)}>＋ 部署を追加</button>}

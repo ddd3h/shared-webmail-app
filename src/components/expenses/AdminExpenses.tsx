@@ -98,13 +98,13 @@ export default function AdminExpenses({ meId, canReview = true }: { meId: string
       {loadError && <LoadError message={loadError} onRetry={load} />}
 
       {canSelect && byUser.length > 0 && (
-        <div className="rounded-xl border border-gray-200 bg-white p-3">
-          <div className="text-xs font-semibold text-gray-500 mb-2">人ごとの返金額</div>
+        <div className="rounded-xl border border-line bg-panel p-3">
+          <div className="text-xs font-semibold text-ink-3 mb-2">人ごとの返金額</div>
           <div className="flex flex-wrap gap-2">
             {byUser.map(b => (
               <button key={b.user_id} type="button" onClick={() => setUserId(userId === b.user_id ? '' : b.user_id)}
-                className={`min-h-11 rounded-lg border px-3 py-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${userId === b.user_id ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:bg-gray-50'}`}>
-                <div className="text-xs text-gray-500">{b.name}（{b.count}件）</div><div className="text-sm font-bold tabular-nums">{yen(b.amount)}</div>
+                className={`min-h-11 rounded-lg border px-3 py-2 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1 ${userId === b.user_id ? 'border-mark bg-mark-soft' : 'border-line hover:bg-side'}`}>
+                <div className="text-xs text-ink-3">{b.name}（{b.count}件）</div><div className="text-sm font-bold tabular-nums">{yen(b.amount)}</div>
               </button>
             ))}
           </div>
@@ -116,7 +116,7 @@ export default function AdminExpenses({ meId, canReview = true }: { meId: string
         <div className="-mx-2 flex items-center gap-2 overflow-x-auto px-2 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 scrollbar-none">
           {FILTERS.map(f => (
             <button key={f.k} type="button" onClick={() => { setFilter(f.k); setUserId(''); }} aria-pressed={filter === f.k}
-              className={`min-h-10 shrink-0 rounded-full px-3.5 py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${filter === f.k ? 'bg-gray-900 text-white' : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-50'}`}>{f.l}</button>
+              className={`min-h-10 shrink-0 rounded-full px-3.5 py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1 ${filter === f.k ? 'bg-primary text-white' : 'bg-panel border border-line text-ink-2 hover:bg-side'}`}>{f.l}</button>
           ))}
         </div>
         <div className="hidden flex-1 sm:block" />
@@ -128,10 +128,10 @@ export default function AdminExpenses({ meId, canReview = true }: { meId: string
       {canSelect && items.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
           <div className="flex items-center gap-1">
-            <button type="button" className={`${textAction} px-2 text-sm text-blue-600`} onClick={() => setSelected(new Set(items.map(i => i.id)))}>すべて選択</button>
-            <button type="button" className={`${textAction} px-2 text-sm text-gray-500`} onClick={() => setSelected(new Set())}>選択解除</button>
+            <button type="button" className={`${textAction} px-2 text-sm text-mark`} onClick={() => setSelected(new Set(items.map(i => i.id)))}>すべて選択</button>
+            <button type="button" className={`${textAction} px-2 text-sm text-ink-3`} onClick={() => setSelected(new Set())}>選択解除</button>
           </div>
-          <span className="ml-auto text-gray-600">選択中 {selected.size}件 ・ <b className="tabular-nums">{yen(selectedTotal)}</b></span>
+          <span className="ml-auto text-ink-2">選択中 {selected.size}件 ・ <b className="tabular-nums">{yen(selectedTotal)}</b></span>
           {filter === 'to_reimburse'
             ? <button type="button" className={`${btnPrimary} w-full sm:w-auto`} disabled={selected.size === 0} onClick={() => { setPayError(null); setPay({ mode: 'payslip', date: today(), month: items.filter(i => selected.has(i.id) && i.pay_plan).map(i => i.pay_plan!.period).sort()[0] ?? today().slice(0, 7), note: '' }); }}>返金する…</button>
             : <button type="button" className={`${btn} w-full sm:w-auto`} disabled={selected.size === 0} onClick={unlink}>給与明細から外す</button>}
@@ -140,24 +140,24 @@ export default function AdminExpenses({ meId, canReview = true }: { meId: string
 
       <div className={`space-y-2 ${loaded ? 'tab-fade' : ''}`}>
         {loaded && items.length === 0 && !loadError && (
-          <div className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-10 text-center">
-            <p className="text-sm font-medium text-gray-700">該当する申請はありません</p>
+          <div className="rounded-xl border border-dashed border-line bg-panel px-4 py-10 text-center">
+            <p className="text-sm font-medium text-ink-2">該当する申請はありません</p>
           </div>
         )}
         {items.map(c => (
-          <div key={c.id} className="rounded-xl border border-gray-200 bg-white">
+          <div key={c.id} className="rounded-xl border border-line bg-panel">
             <div className="flex items-start gap-2 p-3">
-              {canSelect && <label className="-m-1 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-gray-50"><input type="checkbox" className="h-5 w-5 accent-blue-600" checked={selected.has(c.id)} onChange={() => toggle(c.id)} aria-label="選択" /></label>}
-              <button type="button" className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}><ClaimHeader c={c} showUser /></button>
+              {canSelect && <label className="-m-1 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-lg hover:bg-side"><input type="checkbox" className="h-5 w-5 accent-primary" checked={selected.has(c.id)} onChange={() => toggle(c.id)} aria-label="選択" /></label>}
+              <button type="button" className="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-inset" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}><ClaimHeader c={c} showUser /></button>
             </div>
             {(open === c.id || c.status === 'pending') && (
-              <div className="border-t border-gray-100 p-3 space-y-3">
+              <div className="border-t border-line p-3 space-y-3">
                 <ClaimDetail c={c} />
                 {c.status === 'pending' && canReview && (
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="button" className={btnPrimary} onClick={() => approve(c.id)}>承認</button>
                     <button type="button" className={btn} onClick={() => { setRejectError(null); setReject({ id: c.id, comment: '' }); }}>却下…</button>
-                    {c.user.id === meId && <span className="text-xs text-amber-600">自分の申請です（管理者が複数いる場合は他の管理者が承認します）</span>}
+                    {c.user.id === meId && <span className="text-xs text-wait">自分の申請です（管理者が複数いる場合は他の管理者が承認します）</span>}
                   </div>
                 )}
               </div>
@@ -168,40 +168,40 @@ export default function AdminExpenses({ meId, canReview = true }: { meId: string
 
       {reject && (
         <Modal title="申請を却下" onClose={() => setReject(null)}>
-          <label className="text-xs text-gray-600" htmlFor="expense-reject-comment">理由（申請者に表示されます）</label>
+          <label className="text-xs text-ink-2" htmlFor="expense-reject-comment">理由（申請者に表示されます）</label>
           <textarea id="expense-reject-comment" className={inp} rows={3} value={reject.comment} onChange={e => setReject({ ...reject, comment: e.target.value })} placeholder="例: 領収書の宛名が確認できません。再添付してください" />
           <div className={modalFooter}>
-            {rejectError && <p role="alert" className="w-full rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{rejectError}</p>}
+            {rejectError && <p role="alert" className="w-full rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{rejectError}</p>}
             <button type="button" className={btn} onClick={() => setReject(null)}>閉じる</button><button type="button" className={btnPrimary} disabled={!reject.comment.trim()} onClick={doReject}>却下する</button>
           </div>
         </Modal>
       )}
       {pay && (
         <Modal title="立替金を返金する" onClose={() => setPay(null)}>
-          <p className="text-sm text-gray-700 mb-3">{selected.size}件・合計 <b className="tabular-nums">{yen(selectedTotal)}</b></p>
+          <p className="text-sm text-ink-2 mb-3">{selected.size}件・合計 <b className="tabular-nums">{yen(selectedTotal)}</b></p>
           <div className="space-y-2 mb-3">
-            <label className={`flex cursor-pointer gap-3 rounded-xl border p-3 focus-within:ring-2 focus-within:ring-blue-500 ${pay.mode === 'payslip' ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}>
-              <input type="radio" className="mt-1 h-4 w-4 shrink-0 accent-blue-600" checked={pay.mode === 'payslip'} onChange={() => setPay({ ...pay, mode: 'payslip' })} />
-              <span><span className="block text-sm font-medium text-gray-900">給与明細に合算する</span>
-                <span className="block text-xs text-gray-500">その人の対象月の明細に「立替金精算」の行を自動で追加します。明細を支払済にすると、返金済になります。</span></span>
+            <label className={`flex cursor-pointer gap-3 rounded-xl border p-3 focus-within:ring-2 focus-within:ring-mark ${pay.mode === 'payslip' ? 'border-mark bg-mark-soft' : 'border-line'}`}>
+              <input type="radio" className="mt-1 h-4 w-4 shrink-0 accent-primary" checked={pay.mode === 'payslip'} onChange={() => setPay({ ...pay, mode: 'payslip' })} />
+              <span><span className="block text-sm font-medium text-ink">給与明細に合算する</span>
+                <span className="block text-xs text-ink-3">その人の対象月の明細に「立替金精算」の行を自動で追加します。明細を支払済にすると、返金済になります。</span></span>
             </label>
-            <label className={`flex cursor-pointer gap-3 rounded-xl border p-3 focus-within:ring-2 focus-within:ring-blue-500 ${pay.mode === 'separate' ? 'border-blue-500 bg-blue-50' : 'border-gray-200'}`}>
-              <input type="radio" className="mt-1 h-4 w-4 shrink-0 accent-blue-600" checked={pay.mode === 'separate'} onChange={() => setPay({ ...pay, mode: 'separate' })} />
-              <span><span className="block text-sm font-medium text-gray-900">別途返金済にする</span>
-                <span className="block text-xs text-gray-500">給与とは別に振込・精算した場合。すぐに返金済になります。</span></span>
+            <label className={`flex cursor-pointer gap-3 rounded-xl border p-3 focus-within:ring-2 focus-within:ring-mark ${pay.mode === 'separate' ? 'border-mark bg-mark-soft' : 'border-line'}`}>
+              <input type="radio" className="mt-1 h-4 w-4 shrink-0 accent-primary" checked={pay.mode === 'separate'} onChange={() => setPay({ ...pay, mode: 'separate' })} />
+              <span><span className="block text-sm font-medium text-ink">別途返金済にする</span>
+                <span className="block text-xs text-ink-3">給与とは別に振込・精算した場合。すぐに返金済になります。</span></span>
             </label>
           </div>
           {pay.mode === 'payslip' ? (
-            <div><label className="text-xs text-gray-600" htmlFor="reimburse-month">合算する明細の対象月</label><input id="reimburse-month" type="month" className={inp} value={pay.month} onChange={e => setPay({ ...pay, month: e.target.value })} />
-              <p className="mt-1 text-[11px] text-gray-500">支払予定の「給与」明細があればそこへ、なければ「立替金精算」の明細を新しく作ります。</p></div>
+            <div><label className="text-xs text-ink-2" htmlFor="reimburse-month">合算する明細の対象月</label><input id="reimburse-month" type="month" className={inp} value={pay.month} onChange={e => setPay({ ...pay, month: e.target.value })} />
+              <p className="mt-1 text-[11px] text-ink-3">支払予定の「給与」明細があればそこへ、なければ「立替金精算」の明細を新しく作ります。</p></div>
           ) : (
             <div className="space-y-3">
-              <div><label className="text-xs text-gray-600" htmlFor="reimburse-date">返金日</label><input id="reimburse-date" type="date" className={inp} value={pay.date} onChange={e => setPay({ ...pay, date: e.target.value })} /></div>
-              <div><label className="text-xs text-gray-600" htmlFor="reimburse-note">メモ（任意）</label><input id="reimburse-note" className={inp} placeholder="例: 現金で精算" value={pay.note} onChange={e => setPay({ ...pay, note: e.target.value })} /></div>
+              <div><label className="text-xs text-ink-2" htmlFor="reimburse-date">返金日</label><input id="reimburse-date" type="date" className={inp} value={pay.date} onChange={e => setPay({ ...pay, date: e.target.value })} /></div>
+              <div><label className="text-xs text-ink-2" htmlFor="reimburse-note">メモ（任意）</label><input id="reimburse-note" className={inp} placeholder="例: 現金で精算" value={pay.note} onChange={e => setPay({ ...pay, note: e.target.value })} /></div>
             </div>
           )}
           <div className={modalFooter}>
-            {payError && <p role="alert" className="w-full rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{payError}</p>}
+            {payError && <p role="alert" className="w-full rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{payError}</p>}
             <button type="button" className={btn} onClick={() => setPay(null)}>閉じる</button>
             <button type="button" className={btnPrimary} disabled={pay.mode === 'payslip' && !pay.month} onClick={doPay}>{pay.mode === 'payslip' ? '給与明細に合算する' : '返金済にする'}</button>
           </div>

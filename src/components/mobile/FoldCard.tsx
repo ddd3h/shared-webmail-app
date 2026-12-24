@@ -25,12 +25,12 @@ export default function FoldCard({ id: anchor, title, label, badge, action, defa
   }, [anchor]);
   return (
     <section id={anchor} aria-label={label} aria-labelledby={label ? undefined : titleId} className={`${className} relative max-md:p-0 scroll-mt-4`}>
-      <h2 className="font-semibold text-gray-900 md:mb-3">
+      <h2 className="font-semibold text-ink md:mb-3">
         <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(v => !v)}
-          className="flex w-full items-center gap-2 p-4 text-left active:bg-gray-50 md:cursor-default md:p-0 md:active:bg-transparent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 rounded-lg">
+          className="flex w-full items-center gap-2 p-4 text-left active:bg-side md:cursor-default md:p-0 md:active:bg-transparent focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mark rounded-lg">
           <span id={titleId} className={`min-w-0 flex-1 ${action ? 'pr-12 md:pr-10' : ''}`}>{title}</span>
-          {badge && <span className="shrink-0 text-xs font-normal text-gray-500 md:hidden">{badge}</span>}
-          <svg aria-hidden className={`h-4 w-4 shrink-0 text-gray-400 transition-transform md:hidden ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
+          {badge && <span className="shrink-0 text-xs font-normal text-ink-3 md:hidden">{badge}</span>}
+          <svg aria-hidden className={`h-4 w-4 shrink-0 text-ink-3 transition-transform md:hidden ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
         </button>
       </h2>
       {action && <div className="absolute right-12 top-3.5 md:right-5 md:top-5">{action}</div>}

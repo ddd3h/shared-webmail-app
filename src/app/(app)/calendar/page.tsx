@@ -33,8 +33,8 @@ const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.ge
 const hm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 // Dark enough for white text on an event chip (WCAG AA), while still easy to tell apart.
 const PALETTE = ['#2563eb', '#047857', '#b45309', '#dc2626', '#7c3aed', '#be185d', '#0e7490', '#4d7c0f', '#c2410c', '#4f46e5'];
-const RING = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1';
-const RING_IN = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500';
+const RING = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1';
+const RING_IN = 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark';
 
 // All-day events from Google are stored as UTC-midnight dates; show them as local dates.
 function evStart(e: CalEvent) { const d = new Date(e.start_at); return e.all_day ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) : d; }
@@ -252,17 +252,17 @@ function CalendarView() {
     if (res.ok) { setDraft(null); load(); } else setFormError('削除に失敗しました');
   }
 
-  const inp = 'w-full min-h-10 rounded-lg border border-gray-300 bg-white px-3 py-2 text-base focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 md:text-sm';
+  const inp = 'w-full min-h-10 rounded-lg border border-edge bg-panel px-3 py-2 text-base focus:outline-hidden focus:ring-2 focus:ring-mark disabled:cursor-not-allowed disabled:bg-side disabled:text-ink-3 md:text-sm';
 
   const attendeesField = draft && (
     <div data-testid="attendees">
-      <label className="text-xs text-gray-600" htmlFor="event-attendee">参加者（それぞれのカレンダーにも入ります）</label>
+      <label className="text-xs text-ink-2" htmlFor="event-attendee">参加者（それぞれのカレンダーにも入ります）</label>
       <div className="mt-1 flex flex-wrap gap-1.5">
-        {draft.attendees.length === 0 && <span className="text-xs text-gray-500">参加者はいません</span>}
+        {draft.attendees.length === 0 && <span className="text-xs text-ink-3">参加者はいません</span>}
         {draft.attendees.map(id => (
-          <span key={id} className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-1 pl-2.5 pr-1 text-xs text-blue-800">
+          <span key={id} className="inline-flex items-center gap-1 rounded-full bg-mark-soft py-1 pl-2.5 pr-1 text-xs text-mark">
             {everybody.find(p => p.id === id)?.name ?? '（不明）'}
-            {draft.canEdit && <button type="button" className={`inline-flex h-10 w-10 -mx-2 -my-2 items-center justify-center rounded-full text-sm leading-none text-blue-500 hover:bg-blue-100 hover:text-red-600 md:mx-0 md:my-0 md:h-6 md:w-6 ${RING}`} aria-label={`${everybody.find(p => p.id === id)?.name ?? ''}を参加者から外す`} onClick={() => setDraft({ ...draft, attendees: draft.attendees.filter(x => x !== id) })}>×</button>}
+            {draft.canEdit && <button type="button" className={`inline-flex h-10 w-10 -mx-2 -my-2 items-center justify-center rounded-full text-sm leading-none text-mark hover:bg-soft hover:text-alert md:mx-0 md:my-0 md:h-6 md:w-6 ${RING}`} aria-label={`${everybody.find(p => p.id === id)?.name ?? ''}を参加者から外す`} onClick={() => setDraft({ ...draft, attendees: draft.attendees.filter(x => x !== id) })}>×</button>}
           </span>
         ))}
       </div>
@@ -279,40 +279,40 @@ function CalendarView() {
     <div className="space-y-3 md:space-y-4">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold text-gray-900">カレンダー</h1>
-          <p className="hidden md:block text-xs text-gray-500 mt-0.5">
+          <h1 className="text-xl font-bold text-ink">カレンダー</h1>
+          <p className="hidden md:block text-xs text-ink-3 mt-0.5">
             {mailboxId ? `${viewLabel}の予定を表示しています。上の「表示する人」で絞り込めます` : '自分のカレンダーです。共有メールを選ぶと、そのメンバーの予定が見られます'}
           </p>
           {/* phone: whose calendar, tap to pick another */}
           {mailboxes.length > 0
-            ? <button onClick={() => setSheet('mailbox')} className={`md:hidden mt-0.5 flex min-h-10 max-w-full items-center gap-1 rounded-lg text-xs text-gray-600 active:bg-gray-100 ${RING}`}><span className="truncate">{viewLabel}</span><span aria-hidden>▾</span></button>
-            : <p className="md:hidden mt-0.5 truncate text-xs text-gray-500">自分のカレンダー</p>}
+            ? <button onClick={() => setSheet('mailbox')} className={`md:hidden mt-0.5 flex min-h-10 max-w-full items-center gap-1 rounded-lg text-xs text-ink-2 active:bg-soft ${RING}`}><span className="truncate">{viewLabel}</span><span aria-hidden>▾</span></button>
+            : <p className="md:hidden mt-0.5 truncate text-xs text-ink-3">自分のカレンダー</p>}
         </div>
         {mailboxes.length > 0 && (
-          <select aria-label="見るカレンダー" value={mailboxId} onChange={e => { setMailboxId(e.target.value); setShown(null); }} className="hidden md:block rounded-lg border border-gray-300 px-3 py-2 text-sm bg-white focus:outline-hidden focus:ring-2 focus:ring-blue-500">
+          <select aria-label="見るカレンダー" value={mailboxId} onChange={e => { setMailboxId(e.target.value); setShown(null); }} className="hidden md:block rounded-lg border border-edge px-3 py-2 text-sm bg-panel focus:outline-hidden focus:ring-2 focus:ring-mark">
             <option value="">自分のカレンダー</option>
             {mailboxes.map(m => <option key={m.id} value={m.id}>{m.display_name} のメンバー</option>)}
           </select>
         )}
         {(
-          <button onClick={() => setShowSettings(true)} className={`hidden md:block rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 ${RING}`}>Google連携</button>
+          <button onClick={() => setShowSettings(true)} className={`hidden md:block rounded-lg border border-edge px-3 py-2 text-sm text-ink-2 hover:bg-side ${RING}`}>Google連携</button>
         )}
         {(
-          <button onClick={() => setDraft(newDraft(selected))} className={`hidden md:block rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700 ${RING}`}>＋ 予定</button>
+          <button onClick={() => setDraft(newDraft(selected))} className={`hidden md:block rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white hover:bg-primary-hover ${RING}`}>＋ 予定</button>
         )}
         {(
-          <button onClick={() => setTodoModal({ due: ymd(selected) })} className={`hidden md:block rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 ${RING}`}>＋ ToDo</button>
+          <button onClick={() => setTodoModal({ due: ymd(selected) })} className={`hidden md:block rounded-lg border border-edge px-3 py-2 text-sm text-ink-2 hover:bg-side ${RING}`}>＋ ToDo</button>
         )}
         {/* phone: everything about what is shown lives behind this one button */}
-        <button onClick={() => setSheet('display')} aria-label="表示の設定" className={`md:hidden relative flex h-10 w-10 items-center justify-center rounded-lg border border-gray-300 bg-white text-gray-700 active:bg-gray-50 ${RING}`}>
+        <button onClick={() => setSheet('display')} aria-label="表示の設定" className={`md:hidden relative flex h-10 w-10 items-center justify-center rounded-lg border border-edge bg-panel text-ink-2 active:bg-side ${RING}`}>
           <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M4 6h10m4 0h2M4 12h2m4 0h10M4 18h12m4 0h0M14 4v4M8 10v4M16 16v4" /></svg>
-          {(filtered || !showTodos) && <span aria-label="絞り込み中" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-blue-600" />}
+          {(filtered || !showTodos) && <span aria-label="絞り込み中" className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full bg-mark" />}
         </button>
       </div>
 
-      {msg && <div role={msg.type === 'error' ? 'alert' : 'status'} className={`text-sm rounded-lg px-3 py-2 ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-600'}`}>{msg.text}</div>}
+      {msg && <div role={msg.type === 'error' ? 'alert' : 'status'} className={`text-sm rounded-lg px-3 py-2 ${msg.type === 'success' ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>{msg.text}</div>}
       {loadError && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">
           <span>{loadError}</span>
           <button type="button" onClick={() => load()} className={`inline-flex min-h-10 items-center rounded-md px-2 text-sm font-medium underline underline-offset-2 ${RING}`}>再読み込み</button>
         </div>
@@ -320,41 +320,41 @@ function CalendarView() {
 
       {ready && mailboxId && people.length > 0 && (
         <div className="hidden md:flex flex-wrap items-center gap-2">
-          <span className="text-xs text-gray-500">表示する人:</span>
+          <span className="text-xs text-ink-3">表示する人:</span>
           {people.map(p => {
             const on = !shown || shown.has(p.id);
             const c = colorOf(p.id);
             return (
               <button key={p.id} onClick={() => toggle(p.id)} aria-pressed={on}
-                className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs hover:bg-gray-50 ${RING} ${on ? 'border-gray-300 bg-white text-gray-800' : 'border-gray-200 bg-gray-50 text-gray-500'}`}>
+                className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs hover:bg-side ${RING} ${on ? 'border-edge bg-panel text-ink' : 'border-line bg-side text-ink-3'}`}>
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: on ? c : '#d1d5db' }} />
                 {p.name}{p.id === me ? '（自分）' : ''}
               </button>
             );
           })}
-          <button onClick={() => setShown(new Set(people.map(p => p.id)))} className={`rounded-md px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 ${RING}`}>全員</button>
-          <button onClick={() => setShown(new Set([me]))} className={`rounded-md px-2 py-1 text-xs text-blue-600 hover:bg-blue-50 ${RING}`}>自分のみ</button>
+          <button onClick={() => setShown(new Set(people.map(p => p.id)))} className={`rounded-md px-2 py-1 text-xs text-mark hover:bg-side ${RING}`}>全員</button>
+          <button onClick={() => setShown(new Set([me]))} className={`rounded-md px-2 py-1 text-xs text-mark hover:bg-side ${RING}`}>自分のみ</button>
         </div>
       )}
 
       {ready && <>
       {/* On a phone the arrows and the heading take a row of their own (order), on a wide screen everything is in one line */}
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="表示の切り替え" className="order-1 flex overflow-hidden rounded-lg border border-gray-300 text-sm sm:order-none">
+        <div role="group" aria-label="表示の切り替え" className="order-1 flex overflow-hidden rounded-lg border border-edge text-sm sm:order-none">
           {VIEWS.map(v => (
             <button key={v.key} onClick={() => changeView(v.key)} aria-pressed={view === v.key}
-              className={`flex min-h-10 min-w-10 items-center justify-center px-3 py-1.5 md:min-h-0 md:min-w-0 ${RING_IN} ${view === v.key ? 'bg-gray-900 font-medium text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{v.label}</button>
+              className={`flex min-h-10 min-w-10 items-center justify-center px-3 py-1.5 md:min-h-0 md:min-w-0 ${RING_IN} ${view === v.key ? 'bg-primary font-medium text-white' : 'bg-panel text-ink-2 hover:bg-side'}`}>{v.label}</button>
           ))}
         </div>
         <div className="order-3 flex w-full items-center gap-2 sm:order-none sm:w-auto">
-          <button onClick={() => step(-1)} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-300 text-lg hover:bg-gray-50 md:h-auto md:w-auto md:px-3 md:py-1.5 md:text-sm ${RING}`} aria-label={`前の${unit}`}>‹</button>
-          <div aria-live="polite" className="min-w-0 flex-1 text-center text-base font-semibold text-gray-900 sm:min-w-28 sm:flex-none">{viewTitle(view, anchor)}</div>
-          <button onClick={() => step(1)} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-300 text-lg hover:bg-gray-50 md:h-auto md:w-auto md:px-3 md:py-1.5 md:text-sm ${RING}`} aria-label={`次の${unit}`}>›</button>
+          <button onClick={() => step(-1)} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-edge text-lg hover:bg-side md:h-auto md:w-auto md:px-3 md:py-1.5 md:text-sm ${RING}`} aria-label={`前の${unit}`}>‹</button>
+          <div aria-live="polite" className="min-w-0 flex-1 text-center text-base font-semibold text-ink sm:min-w-28 sm:flex-none">{viewTitle(view, anchor)}</div>
+          <button onClick={() => step(1)} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-edge text-lg hover:bg-side md:h-auto md:w-auto md:px-3 md:py-1.5 md:text-sm ${RING}`} aria-label={`次の${unit}`}>›</button>
         </div>
-        <button onClick={goToday} className={`order-2 flex min-h-10 items-center justify-center rounded-lg border border-gray-300 px-3 py-1.5 text-sm hover:bg-gray-50 sm:order-none sm:ml-1 md:min-h-0 ${RING}`}>今日</button>
-        {loading && <span role="status" className="order-4 text-xs text-gray-500 sm:order-none">読み込み中…</span>}
-        <label className="hidden md:flex ml-auto cursor-pointer select-none items-center gap-1.5 text-xs text-gray-600">
-          <input type="checkbox" className="h-4 w-4 accent-blue-600" checked={showTodos} onChange={e => setShowTodos(e.target.checked)} />ToDoも表示
+        <button onClick={goToday} className={`order-2 flex min-h-10 items-center justify-center rounded-lg border border-edge px-3 py-1.5 text-sm hover:bg-side sm:order-none sm:ml-1 md:min-h-0 ${RING}`}>今日</button>
+        {loading && <span role="status" className="order-4 text-xs text-ink-3 sm:order-none">読み込み中…</span>}
+        <label className="hidden md:flex ml-auto cursor-pointer select-none items-center gap-1.5 text-xs text-ink-2">
+          <input type="checkbox" className="h-4 w-4 accent-primary" checked={showTodos} onChange={e => setShowTodos(e.target.checked)} />ToDoも表示
         </label>
       </div>
 
@@ -365,9 +365,9 @@ function CalendarView() {
       )}
 
       {view === 'month' && <div className="grid md:grid-cols-[1fr_20rem] gap-4">
-        <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
-          <div className="grid grid-cols-7 bg-gray-50 text-center text-xs text-gray-500">
-            {WEEK.map((w, i) => <div key={w} className={`py-1.5 ${i === 0 ? 'text-red-600' : i === 6 ? 'text-blue-600' : ''}`}>{w}</div>)}
+        <div className="rounded-xl border border-line bg-panel overflow-hidden">
+          <div className="grid grid-cols-7 bg-side text-center text-xs text-ink-3">
+            {WEEK.map((w, i) => <div key={w} className={`py-1.5 ${i === 0 ? 'text-alert' : i === 6 ? 'text-mark' : ''}`}>{w}</div>)}
           </div>
           <div className="grid grid-cols-7">
             {days.map(d => {
@@ -382,22 +382,22 @@ function CalendarView() {
               const cellLabel = `${d.getMonth() + 1}月${d.getDate()}日（${WEEK[d.getDay()]}）${list.length ? ` 予定${list.length}件` : ''}${dayTodos.length ? ` ToDo${dayTodos.length}件` : ''}`;
               return (
                 <button key={d.toISOString()} data-date={ymd(d)} onClick={() => setSelected(d)} aria-label={cellLabel} aria-pressed={isSel}
-                  className={`flex flex-col items-stretch justify-start min-h-12 md:min-h-24 border-t border-l border-gray-200 p-1 text-left align-top transition-colors focus-visible:z-10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 ${isSel ? (inMonth ? 'bg-blue-50/70' : 'bg-blue-50/40') + ' ring-2 ring-inset ring-blue-500' : inMonth ? 'bg-white hover:bg-gray-50' : 'bg-gray-50/70 hover:bg-gray-100/70'}`}>
-                  <div className={`text-xs mb-0.5 ${ymd(d) === today ? 'flex h-5 w-5 items-center justify-center rounded-full bg-blue-600 font-semibold text-white' : inMonth ? 'text-gray-700' : 'text-gray-500'}`}>{d.getDate()}</div>
+                  className={`flex flex-col items-stretch justify-start min-h-12 md:min-h-24 border-t border-l border-line p-1 text-left align-top transition-colors focus-visible:z-10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark ${isSel ? (inMonth ? 'bg-mark-soft' : 'bg-mark-soft') + ' ring-2 ring-inset ring-mark' : inMonth ? 'bg-panel hover:bg-side' : 'bg-side hover:bg-soft/70'}`}>
+                  <div className={`text-xs mb-0.5 ${ymd(d) === today ? 'flex h-5 w-5 items-center justify-center rounded-full bg-primary font-semibold text-white' : inMonth ? 'text-ink-2' : 'text-ink-3'}`}>{d.getDate()}</div>
                   {/* phone: small dots (one per event, a square for to-dos); the day's list is below the grid */}
                   <div className="md:hidden flex flex-wrap items-center gap-0.5 px-0.5">
                     {list.slice(0, 3).map(e => <span key={e.id} className="h-[7px] w-[7px] rounded-full" style={{ background: colorOf(e.owner.id) }} />)}
-                    {dayTodos.length > 0 && <span aria-hidden className="h-[7px] w-[7px] rounded-[2px] border-[1.5px] border-amber-600 bg-amber-50" />}
-                    {list.length > 3 && <span className="text-[10px] leading-none text-gray-500">+{list.length - 3}</span>}
+                    {dayTodos.length > 0 && <span aria-hidden className="h-[7px] w-[7px] rounded-[2px] border-[1.5px] border-wait bg-wait-soft" />}
+                    {list.length > 3 && <span className="text-[10px] leading-none text-ink-3">+{list.length - 3}</span>}
                   </div>
                   <div className="hidden md:block space-y-0.5">
                     {shownEvents.map(e => (
                       <div key={e.id} title={e.title} className="truncate rounded-sm px-1 text-[11px] leading-4 text-white" style={{ background: colorOf(e.owner.id) }}>{e.title}</div>
                     ))}
                     {shownTodos.map(t => (
-                      <div key={t.id} data-testid="todo-chip" title={t.title} className={`truncate rounded-sm border border-dashed px-1 text-[11px] leading-4 ${t.done ? 'border-gray-300 text-gray-500 line-through' : t.overdue ? 'border-red-400 bg-red-50 text-red-700' : 'border-amber-500 bg-amber-50 text-amber-900'}`}>{t.done ? '☑' : '☐'} {t.title}</div>
+                      <div key={t.id} data-testid="todo-chip" title={t.title} className={`truncate rounded-sm border border-dashed px-1 text-[11px] leading-4 ${t.done ? 'border-edge text-ink-3 line-through' : t.overdue ? 'border-alert bg-alert-soft text-alert' : 'border-wait bg-wait-soft text-wait'}`}>{t.done ? '☑' : '☐'} {t.title}</div>
                     ))}
-                    {hidden > 0 && <div className="text-[11px] font-medium text-gray-600">+{hidden}件</div>}
+                    {hidden > 0 && <div className="text-[11px] font-medium text-ink-2">+{hidden}件</div>}
                   </div>
                 </button>
               );
@@ -405,39 +405,39 @@ function CalendarView() {
           </div>
         </div>
 
-        <aside className="rounded-xl border border-gray-200 bg-white p-3 h-fit">
+        <aside className="rounded-xl border border-line bg-panel p-3 h-fit">
           <div className="flex items-center justify-between mb-2">
-            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900">
+            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               {selected.getMonth() + 1}月{selected.getDate()}日（{WEEK[selected.getDay()]}）
-              {ymd(selected) === today && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700">今日</span>}
+              {ymd(selected) === today && <span className="rounded-full bg-mark-soft px-2 py-0.5 text-[10px] font-medium text-mark">今日</span>}
             </h2>
-            {<button onClick={() => setDraft(newDraft(selected))} className={`hidden md:block rounded-md px-1.5 py-0.5 text-xs text-blue-600 hover:bg-blue-50 ${RING}`}>追加</button>}
+            {<button onClick={() => setDraft(newDraft(selected))} className={`hidden md:block rounded-md px-1.5 py-0.5 text-xs text-mark hover:bg-side ${RING}`}>追加</button>}
           </div>
-          {selectedEvents.length === 0 && !loadError && <p className="text-xs text-gray-500">予定はありません</p>}
+          {selectedEvents.length === 0 && !loadError && <p className="text-xs text-ink-3">予定はありません</p>}
           <ul className="space-y-2">
             {selectedEvents.map(e => (
               <li key={e.id}>
-                <button onClick={() => openEvent(e)} className={`w-full rounded-lg border border-gray-100 p-2 text-left transition-colors hover:bg-gray-50 ${RING}`} style={{ borderLeft: `4px solid ${colorOf(e.owner.id)}` }}>
-                  <div className="text-xs text-gray-500">{timeLabel(e)} ・ {e.owner.name}{e.attendees.length > 0 ? ` ほか${e.attendees.length}人` : ''}</div>
-                  <div className="text-sm font-medium text-gray-900 wrap-break-word">{e.title}{e.renamed && <span className="ml-1 text-[11px] text-gray-500">(名称変更済)</span>}</div>
-                  {e.location && <div className="text-xs text-gray-500 wrap-break-word">📍 {e.location}</div>}
+                <button onClick={() => openEvent(e)} className={`w-full rounded-lg border border-line p-2 text-left transition-colors hover:bg-side ${RING}`} style={{ borderLeft: `4px solid ${colorOf(e.owner.id)}` }}>
+                  <div className="text-xs text-ink-3">{timeLabel(e)} ・ {e.owner.name}{e.attendees.length > 0 ? ` ほか${e.attendees.length}人` : ''}</div>
+                  <div className="text-sm font-medium text-ink wrap-break-word">{e.title}{e.renamed && <span className="ml-1 text-[11px] text-ink-3">(名称変更済)</span>}</div>
+                  {e.location && <div className="text-xs text-ink-3 wrap-break-word">📍 {e.location}</div>}
                 </button>
               </li>
             ))}
           </ul>
           {selectedTodos.length > 0 && (
-            <div className="mt-4 border-t border-gray-100 pt-3" aria-label="この日のToDo">
-              <h3 className="mb-2 text-xs font-semibold text-gray-700">ToDo</h3>
+            <div className="mt-4 border-t border-line pt-3" aria-label="この日のToDo">
+              <h3 className="mb-2 text-xs font-semibold text-ink-2">ToDo</h3>
               <ul className="space-y-1.5">
                 {selectedTodos.map(t => (
                   <li key={t.id} className="flex items-start gap-2">
                     <button onClick={() => tick(t)} disabled={!t.can_edit} role="checkbox" aria-checked={t.done} aria-label={`${t.title}を${t.done ? '未完了に戻す' : '完了にする'}`}
                       className="group -mx-2 -mt-2 flex h-10 w-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-hidden disabled:opacity-40 md:mx-0 md:mt-0.5 md:h-4 md:w-4">
-                      <span aria-hidden className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs transition-colors group-focus-visible:ring-2 group-focus-visible:ring-blue-500 group-focus-visible:ring-offset-1 md:h-4 md:w-4 md:rounded-sm md:text-[10px] ${t.done ? 'border-emerald-500 bg-emerald-500 text-white' : t.can_edit ? 'border-gray-300 bg-white group-hover:border-blue-500' : 'border-gray-300 bg-white'}`}>{t.done ? '✓' : ''}</span>
+                      <span aria-hidden className={`flex h-6 w-6 items-center justify-center rounded-full border text-xs transition-colors group-focus-visible:ring-2 group-focus-visible:ring-mark group-focus-visible:ring-offset-1 md:h-4 md:w-4 md:rounded-sm md:text-[10px] ${t.done ? 'border-ok bg-ok text-white' : t.can_edit ? 'border-edge bg-panel group-hover:border-mark' : 'border-edge bg-panel'}`}>{t.done ? '✓' : ''}</span>
                     </button>
                     <button onClick={() => setTodoModal({ todo: t })} className={`min-h-10 min-w-0 flex-1 rounded-md py-0.5 text-left ${RING}`}>
-                      <div className={`text-sm wrap-break-word ${t.done ? 'text-gray-500 line-through' : t.overdue ? 'text-red-700' : 'text-gray-900'}`}>{t.title}</div>
-                      <div className="text-xs text-gray-500">{t.assignee.name}</div>
+                      <div className={`text-sm wrap-break-word ${t.done ? 'text-ink-3 line-through' : t.overdue ? 'text-alert' : 'text-ink'}`}>{t.title}</div>
+                      <div className="text-xs text-ink-3">{t.assignee.name}</div>
                     </button>
                   </li>
                 ))}
@@ -452,40 +452,40 @@ function CalendarView() {
         <Modal onClose={() => setDraft(null)} title={draft.source === 'google' ? 'Googleから取り込んだ予定' : draft.id ? (draft.canEdit ? '予定を編集' : '予定') : '予定を追加'}>
           {draft.source === 'google' ? (
             <div className="space-y-3">
-              <p className="text-xs text-gray-500">Googleの予定は読み取り専用です。このアプリ内での表示名と参加者だけ変更できます。参加者には、Googleから取り込む設定で見せている内容だけが見えます。</p>
+              <p className="text-xs text-ink-3">Googleの予定は読み取り専用です。このアプリ内での表示名と参加者だけ変更できます。参加者には、Googleから取り込む設定で見せている内容だけが見えます。</p>
               <div>
-                <label className="text-xs text-gray-600" htmlFor="event-google-title">表示名（空欄で元の表示に戻す）</label>
+                <label className="text-xs text-ink-2" htmlFor="event-google-title">表示名（空欄で元の表示に戻す）</label>
                 <input id="event-google-title" aria-label="表示名" className={inp} value={draft.title} disabled={!draft.canEdit} placeholder={draft.original_title || '予定あり'} onChange={e => setDraft({ ...draft, title: e.target.value })} />
               </div>
-              <p className="text-xs text-gray-500">誰の予定: {draft.owner?.name}</p>
+              <p className="text-xs text-ink-3">誰の予定: {draft.owner?.name}</p>
               {attendeesField}
-              {draft.original_title && <p className="text-xs text-gray-500">元のタイトル: {draft.original_title}</p>}
-              {draft.location && <p className="text-xs text-gray-500">場所: {draft.location}</p>}
-              {draft.description && <p className="text-xs text-gray-500 whitespace-pre-wrap wrap-break-word">{draft.description}</p>}
+              {draft.original_title && <p className="text-xs text-ink-3">元のタイトル: {draft.original_title}</p>}
+              {draft.location && <p className="text-xs text-ink-3">場所: {draft.location}</p>}
+              {draft.description && <p className="text-xs text-ink-3 whitespace-pre-wrap wrap-break-word">{draft.description}</p>}
             </div>
           ) : (
             <div className="space-y-3">
               <input className={inp} aria-label="タイトル" placeholder="タイトル" value={draft.title} disabled={!draft.canEdit} onChange={e => setDraft({ ...draft, title: e.target.value })} />
-              {draft.id && draft.owner && <p className="text-xs text-gray-500" data-testid="event-owner">{draft.owner.id === me ? '自分の予定' : `${draft.owner.name} さんの予定（参加者として入っています）`}</p>}
-              <label className={`flex min-h-10 select-none items-center gap-2 text-sm ${draft.canEdit ? 'cursor-pointer text-gray-700' : 'text-gray-500'}`}>
-                <input type="checkbox" className="h-4 w-4 accent-blue-600 disabled:cursor-not-allowed" checked={draft.all_day} disabled={!draft.canEdit} onChange={e => setDraft({ ...draft, all_day: e.target.checked, start: draft.start.slice(0, 10) + (e.target.checked ? '' : 'T09:00'), end: draft.end.slice(0, 10) + (e.target.checked ? '' : 'T10:00') })} />
+              {draft.id && draft.owner && <p className="text-xs text-ink-3" data-testid="event-owner">{draft.owner.id === me ? '自分の予定' : `${draft.owner.name} さんの予定（参加者として入っています）`}</p>}
+              <label className={`flex min-h-10 select-none items-center gap-2 text-sm ${draft.canEdit ? 'cursor-pointer text-ink-2' : 'text-ink-3'}`}>
+                <input type="checkbox" className="h-4 w-4 accent-primary disabled:cursor-not-allowed" checked={draft.all_day} disabled={!draft.canEdit} onChange={e => setDraft({ ...draft, all_day: e.target.checked, start: draft.start.slice(0, 10) + (e.target.checked ? '' : 'T09:00'), end: draft.end.slice(0, 10) + (e.target.checked ? '' : 'T10:00') })} />
                 終日
               </label>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div><label className="text-xs text-gray-600" htmlFor="event-start">開始</label><input id="event-start" className={inp} type={draft.all_day ? 'date' : 'datetime-local'} value={draft.start} disabled={!draft.canEdit} onChange={e => setDraft({ ...draft, start: e.target.value, end: draft.end < e.target.value ? e.target.value : draft.end })} /></div>
-                <div><label className="text-xs text-gray-600" htmlFor="event-end">終了</label><input id="event-end" className={inp} type={draft.all_day ? 'date' : 'datetime-local'} value={draft.end} min={draft.start} disabled={!draft.canEdit} onChange={e => setDraft({ ...draft, end: e.target.value })} /></div>
+                <div><label className="text-xs text-ink-2" htmlFor="event-start">開始</label><input id="event-start" className={inp} type={draft.all_day ? 'date' : 'datetime-local'} value={draft.start} disabled={!draft.canEdit} onChange={e => setDraft({ ...draft, start: e.target.value, end: draft.end < e.target.value ? e.target.value : draft.end })} /></div>
+                <div><label className="text-xs text-ink-2" htmlFor="event-end">終了</label><input id="event-end" className={inp} type={draft.all_day ? 'date' : 'datetime-local'} value={draft.end} min={draft.start} disabled={!draft.canEdit} onChange={e => setDraft({ ...draft, end: e.target.value })} /></div>
               </div>
               <input className={inp} aria-label="場所" placeholder="場所" value={draft.location} disabled={!draft.canEdit} onChange={e => setDraft({ ...draft, location: e.target.value })} />
               {attendeesField}
               <textarea className={inp} aria-label="メモ" rows={3} placeholder="メモ" value={draft.description} disabled={!draft.canEdit} onChange={e => setDraft({ ...draft, description: e.target.value })} />
             </div>
           )}
-          {formError && <div role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</div>}
+          {formError && <div role="alert" className="mt-3 rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{formError}</div>}
           <div className="flex items-center gap-2 pt-4">
-            {draft.canEdit && draft.id && draft.source !== 'google' && <button onClick={remove} className={`inline-flex min-h-10 items-center rounded-lg px-1 text-sm text-red-600 hover:underline ${RING}`}>削除</button>}
+            {draft.canEdit && draft.id && draft.source !== 'google' && <button onClick={remove} className={`inline-flex min-h-10 items-center rounded-lg px-1 text-sm text-alert hover:underline ${RING}`}>削除</button>}
             <div className="flex-1" />
-            <button onClick={() => setDraft(null)} className={`min-h-10 rounded-lg border border-gray-300 px-4 py-2 text-sm hover:bg-gray-50 ${RING}`}>閉じる</button>
-            {draft.canEdit && <button onClick={save} className={`min-h-10 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 ${RING}`}>保存</button>}
+            <button onClick={() => setDraft(null)} className={`min-h-10 rounded-lg border border-edge px-4 py-2 text-sm hover:bg-side ${RING}`}>閉じる</button>
+            {draft.canEdit && <button onClick={save} className={`min-h-10 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50 ${RING}`}>保存</button>}
           </div>
         </Modal>
       )}
@@ -511,19 +511,19 @@ function CalendarView() {
             {mailboxId && people.length > 0 && (
               <section aria-label="表示する人">
                 <div className="mb-1 flex items-center gap-1">
-                  <h4 className="flex-1 text-sm font-semibold text-gray-800">表示する人</h4>
-                  <button onClick={() => setShown(new Set(people.map(p => p.id)))} className={`inline-flex min-h-10 items-center rounded-lg px-2 text-sm text-blue-600 hover:bg-blue-50 ${RING}`}>全員</button>
-                  <button onClick={() => setShown(new Set([me]))} className={`inline-flex min-h-10 items-center rounded-lg px-2 text-sm text-blue-600 hover:bg-blue-50 ${RING}`}>自分のみ</button>
+                  <h4 className="flex-1 text-sm font-semibold text-ink">表示する人</h4>
+                  <button onClick={() => setShown(new Set(people.map(p => p.id)))} className={`inline-flex min-h-10 items-center rounded-lg px-2 text-sm text-mark hover:bg-side ${RING}`}>全員</button>
+                  <button onClick={() => setShown(new Set([me]))} className={`inline-flex min-h-10 items-center rounded-lg px-2 text-sm text-mark hover:bg-side ${RING}`}>自分のみ</button>
                 </div>
-                <ul className="-mx-1 divide-y divide-gray-100">
+                <ul className="-mx-1 divide-y divide-line">
                   {people.map(p => {
                     const on = !shown || shown.has(p.id);
                     return (
                       <li key={p.id}>
-                        <button onClick={() => toggle(p.id)} role="checkbox" aria-checked={on} className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left active:bg-gray-100 ${RING}`}>
+                        <button onClick={() => toggle(p.id)} role="checkbox" aria-checked={on} className={`flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left active:bg-soft ${RING}`}>
                           <span className="h-3 w-3 rounded-full" style={{ background: on ? colorOf(p.id) : '#d1d5db' }} />
-                          <span className={`flex-1 text-base ${on ? 'text-gray-900' : 'text-gray-500'}`}>{p.name}{p.id === me ? '（自分）' : ''}</span>
-                          <span aria-hidden className={`flex h-5 w-5 items-center justify-center rounded-sm border text-xs ${on ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300'}`}>{on ? '✓' : ''}</span>
+                          <span className={`flex-1 text-base ${on ? 'text-ink' : 'text-ink-3'}`}>{p.name}{p.id === me ? '（自分）' : ''}</span>
+                          <span aria-hidden className={`flex h-5 w-5 items-center justify-center rounded-sm border text-xs ${on ? 'border-mark bg-primary text-white' : 'border-edge'}`}>{on ? '✓' : ''}</span>
                         </button>
                       </li>
                     );
@@ -532,11 +532,11 @@ function CalendarView() {
               </section>
             )}
             <button onClick={() => setShowTodos(v => !v)} role="switch" aria-checked={showTodos} className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-1 py-2 text-left ${RING}`}>
-              <span className="flex-1 text-base text-gray-900">ToDoも表示</span>
-              <span aria-hidden className={`relative h-6 w-10 rounded-full transition-colors ${showTodos ? 'bg-blue-600' : 'bg-gray-300'}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all ${showTodos ? 'left-[1.15rem]' : 'left-0.5'}`} /></span>
+              <span className="flex-1 text-base text-ink">ToDoも表示</span>
+              <span aria-hidden className={`relative h-6 w-10 rounded-full transition-colors ${showTodos ? 'bg-mark' : 'bg-edge'}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-panel shadow-sm transition-all ${showTodos ? 'left-[1.15rem]' : 'left-0.5'}`} /></span>
             </button>
-            {<button onClick={() => { setSheet(null); setShowSettings(true); }} className={`w-full rounded-lg border border-gray-300 px-3 py-3 text-base text-gray-800 hover:bg-gray-50 active:bg-gray-100 ${RING}`}>Google連携の設定</button>}
-            <button onClick={() => setSheet(null)} className={`w-full rounded-lg bg-gray-900 px-3 py-3 text-base font-medium text-white hover:bg-gray-800 active:bg-gray-950 ${RING}`}>閉じる</button>
+            {<button onClick={() => { setSheet(null); setShowSettings(true); }} className={`w-full rounded-lg border border-edge px-3 py-3 text-base text-ink hover:bg-side active:bg-soft ${RING}`}>Google連携の設定</button>}
+            <button onClick={() => setSheet(null)} className={`w-full rounded-lg bg-primary px-3 py-3 text-base font-medium text-white hover:bg-primary-hover active:bg-ink ${RING}`}>閉じる</button>
           </div>
         </Modal>
       )}
@@ -569,7 +569,7 @@ function GoogleSettings({ links, configured, focusLink, onClose, onChanged }: {
   const [options, setOptions] = useState<Record<string, { id: string; name: string; primary: boolean }[]>>({});
   const [listError, setListError] = useState<Record<string, string>>({});   // why the list of Google calendars could not be read
   const [note, setNote] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const inp = 'min-h-10 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-base focus:outline-hidden focus:ring-2 focus:ring-blue-500 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-500 md:text-sm';
+  const inp = 'min-h-10 w-full rounded-lg border border-edge bg-panel px-3 py-2 text-base focus:outline-hidden focus:ring-2 focus:ring-mark disabled:cursor-not-allowed disabled:bg-side disabled:text-ink-3 md:text-sm';
 
   // The page-level flash sits behind this modal, so show the result inside it.
   function notify(type: 'success' | 'error', text: string) {
@@ -605,59 +605,59 @@ function GoogleSettings({ links, configured, focusLink, onClose, onChanged }: {
   return (
     <Modal title="Googleカレンダー連携" onClose={onClose}>
       {note && (
-        <div role={note.type === 'error' ? 'alert' : 'status'} className={`mb-3 rounded-lg px-3 py-2 text-xs ${note.type === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>
+        <div role={note.type === 'error' ? 'alert' : 'status'} className={`mb-3 rounded-lg px-3 py-2 text-xs ${note.type === 'success' ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>
           {note.text}
         </div>
       )}
-      <p className="text-xs text-gray-500 mb-3">Googleの予定を、あなた自身のカレンダーに取り込みます（読み取り専用）。「予定あり」のみ表示にすると、タイトルや詳細は保存も表示もされません。</p>
+      <p className="text-xs text-ink-3 mb-3">Googleの予定を、あなた自身のカレンダーに取り込みます（読み取り専用）。「予定あり」のみ表示にすると、タイトルや詳細は保存も表示もされません。</p>
       <div className="space-y-4">
         {links.map(l => (
-          <div key={l.id} className={`rounded-lg border p-3 space-y-2 ${l.id === focusLink ? 'border-blue-400' : 'border-gray-200'}`}>
+          <div key={l.id} className={`rounded-lg border p-3 space-y-2 ${l.id === focusLink ? 'border-mark' : 'border-line'}`}>
             {!l.google_calendar_id ? (
               <div>
-                <label className="text-xs text-gray-600" htmlFor={`google-cal-${l.id}`}>取り込むGoogleカレンダーを選択</label>
+                <label className="text-xs text-ink-2" htmlFor={`google-cal-${l.id}`}>取り込むGoogleカレンダーを選択</label>
                 <select id={`google-cal-${l.id}`} className={inp} defaultValue="" onChange={e => e.target.value && patch(l.id, { google_calendar_id: e.target.value, name: options[l.id]?.find(o => o.id === e.target.value)?.name })}>
                   <option value="" disabled>選択してください</option>
                   {(options[l.id] || []).map(o => <option key={o.id} value={o.id}>{o.name}{o.primary ? '（メイン）' : ''}</option>)}
                 </select>
-                {!options[l.id] && !listError[l.id] && <p className="mt-1 text-xs text-gray-500">Googleカレンダーの一覧を読み込んでいます…</p>}
-                {options[l.id]?.length === 0 && <p role="status" className="mt-1 text-xs text-amber-700">このGoogleアカウントには、読み取れるカレンダーがありません。別のアカウントで連携し直してください。</p>}
+                {!options[l.id] && !listError[l.id] && <p className="mt-1 text-xs text-ink-3">Googleカレンダーの一覧を読み込んでいます…</p>}
+                {options[l.id]?.length === 0 && <p role="status" className="mt-1 text-xs text-wait">このGoogleアカウントには、読み取れるカレンダーがありません。別のアカウントで連携し直してください。</p>}
                 {listError[l.id] && (
-                  <div role="alert" className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700 space-y-1">
+                  <div role="alert" className="mt-2 rounded-lg bg-alert-soft px-3 py-2 text-xs text-alert space-y-1">
                     <p>{LIST_ERROR_TEXT[listError[l.id]] ?? LIST_ERROR_TEXT.google_api_failed}</p>
                     <button type="button" className={`inline-flex min-h-10 items-center rounded-md px-1 text-xs font-medium underline ${RING}`} onClick={() => loadOptions(l.id)}>もう一度読み込む</button>
                   </div>
                 )}
-                <button onClick={() => unlink(l.id)} className={`mt-1 inline-flex min-h-10 items-center rounded-md px-1 text-sm text-red-600 hover:underline ${RING}`}>キャンセル</button>
+                <button onClick={() => unlink(l.id)} className={`mt-1 inline-flex min-h-10 items-center rounded-md px-1 text-sm text-alert hover:underline ${RING}`}>キャンセル</button>
               </div>
             ) : (
               <>
                 <input className={inp} defaultValue={l.name} onBlur={e => e.target.value !== l.name && patch(l.id, { name: e.target.value })} aria-label="表示名" />
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                  <label className="flex min-h-10 cursor-pointer select-none items-center gap-1.5"><input type="radio" className="h-4 w-4 accent-blue-600" checked={l.display_mode === 'busy_only'} onChange={() => patch(l.id, { display_mode: 'busy_only' })} />予定ありのみ</label>
-                  <label className="flex min-h-10 cursor-pointer select-none items-center gap-1.5"><input type="radio" className="h-4 w-4 accent-blue-600" checked={l.display_mode === 'full'} onChange={() => patch(l.id, { display_mode: 'full' })} />詳細も表示</label>
+                  <label className="flex min-h-10 cursor-pointer select-none items-center gap-1.5"><input type="radio" className="h-4 w-4 accent-primary" checked={l.display_mode === 'busy_only'} onChange={() => patch(l.id, { display_mode: 'busy_only' })} />予定ありのみ</label>
+                  <label className="flex min-h-10 cursor-pointer select-none items-center gap-1.5"><input type="radio" className="h-4 w-4 accent-primary" checked={l.display_mode === 'full'} onChange={() => patch(l.id, { display_mode: 'full' })} />詳細も表示</label>
                 </div>
                 {l.display_mode === 'busy_only' && (
-                  <div><label className="text-xs text-gray-600" htmlFor={`busy-label-${l.id}`}>表示ラベル</label>
+                  <div><label className="text-xs text-ink-2" htmlFor={`busy-label-${l.id}`}>表示ラベル</label>
                     <input id={`busy-label-${l.id}`} className={inp} defaultValue={l.busy_label} onBlur={e => e.target.value.trim() && e.target.value !== l.busy_label && patch(l.id, { busy_label: e.target.value })} /></div>
                 )}
-                <div className="text-xs text-gray-500">誰の予定: {l.linked_by.name} ・ 最終同期: {l.last_synced_at ? new Date(l.last_synced_at).toLocaleString('ja-JP') : '未同期'}</div>
-                {l.last_error && <div className="text-xs text-red-600 wrap-break-word">エラー: {l.last_error}</div>}
+                <div className="text-xs text-ink-3">誰の予定: {l.linked_by.name} ・ 最終同期: {l.last_synced_at ? new Date(l.last_synced_at).toLocaleString('ja-JP') : '未同期'}</div>
+                {l.last_error && <div className="text-xs text-alert wrap-break-word">エラー: {l.last_error}</div>}
                 <div className="flex flex-wrap gap-2 text-xs">
-                  <button onClick={() => sync(l.id)} className={`inline-flex min-h-10 items-center rounded-md px-2 text-sm text-blue-600 hover:bg-blue-50 ${RING}`}>今すぐ同期</button>
-                  <button onClick={() => unlink(l.id)} className={`inline-flex min-h-10 items-center rounded-md px-2 text-sm text-red-600 hover:bg-red-50 ${RING}`}>連携解除</button>
+                  <button onClick={() => sync(l.id)} className={`inline-flex min-h-10 items-center rounded-md px-2 text-sm text-mark hover:bg-side ${RING}`}>今すぐ同期</button>
+                  <button onClick={() => unlink(l.id)} className={`inline-flex min-h-10 items-center rounded-md px-2 text-sm text-alert hover:bg-alert-soft ${RING}`}>連携解除</button>
                 </div>
               </>
             )}
           </div>
         ))}
         {configured ? (
-          <a href="/api/calendar/google/auth" className={`inline-flex min-h-10 items-center rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 ${RING}`}>＋ Googleカレンダーを連携</a>
+          <a href="/api/calendar/google/auth" className={`inline-flex min-h-10 items-center rounded-lg border border-edge px-3 py-2 text-sm text-ink-2 hover:bg-side ${RING}`}>＋ Googleカレンダーを連携</a>
         ) : (
-          <p className="text-xs text-amber-700">GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET が未設定のため、Google連携は利用できません。</p>
+          <p className="text-xs text-wait">GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET が未設定のため、Google連携は利用できません。</p>
         )}
       </div>
-      <div className="flex justify-end pt-4"><button onClick={onClose} className={`min-h-10 rounded-lg border border-gray-300 px-4 py-2 text-sm hover:bg-gray-50 ${RING}`}>閉じる</button></div>
+      <div className="flex justify-end pt-4"><button onClick={onClose} className={`min-h-10 rounded-lg border border-edge px-4 py-2 text-sm hover:bg-side ${RING}`}>閉じる</button></div>
     </Modal>
   );
 }

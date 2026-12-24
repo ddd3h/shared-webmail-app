@@ -7,8 +7,8 @@ import AdminTabs from '@/components/admin/AdminTabs';
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="space-y-5">
-      <p className="text-xs font-medium tracking-wider text-gray-500">管理（システム管理者専用）</p>
-      <Suspense fallback={<div aria-hidden className="h-11 border-b border-gray-200" />}><AdminTabs /></Suspense>
+      <p className="text-xs font-medium tracking-wider text-ink-3">管理（システム管理者専用）</p>
+      <Suspense fallback={<div aria-hidden className="h-11 border-b border-line" />}><AdminTabs /></Suspense>
       {children}
     </div>
   );

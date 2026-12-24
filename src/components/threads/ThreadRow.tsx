@@ -29,8 +29,8 @@ export type Thread = {
 };
 
 const MAILBOX_COLOR_PALETTE = [
-  'bg-violet-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500',
-  'bg-cyan-500', 'bg-pink-500', 'bg-indigo-500', 'bg-teal-500',
+  'bg-ink-2', 'bg-ok', 'bg-wait', 'bg-alert',
+  'bg-ink-2', 'bg-ink-2', 'bg-mark', 'bg-ink-2',
 ];
 
 function mailboxColorIndex(id: string): number {
@@ -55,11 +55,11 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 
 export const STATUS_CHIP: Record<string, string> = {
-  open: 'bg-rose-50 text-rose-700 ring-rose-200',
-  in_progress: 'bg-blue-50 text-blue-700 ring-blue-200',
-  waiting: 'bg-blue-50 text-blue-700 ring-blue-200',
-  done: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  archived: 'bg-gray-100 text-gray-500 ring-gray-200'
+  open: 'bg-alert-soft text-alert ring-alert-line',
+  in_progress: 'bg-mark-soft text-mark ring-mark-line',
+  waiting: 'bg-mark-soft text-mark ring-mark-line',
+  done: 'bg-ok-soft text-ok ring-ok-line',
+  archived: 'bg-soft text-ink-3 ring-line'
 };
 
 export function formatDate(d: string) {
@@ -79,8 +79,8 @@ export function formatDate(d: string) {
 // The line above the first thread a search found by meaning only
 export function SemanticDivider() {
   return (
-    <div onClick={e => e.stopPropagation()} className="px-4 py-2 bg-violet-50 border-y border-violet-100 text-xs font-medium text-violet-800 cursor-default">
-      意味が近いメール <span className="font-normal text-violet-700">（言葉は一致しませんが、内容が近いものです）</span>
+    <div onClick={e => e.stopPropagation()} className="px-4 py-2 bg-soft border-y border-line text-xs font-medium text-ink-2 cursor-default">
+      意味が近いメール <span className="font-normal text-ink-2">（言葉は一致しませんが、内容が近いものです）</span>
     </div>
   );
 }
@@ -103,7 +103,7 @@ export default function ThreadRow({ t, index, isSelected, selectionMode, isSearc
       onClick={(e) => onRowClick(e, t.id, index)}
       title={title}
       className={`group cursor-pointer transition-colors select-none ${
-        isSelected ? 'bg-blue-50' : isUnread ? 'bg-white hover:bg-blue-50/50' : 'hover:bg-gray-50'
+        isSelected ? 'bg-mark-soft' : isUnread ? 'bg-panel hover:bg-side' : 'hover:bg-side'
       }`}
     >
       {before}
@@ -114,7 +114,7 @@ export default function ThreadRow({ t, index, isSelected, selectionMode, isSearc
           <div
             onClick={(e) => onCheckboxClick(e, t.id, index)}
             className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-              isSelected ? 'bg-blue-600 text-white' : ''
+              isSelected ? 'bg-primary text-white' : ''
             }`}
           >
             {isSelected ? (
@@ -126,60 +126,60 @@ export default function ThreadRow({ t, index, isSelected, selectionMode, isSearc
             )}
           </div>
           {isUnread && !isSelected && (
-            <div className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-blue-500 border-2 border-white" />
+            <div className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-mark border-2 border-white" />
           )}
         </div>
         {/* 3行コンテンツ */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
-            <span className={`flex-1 min-w-0 truncate text-sm ${isUnread ? 'font-bold text-gray-900' : 'text-gray-600'}`}>
+            <span className={`flex-1 min-w-0 truncate text-sm ${isUnread ? 'font-bold text-ink' : 'text-ink-2'}`}>
               {t.from_name || t.from_email?.split('@')[0] || '(不明)'}
             </span>
             {t.mailbox_type === 'team' && (
-              <span className={`shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset ${STATUS_CHIP[t.status] || 'bg-gray-50 text-gray-500 ring-gray-200'}`}>
+              <span className={`shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset ${STATUS_CHIP[t.status] || 'bg-side text-ink-3 ring-line'}`}>
                 {STATUS_LABELS[t.status] || t.status}
               </span>
             )}
-            <span className={`shrink-0 text-xs tabular-nums ${isUnread ? 'font-semibold text-gray-700' : 'text-gray-500'}`}>
+            <span className={`shrink-0 text-xs tabular-nums ${isUnread ? 'font-semibold text-ink-2' : 'text-ink-3'}`}>
               {formatDate(t.last)}
             </span>
           </div>
           <div className="flex items-center gap-1.5 mt-0.5">
             {isSearching
-              ? <span className="shrink-0 inline-flex items-center gap-1 text-xs text-gray-500 font-medium">
+              ? <span className="shrink-0 inline-flex items-center gap-1 text-xs text-ink-3 font-medium">
                   {mailboxDot(t.mailbox_id, t.mailbox)}
                   <span className="truncate max-w-[104px]">{t.mailbox}</span>
                 </span>
               : t.mailbox_type === 'team' && mailboxDot(t.mailbox_id, t.mailbox)
             }
-            <span className={`flex-1 min-w-0 truncate text-sm ${isUnread ? 'font-medium text-gray-800' : 'text-gray-500'}`}>
+            <span className={`flex-1 min-w-0 truncate text-sm ${isUnread ? 'font-medium text-ink' : 'text-ink-3'}`}>
               {t.subject || '(件名なし)'}
             </span>
             {t.match === 'semantic' && (
-              <span title={`近さ ${t.score}`} className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-sm bg-violet-50 text-violet-700 font-medium">意味</span>
+              <span title={`近さ ${t.score}`} className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-sm bg-soft text-ink-2 font-medium">意味</span>
             )}
             {t.has_mattermost && (
-              <span title="Mattermost あり" className="shrink-0 text-xs px-1.5 py-0.5 rounded-sm bg-purple-50 text-purple-700 font-medium">M</span>
+              <span title="Mattermost あり" className="shrink-0 text-xs px-1.5 py-0.5 rounded-sm bg-soft text-ink-2 font-medium">M</span>
             )}
             {t.has_draft && (
-              <svg className="shrink-0 w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><title>下書きあり</title>
+              <svg className="shrink-0 w-3.5 h-3.5 text-wait" fill="none" stroke="currentColor" viewBox="0 0 24 24"><title>下書きあり</title>
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
               </svg>
             )}
           </div>
           {t.mailbox_type === 'team' && t.readers.length > 0 && (
             <div className="flex items-center gap-1.5 mt-1.5">
-              <span className="text-xs text-gray-500 shrink-0">既読</span>
+              <span className="text-xs text-ink-3 shrink-0">既読</span>
               <div className="flex items-center -space-x-1">
                 {t.readers.slice(0, 8).map(r => (
-                  <div key={r.id} title={r.name} className="w-6 h-6 rounded-full border-2 border-white overflow-hidden bg-gray-200 flex items-center justify-center text-[10px] font-bold text-gray-500 shrink-0">
+                  <div key={r.id} title={r.name} className="w-6 h-6 rounded-full border-2 border-white overflow-hidden bg-soft flex items-center justify-center text-[10px] font-bold text-ink-3 shrink-0">
                     {r.mattermost_user_id ? (
                       <img src={`/api/users/${r.id}/avatar`} alt={r.name} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.textContent = r.name[0]?.toUpperCase() || '?'; }} />
                     ) : r.name[0]?.toUpperCase() || '?'}
                   </div>
                 ))}
                 {t.readers.length > 8 && (
-                  <div className="w-6 h-6 rounded-full border-2 border-white bg-gray-100 flex items-center justify-center text-[10px] font-bold text-gray-500 shrink-0">+{t.readers.length - 8}</div>
+                  <div className="w-6 h-6 rounded-full border-2 border-white bg-soft flex items-center justify-center text-[10px] font-bold text-ink-3 shrink-0">+{t.readers.length - 8}</div>
                 )}
               </div>
             </div>
@@ -192,7 +192,7 @@ export default function ThreadRow({ t, index, isSelected, selectionMode, isSearc
         {/* 未読ドット / チェックボックス */}
         <div className="shrink-0 w-5 flex items-center justify-center relative">
           {isUnread && !selectionMode && (
-            <div className="w-2 h-2 rounded-full bg-blue-500 group-hover:opacity-0 transition-opacity" />
+            <div className="w-2 h-2 rounded-full bg-mark group-hover:opacity-0 transition-opacity" />
           )}
           <input
             type="checkbox"
@@ -200,7 +200,7 @@ export default function ThreadRow({ t, index, isSelected, selectionMode, isSearc
             onChange={() => {}}
             onClick={(e) => onCheckboxClick(e, t.id, index)}
             aria-label={`${t.subject || '(件名なし)'} を選択`}
-            className={`absolute w-4 h-4 rounded text-blue-600 border-gray-300 cursor-pointer transition-opacity focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 ${
+            className={`absolute w-4 h-4 rounded text-mark border-edge cursor-pointer transition-opacity focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1 ${
               selectionMode || isSelected
                 ? 'opacity-100 pointer-events-auto'
                 : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto'
@@ -210,29 +210,29 @@ export default function ThreadRow({ t, index, isSelected, selectionMode, isSearc
         {/* アバター */}
         <SenderAvatar email={t.from_email} name={t.from_name} size={32} />
         {/* From */}
-        <div className={`shrink-0 w-32 truncate text-sm ${isUnread ? 'font-bold text-gray-900' : 'text-gray-600'}`}>
+        <div className={`shrink-0 w-32 truncate text-sm ${isUnread ? 'font-bold text-ink' : 'text-ink-2'}`}>
           {t.from_name || t.from_email?.split('@')[0] || '(不明)'}
         </div>
         {/* 件名 */}
         <div className="flex-1 min-w-0 flex items-center gap-2">
           {isSearching
-            ? <span className="shrink-0 inline-flex items-center gap-1 text-[11px] text-gray-500 font-medium whitespace-nowrap">
+            ? <span className="shrink-0 inline-flex items-center gap-1 text-[11px] text-ink-3 font-medium whitespace-nowrap">
                 {mailboxDot(t.mailbox_id, t.mailbox)}
                 <span className="truncate max-w-[100px]">{t.mailbox}</span>
               </span>
             : t.mailbox_type === 'team' && mailboxDot(t.mailbox_id, t.mailbox)
           }
-          <span className={`truncate text-sm ${isUnread ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
+          <span className={`truncate text-sm ${isUnread ? 'font-semibold text-ink' : 'text-ink-2'}`}>
             {t.subject || '(件名なし)'}
           </span>
           {t.match === 'semantic' && (
-            <span title={`近さ ${t.score}`} className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-sm bg-violet-50 text-violet-700 font-medium">意味</span>
+            <span title={`近さ ${t.score}`} className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-sm bg-soft text-ink-2 font-medium">意味</span>
           )}
           {t.has_mattermost && (
-            <span title="Mattermost あり" className="shrink-0 text-xs px-1.5 py-0.5 rounded-sm bg-purple-50 text-purple-700 font-medium">M</span>
+            <span title="Mattermost あり" className="shrink-0 text-xs px-1.5 py-0.5 rounded-sm bg-soft text-ink-2 font-medium">M</span>
           )}
           {t.has_draft && (
-            <svg className="shrink-0 w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><title>下書きあり</title>
+            <svg className="shrink-0 w-3.5 h-3.5 text-wait" fill="none" stroke="currentColor" viewBox="0 0 24 24"><title>下書きあり</title>
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
             </svg>
           )}
@@ -242,36 +242,36 @@ export default function ThreadRow({ t, index, isSelected, selectionMode, isSearc
           <>
             <div className="shrink-0 hidden md:flex items-center gap-1.5 min-w-0 max-w-[120px]">
               {t.assigned ? (
-                <span className="truncate text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-full px-2 py-0.5 max-w-full">
+                <span className="truncate text-xs font-medium text-mark bg-mark-soft border border-mark-line rounded-full px-2 py-0.5 max-w-full">
                   {t.assigned}
                 </span>
               ) : (
-                <span className="text-xs text-gray-500">未担当</span>
+                <span className="text-xs text-ink-3">未担当</span>
               )}
             </div>
             <div className="shrink-0 hidden md:block">
-              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset ${STATUS_CHIP[t.status] || 'bg-gray-50 text-gray-500 ring-gray-200'}`}>
+              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset ${STATUS_CHIP[t.status] || 'bg-side text-ink-3 ring-line'}`}>
                 {STATUS_LABELS[t.status] || t.status}
               </span>
             </div>
             {t.readers.length > 0 && (
               <div className="shrink-0 hidden sm:flex items-center -space-x-1.5">
                 {t.readers.slice(0, 5).map(r => (
-                  <div key={r.id} title={r.name} className="w-5 h-5 rounded-full border border-white overflow-hidden bg-gray-200 flex items-center justify-center text-[9px] font-bold text-gray-500">
+                  <div key={r.id} title={r.name} className="w-5 h-5 rounded-full border border-white overflow-hidden bg-soft flex items-center justify-center text-[9px] font-bold text-ink-3">
                     {r.mattermost_user_id ? (
                       <img src={`/api/users/${r.id}/avatar`} alt={r.name} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.textContent = r.name[0]?.toUpperCase() || '?'; }} />
                     ) : r.name[0]?.toUpperCase() || '?'}
                   </div>
                 ))}
                 {t.readers.length > 5 && (
-                  <div className="w-5 h-5 rounded-full border border-white bg-gray-100 flex items-center justify-center text-[9px] font-bold text-gray-500">+{t.readers.length - 5}</div>
+                  <div className="w-5 h-5 rounded-full border border-white bg-soft flex items-center justify-center text-[9px] font-bold text-ink-3">+{t.readers.length - 5}</div>
                 )}
               </div>
             )}
           </>
         )}
         {/* 日付 */}
-        <div className={`shrink-0 text-xs tabular-nums w-14 text-right ${isUnread ? 'font-semibold text-gray-700' : 'text-gray-500'}`}>
+        <div className={`shrink-0 text-xs tabular-nums w-14 text-right ${isUnread ? 'font-semibold text-ink-2' : 'text-ink-3'}`}>
           {formatDate(t.last)}
         </div>
       </div>
