@@ -19,7 +19,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <IdleLogout />
       <Suspense fallback={<NavPlaceholder />}><Nav /></Suspense>
       <VersionNotice />
-      <Main>{children}</Main>
+      <Suspense fallback={null}>
+        <Main>{children}</Main>
+      </Suspense>
     </>
   );
 }

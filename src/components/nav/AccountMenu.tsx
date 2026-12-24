@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import UserAvatar from '@/components/UserAvatar';
 import { APP_VERSION } from '@/lib/app-version';
-import Icon from './Icon';
+import Icon from '@/components/ui/Icon';
 import { PROFILE_ITEM, iconPath, isActivePath } from './items';
 import { logout } from './useNavUser';
 

@@ -75,16 +75,19 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, active: boolean
 }
 
 // A dialog that slides up on phones and sits in the middle on desktop; clicking the dark area or pressing Escape closes it.
-export default function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+const WIDTH = { sm: 'md:max-w-sm', md: 'md:max-w-lg', lg: 'md:max-w-2xl' };
+
+export default function Modal({ title, hint, size = 'md', onClose, children }: { title: string; hint?: ReactNode; size?: keyof typeof WIDTH; onClose: () => void; children: ReactNode }) {
   const panelRef = useRef<HTMLDivElement>(null);
   useModalLayer(true, onClose);
   useFocusTrap(panelRef, true);
 
   return (
-    <div className="fixed inset-0 z-70 flex items-end md:items-center justify-center bg-black/40 p-0 md:p-4" onClick={onClose}>
-      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className="w-full focus:outline-hidden md:max-w-lg max-h-[90vh] overflow-y-auto overscroll-contain rounded-t-2xl md:rounded-2xl bg-panel p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] md:pb-4 shadow-xl" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 z-70 flex items-end justify-center bg-ink/40 md:items-center md:p-4" onClick={onClose}>
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`max-h-[90vh] w-full overflow-y-auto overscroll-contain rounded-t-sheet bg-panel p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-xl focus:outline-hidden md:rounded-2xl md:p-5 ${WIDTH[size]}`} onClick={e => e.stopPropagation()}>
         <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-edge md:hidden" />
-        <h3 className="text-base font-semibold text-ink mb-3">{title}</h3>
+        <h3 className={`text-base font-bold text-ink ${hint ? '' : 'mb-3'}`}>{title}</h3>
+        {hint && <p className="mb-3 mt-1 text-[0.8125rem] text-ink-3">{hint}</p>}
         {children}
       </div>
     </div>

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFocusTrap } from '@/components/Modal';
-import Icon from './Icon';
+import Icon from '@/components/ui/Icon';
 import { ADMIN_ITEM, NOTIFICATIONS_ITEM, ORG_GROUP_LABEL, PROFILE_ITEM, SCHEDULED_ITEM, TODO_ITEM, WORK_GROUP_LABEL, groupItems, iconPath, isActivePath, showsItem, type NavItem } from './items';
 import { logout, type NavUser } from './useNavUser';
 import CountBadge from './CountBadge';

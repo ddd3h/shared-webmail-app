@@ -1,8 +1,10 @@
 'use client';
-// One row of the mail list (/threads): the phone layout and the PC layout. Used by the date-ordered list and by the
-// panels of 重要度モード (src/components/threads/ImportancePanels.tsx).
+// One row of the mail list: who and when on the first line, the subject and how far along it is on the second. Used by the
+// date-ordered list and by the panels of 重要度モード (ImportancePanels.tsx).
 import type { ReactNode, MouseEvent } from 'react';
 import SenderAvatar from '@/components/SenderAvatar';
+import Icon from '@/components/ui/Icon';
+import StatusMark, { type Progress } from '@/components/ui/StatusMark';
 
 export type ThreadReader = { id: string; name: string; mattermost_user_id: string | null };
 
@@ -28,9 +30,10 @@ export type Thread = {
   importance_reason?: string | null;
 };
 
+// Which mailbox a mail is in: a color per mailbox, to tell them apart. Not the red, amber, green and blue that stand for a state.
 const MAILBOX_COLOR_PALETTE = [
-  'bg-ink-2', 'bg-ok', 'bg-wait', 'bg-alert',
-  'bg-ink-2', 'bg-ink-2', 'bg-mark', 'bg-ink-2',
+  'bg-violet-500', 'bg-teal-500', 'bg-pink-400', 'bg-sky-400',
+  'bg-orange-400', 'bg-lime-500', 'bg-fuchsia-500', 'bg-slate-400',
 ];
 
 function mailboxColorIndex(id: string): number {
@@ -54,13 +57,7 @@ export const STATUS_LABELS: Record<string, string> = {
   archived: 'アーカイブ'
 };
 
-export const STATUS_CHIP: Record<string, string> = {
-  open: 'bg-alert-soft text-alert ring-alert-line',
-  in_progress: 'bg-mark-soft text-mark ring-mark-line',
-  waiting: 'bg-mark-soft text-mark ring-mark-line',
-  done: 'bg-ok-soft text-ok ring-ok-line',
-  archived: 'bg-soft text-ink-3 ring-line'
-};
+export const STATUS_PROGRESS: Record<string, Progress> = { open: 'open', in_progress: 'doing', waiting: 'doing', done: 'done', archived: 'off' };
 
 export function formatDate(d: string) {
   const date = new Date(d);
@@ -79,202 +76,116 @@ export function formatDate(d: string) {
 // The line above the first thread a search found by meaning only
 export function SemanticDivider() {
   return (
-    <div onClick={e => e.stopPropagation()} className="px-4 py-2 bg-soft border-y border-line text-xs font-medium text-ink-2 cursor-default">
-      意味が近いメール <span className="font-normal text-ink-2">（言葉は一致しませんが、内容が近いものです）</span>
+    <div onClick={e => e.stopPropagation()} className="cursor-default border-b border-line bg-side px-3.5 py-2 text-xs font-semibold text-ink-2">
+      意味が近いメール <span className="font-normal text-ink-3">（言葉は一致しませんが、内容が近いものです）</span>
     </div>
   );
 }
 
-export default function ThreadRow({ t, index, isSelected, selectionMode, isSearching, onRowClick, onCheckboxClick, before, title }: {
+// Who has read it (shared mail): the first letters, the names on hover
+function Readers({ readers }: { readers: ThreadReader[] }) {
+  const names = `既読: ${readers.map(r => r.name).join('、')}`;
+  const shown = readers.length > 4 ? readers.slice(0, 3) : readers;
+  return (
+    <span role="img" aria-label={names} title={names} className="flex shrink-0 -space-x-1">
+      {shown.map(r => (
+        <span key={r.id} className="grid h-4.5 w-4.5 place-items-center overflow-hidden rounded-full border border-panel bg-soft text-[9px] font-semibold leading-none text-ink-3">
+          {r.mattermost_user_id ? (
+            <img src={`/api/users/${r.id}/avatar`} alt="" className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.textContent = r.name[0]?.toUpperCase() || '?'; }} />
+          ) : r.name[0]?.toUpperCase() || '?'}
+        </span>
+      ))}
+      {readers.length > shown.length && <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full border border-panel bg-soft px-0.5 text-[9px] font-semibold leading-none text-ink-3">+{readers.length - shown.length}</span>}
+    </span>
+  );
+}
+
+// Who takes care of it (shared mail). Nobody yet: an empty, dashed circle.
+function Assignee({ name }: { name: string | null }) {
+  const label = name ? `担当: ${name}` : '未担当';
+  return (
+    <span role="img" aria-label={label} title={label} className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10.5px] font-bold leading-none ${name ? 'bg-ink-2 text-white' : 'border-[1.5px] border-dashed border-edge'}`}>
+      {name?.[0]?.toUpperCase()}
+    </span>
+  );
+}
+
+export default function ThreadRow({ t, index, isSelected, isOpen, selectionMode, isSearching, showMailbox, onRowClick, onCheckboxClick, before, title }: {
   t: Thread;
   // the row's place in the list on screen (shift-click selects a range by it)
   index: number;
   isSelected: boolean;
+  /** This mail is the one shown beside the list */
+  isOpen: boolean;
   selectionMode: boolean;
   isSearching: boolean;
+  /** Mark which shared mailbox it is in: only worth it when there is more than one */
+  showMailbox: boolean;
   onRowClick: (e: MouseEvent, id: string, index: number) => void;
   onCheckboxClick: (e: MouseEvent, id: string, index: number) => void;
   before?: ReactNode;
   title?: string;
 }) {
   const isUnread = t.unread_count > 0;
+  const isTeam = t.mailbox_type === 'team';
+  const subject = t.subject || '(件名なし)';
+  const strong = isUnread ? 'font-bold text-ink' : '';
   return (
-    <div
-      onClick={(e) => onRowClick(e, t.id, index)}
-      title={title}
-      className={`group cursor-pointer transition-colors select-none ${
-        isSelected ? 'bg-mark-soft' : isUnread ? 'bg-panel hover:bg-side' : 'hover:bg-side'
-      }`}
-    >
+    <>
       {before}
-      {/* ── モバイルレイアウト (< sm) ── */}
-      <div className="flex items-start gap-3 px-4 py-3 sm:hidden">
-        {/* アバタータップで選択 */}
-        <div className="relative shrink-0 mt-0.5">
-          <div
-            onClick={(e) => onCheckboxClick(e, t.id, index)}
-            className={`w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-              isSelected ? 'bg-primary text-white' : ''
-            }`}
-          >
-            {isSelected ? (
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-              </svg>
-            ) : (
-              <SenderAvatar email={t.from_email} name={t.from_name} size={40} />
-            )}
+      <div
+        onClick={e => onRowClick(e, t.id, index)}
+        title={title}
+        data-testid="thread-row"
+        data-unread={isUnread || undefined}
+        className={`group flex cursor-pointer select-none gap-3 border-b border-line px-4 py-2.5 transition-colors md:gap-2 md:px-3.5 md:py-2 ${isSelected ? 'bg-mark-soft' : isOpen ? 'bg-soft' : 'hover:bg-side'}`}
+      >
+        {/* phone: the avatar; a tap on it chooses the row */}
+        <div className="relative mt-0.5 shrink-0 md:hidden">
+          <div onClick={e => onCheckboxClick(e, t.id, index)} className={`w-10 h-10 rounded-full grid place-items-center ${isSelected ? 'bg-primary text-white' : ''}`}>
+            {isSelected ? <Icon name="tick" strokeWidth={2.5} /> : <SenderAvatar email={t.from_email} name={t.from_name} size={40} />}
           </div>
-          {isUnread && !isSelected && (
-            <div className="absolute -top-0.5 -right-0.5 w-3 h-3 rounded-full bg-mark border-2 border-white" />
-          )}
+          {isUnread && !isSelected && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-panel bg-mark" />}
         </div>
-        {/* 3行コンテンツ */}
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className={`flex-1 min-w-0 truncate text-sm ${isUnread ? 'font-bold text-ink' : 'text-ink-2'}`}>
-              {t.from_name || t.from_email?.split('@')[0] || '(不明)'}
-            </span>
-            {t.mailbox_type === 'team' && (
-              <span className={`shrink-0 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset ${STATUS_CHIP[t.status] || 'bg-side text-ink-3 ring-line'}`}>
-                {STATUS_LABELS[t.status] || t.status}
-              </span>
-            )}
-            <span className={`shrink-0 text-xs tabular-nums ${isUnread ? 'font-semibold text-ink-2' : 'text-ink-3'}`}>
-              {formatDate(t.last)}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            {isSearching
-              ? <span className="shrink-0 inline-flex items-center gap-1 text-xs text-ink-3 font-medium">
-                  {mailboxDot(t.mailbox_id, t.mailbox)}
-                  <span className="truncate max-w-[104px]">{t.mailbox}</span>
-                </span>
-              : t.mailbox_type === 'team' && mailboxDot(t.mailbox_id, t.mailbox)
-            }
-            <span className={`flex-1 min-w-0 truncate text-sm ${isUnread ? 'font-medium text-ink' : 'text-ink-3'}`}>
-              {t.subject || '(件名なし)'}
-            </span>
-            {t.match === 'semantic' && (
-              <span title={`近さ ${t.score}`} className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-sm bg-soft text-ink-2 font-medium">意味</span>
-            )}
-            {t.has_mattermost && (
-              <span title="Mattermost あり" className="shrink-0 text-xs px-1.5 py-0.5 rounded-sm bg-soft text-ink-2 font-medium">M</span>
-            )}
-            {t.has_draft && (
-              <svg className="shrink-0 w-3.5 h-3.5 text-wait" fill="none" stroke="currentColor" viewBox="0 0 24 24"><title>下書きあり</title>
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-              </svg>
-            )}
-          </div>
-          {t.mailbox_type === 'team' && t.readers.length > 0 && (
-            <div className="flex items-center gap-1.5 mt-1.5">
-              <span className="text-xs text-ink-3 shrink-0">既読</span>
-              <div className="flex items-center -space-x-1">
-                {t.readers.slice(0, 8).map(r => (
-                  <div key={r.id} title={r.name} className="w-6 h-6 rounded-full border-2 border-white overflow-hidden bg-soft flex items-center justify-center text-[10px] font-bold text-ink-3 shrink-0">
-                    {r.mattermost_user_id ? (
-                      <img src={`/api/users/${r.id}/avatar`} alt={r.name} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.textContent = r.name[0]?.toUpperCase() || '?'; }} />
-                    ) : r.name[0]?.toUpperCase() || '?'}
-                  </div>
-                ))}
-                {t.readers.length > 8 && (
-                  <div className="w-6 h-6 rounded-full border-2 border-white bg-soft flex items-center justify-center text-[10px] font-bold text-ink-3 shrink-0">+{t.readers.length - 8}</div>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ── PCレイアウト (sm+) — 変更前のレイアウト ── */}
-      <div className="hidden sm:flex items-center gap-3 px-4 py-3">
-        {/* 未読ドット / チェックボックス */}
-        <div className="shrink-0 w-5 flex items-center justify-center relative">
-          {isUnread && !selectionMode && (
-            <div className="w-2 h-2 rounded-full bg-mark group-hover:opacity-0 transition-opacity" />
-          )}
+        {/* wide screens: the unread dot, and a checkbox in its place on hover */}
+        <div className="relative hidden h-5.5 w-4 shrink-0 place-items-center md:grid">
+          {isUnread && !selectionMode && <span className="h-2 w-2 rounded-full bg-mark transition-opacity group-hover:opacity-0 group-focus-within:opacity-0" />}
           <input
             type="checkbox"
             checked={isSelected}
             onChange={() => {}}
-            onClick={(e) => onCheckboxClick(e, t.id, index)}
-            aria-label={`${t.subject || '(件名なし)'} を選択`}
-            className={`absolute w-4 h-4 rounded text-mark border-edge cursor-pointer transition-opacity focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1 ${
-              selectionMode || isSelected
-                ? 'opacity-100 pointer-events-auto'
-                : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto'
-            }`}
+            onClick={e => onCheckboxClick(e, t.id, index)}
+            aria-label={`${subject} を選択`}
+            className={`absolute h-4 w-4 cursor-pointer rounded border-edge accent-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mark ${
+              selectionMode || isSelected ? '' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100'}`}
           />
         </div>
-        {/* アバター */}
-        <SenderAvatar email={t.from_email} name={t.from_name} size={32} />
-        {/* From */}
-        <div className={`shrink-0 w-32 truncate text-sm ${isUnread ? 'font-bold text-ink' : 'text-ink-2'}`}>
-          {t.from_name || t.from_email?.split('@')[0] || '(不明)'}
-        </div>
-        {/* 件名 */}
-        <div className="flex-1 min-w-0 flex items-center gap-2">
-          {isSearching
-            ? <span className="shrink-0 inline-flex items-center gap-1 text-[11px] text-ink-3 font-medium whitespace-nowrap">
-                {mailboxDot(t.mailbox_id, t.mailbox)}
-                <span className="truncate max-w-[100px]">{t.mailbox}</span>
-              </span>
-            : t.mailbox_type === 'team' && mailboxDot(t.mailbox_id, t.mailbox)
-          }
-          <span className={`truncate text-sm ${isUnread ? 'font-semibold text-ink' : 'text-ink-2'}`}>
-            {t.subject || '(件名なし)'}
-          </span>
-          {t.match === 'semantic' && (
-            <span title={`近さ ${t.score}`} className="shrink-0 text-[11px] px-1.5 py-0.5 rounded-sm bg-soft text-ink-2 font-medium">意味</span>
-          )}
-          {t.has_mattermost && (
-            <span title="Mattermost あり" className="shrink-0 text-xs px-1.5 py-0.5 rounded-sm bg-soft text-ink-2 font-medium">M</span>
-          )}
-          {t.has_draft && (
-            <svg className="shrink-0 w-3.5 h-3.5 text-wait" fill="none" stroke="currentColor" viewBox="0 0 24 24"><title>下書きあり</title>
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-            </svg>
-          )}
-        </div>
-        {/* チームメール: 担当 + ステータス + 既読 */}
-        {t.mailbox_type === 'team' && (
-          <>
-            <div className="shrink-0 hidden md:flex items-center gap-1.5 min-w-0 max-w-[120px]">
-              {t.assigned ? (
-                <span className="truncate text-xs font-medium text-mark bg-mark-soft border border-mark-line rounded-full px-2 py-0.5 max-w-full">
-                  {t.assigned}
-                </span>
-              ) : (
-                <span className="text-xs text-ink-3">未担当</span>
-              )}
-            </div>
-            <div className="shrink-0 hidden md:block">
-              <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset ${STATUS_CHIP[t.status] || 'bg-side text-ink-3 ring-line'}`}>
-                {STATUS_LABELS[t.status] || t.status}
-              </span>
-            </div>
-            {t.readers.length > 0 && (
-              <div className="shrink-0 hidden sm:flex items-center -space-x-1.5">
-                {t.readers.slice(0, 5).map(r => (
-                  <div key={r.id} title={r.name} className="w-5 h-5 rounded-full border border-white overflow-hidden bg-soft flex items-center justify-center text-[9px] font-bold text-ink-3">
-                    {r.mattermost_user_id ? (
-                      <img src={`/api/users/${r.id}/avatar`} alt={r.name} className="w-full h-full object-cover" onError={(e) => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.textContent = r.name[0]?.toUpperCase() || '?'; }} />
-                    ) : r.name[0]?.toUpperCase() || '?'}
-                  </div>
-                ))}
-                {t.readers.length > 5 && (
-                  <div className="w-5 h-5 rounded-full border border-white bg-soft flex items-center justify-center text-[9px] font-bold text-ink-3">+{t.readers.length - 5}</div>
-                )}
-              </div>
-            )}
-          </>
-        )}
-        {/* 日付 */}
-        <div className={`shrink-0 text-xs tabular-nums w-14 text-right ${isUnread ? 'font-semibold text-ink-2' : 'text-ink-3'}`}>
-          {formatDate(t.last)}
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 leading-5.5">
+            <span className={`min-w-0 flex-1 truncate text-sm ${strong || 'text-ink-2'}`}>{t.from_name || t.from_email?.split('@')[0] || '(不明)'}</span>
+            {isTeam && t.readers.length > 0 && <Readers readers={t.readers} />}
+            <time dateTime={t.last} className={`shrink-0 text-xs tabular-nums ${isUnread ? 'font-semibold text-ink-2' : 'text-ink-3'}`}>{formatDate(t.last)}</time>
+          </div>
+          <div className="flex items-center gap-2 leading-5.5">
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              {((isTeam && showMailbox) || isSearching) && mailboxDot(t.mailbox_id, t.mailbox)}
+              {isSearching && <span className="max-w-24 shrink-0 truncate text-xs text-ink-3">{t.mailbox}</span>}
+              {/* a real link: Tab reaches it, and Ctrl/⌘-click opens a new browser tab. A plain click is the row's. */}
+              <a
+                href={`/threads/${t.id}`} draggable={false} aria-current={isOpen ? 'page' : undefined}
+                onClick={e => { if ((e.metaKey || e.ctrlKey) && !selectionMode) e.stopPropagation(); else e.preventDefault(); }}
+                className={`truncate text-sm hover:text-ink focus-visible:underline focus-visible:outline-hidden ${strong || 'text-ink'}`}
+              >{subject}</a>
+              {t.match === 'semantic' && <span title={`近さ ${t.score}`} className="shrink-0 rounded-sm bg-soft px-1.5 text-[11px] leading-4.5 text-ink-2">意味</span>}
+              {t.has_mattermost && <span title="Mattermost あり" className="shrink-0 rounded-sm bg-soft px-1.5 text-[11px] font-semibold leading-4.5 text-ink-2">M</span>}
+              {t.has_draft && <span title="下書きあり" className="shrink-0 text-xs font-medium text-wait">下書き</span>}
+            </span>
+            {isTeam && <StatusMark progress={STATUS_PROGRESS[t.status] ?? 'off'} label={STATUS_LABELS[t.status] || t.status} />}
+            {isTeam && <Assignee name={t.assigned} />}
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }

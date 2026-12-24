@@ -4,6 +4,7 @@
 // rows (shift-click ranges, the bulk bar) works on one list: the rows of the open panels, top to bottom.
 import type { ReactNode } from 'react';
 import { IMPORTANCE_LABELS, IMPORTANCE_LEVELS, type ImportanceLevel } from '@/lib/importance';
+import Icon from '@/components/ui/Icon';
 import type { Thread } from '@/components/threads/ThreadRow';
 
 export const PANEL_STEP = 20;
@@ -15,12 +16,6 @@ export type Panels = Record<ImportanceLevel, PanelData>;
 export type Collapsed = Record<ImportanceLevel, boolean>;
 
 export const DEFAULT_COLLAPSED: Collapsed = { high: false, normal: false, low: true };
-
-const DOT: Record<ImportanceLevel, string> = {
-  high: 'bg-alert',
-  normal: 'bg-mark',
-  low: 'bg-ink-3',
-};
 
 // The rows on screen, in order: what selection and shift-click ranges count on.
 export function visibleImportanceRows(panels: Panels, collapsed: Collapsed): Thread[] {
@@ -45,43 +40,32 @@ export default function ImportancePanels({ panels, collapsed, onToggle, onMore, 
         if (open) offset += p.items.length;
         const rest = p.total - p.items.length;
         return (
-          <section key={level} data-testid={`importance-panel-${level}`} aria-label={IMPORTANCE_LABELS[level]} className="border-b border-line last:border-b-0">
-            <button
-              type="button"
-              onClick={() => onToggle(level)}
-              aria-expanded={open}
-              className="flex w-full items-center gap-2 bg-side px-4 py-2.5 sm:py-2 text-left hover:bg-soft transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark"
-            >
-              <svg className={`w-3.5 h-3.5 shrink-0 text-ink-3 transition-transform ${open ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 5l7 7-7 7" />
-              </svg>
-              <span className={`w-2.5 h-2.5 shrink-0 rounded-full ${DOT[level]}`} aria-hidden />
-              <span className="text-sm font-semibold text-ink">{IMPORTANCE_LABELS[level]}</span>
-              <span className="rounded-sm bg-soft px-1.5 py-0.5 text-xs tabular-nums text-ink-2" data-testid={`importance-count-${level}`}>{p.loaded ? `${p.total} 件` : '…'}</span>
+          <section key={level} data-testid={`importance-panel-${level}`} aria-label={IMPORTANCE_LABELS[level]}>
+            <button type="button" onClick={() => onToggle(level)} aria-expanded={open}
+              className="flex min-h-10 w-full items-center gap-1.5 border-b border-line bg-side px-3.5 text-left text-xs font-semibold text-ink-2 transition-colors hover:bg-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark md:min-h-8">
+              <Icon name="right" className={`h-3 w-3 text-ink-3 transition-transform ${open ? 'rotate-90' : ''}`} strokeWidth={2.5} />
+              <span className="flex-1">{IMPORTANCE_LABELS[level]}</span>
+              <span className="tabular-nums text-ink-3" data-testid={`importance-count-${level}`}>{p.loaded ? `${p.total} 件` : '…'}</span>
             </button>
             {open && (
               !p.loaded ? (
-                <p className="px-4 py-3 text-xs text-ink-3" aria-busy="true">読み込み中…</p>
+                <p className="border-b border-line px-3.5 py-3 text-xs text-ink-3" aria-busy="true">読み込み中…</p>
               ) : p.items.length === 0 ? (
-                <p className="px-4 py-3 text-xs text-ink-3">ありません</p>
+                <p className="border-b border-line px-3.5 py-3 text-xs text-ink-3">ありません</p>
               ) : (
-                <div className="divide-y divide-line border-t border-line">
+                <>
                   {p.items.map((t, i) => renderRow(t, first + i))}
                   {rest > 0 && (
                     p.items.length >= PANEL_MAX ? (
-                      <p className="px-4 py-2.5 text-center text-xs text-ink-3">これより前のメールは「時系列」の表示で見られます</p>
+                      <p className="border-b border-line px-3.5 py-2.5 text-center text-xs text-ink-3">これより前のメールは「時系列」の表示で見られます</p>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => onMore(level)}
-                        disabled={p.loadingMore}
-                        className="w-full px-4 py-3 sm:py-2.5 text-center text-sm font-medium text-mark hover:bg-side disabled:opacity-50 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark"
-                      >
+                      <button type="button" onClick={() => onMore(level)} disabled={p.loadingMore}
+                        className="min-h-10 w-full border-b border-line px-3.5 text-center text-[0.8125rem] font-semibold text-mark transition-colors hover:bg-side focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark disabled:opacity-50">
                         {p.loadingMore ? '読み込み中…' : `さらに表示（残り ${rest} 件）`}
                       </button>
                     )
                   )}
-                </div>
+                </>
               )
             )}
           </section>

@@ -6,7 +6,7 @@ import { useNotificationCount } from '@/hooks/useNotificationCount';
 import { UNREAD_KEY, unreadFetcher } from '@/lib/unread-client';
 import AccountMenu from './AccountMenu';
 import CountBadge from './CountBadge';
-import Icon from './Icon';
+import Icon from '@/components/ui/Icon';
 import { ADMIN_ITEM, MAIN_ITEMS, NOTIFICATIONS_ITEM, ORG_GROUP_LABEL, WORK_GROUP_LABEL, groupItems, isActivePath, showsItem, type NavItem } from './items';
 import type { NavUser } from './useNavUser';
 

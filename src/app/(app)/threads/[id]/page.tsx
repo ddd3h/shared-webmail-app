@@ -1,8 +1,14 @@
 'use client';
-import { use, useEffect, useState, useRef, useCallback, Suspense } from 'react';
+import { use, useContext, useEffect, useState, useRef, useCallback, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { useFocusTrap, useModalLayer } from '@/components/Modal';
+import Modal from '@/components/Modal';
+import Icon from '@/components/ui/Icon';
+import Menu, { MenuItem, MenuLabel, MenuLine } from '@/components/ui/Menu';
+import StatusMark, { PROGRESS_CHIP } from '@/components/ui/StatusMark';
+import { MAIL_CHANGED, MailListContext } from '@/components/threads/mail-list-context';
+import { STATUS_LABELS, STATUS_PROGRESS } from '@/components/threads/ThreadRow';
+import { useSplitView } from '@/hooks/useMediaQuery';
 import ComposeForm, { type SendPayload } from '@/components/ComposeForm';
 import { refreshMail } from '@/lib/unread-client';
 import { IMPORTANCE_LABELS, IMPORTANCE_LEVELS, importanceReasonLabel, type ImportanceLevel } from '@/lib/importance';
@@ -48,21 +54,6 @@ const STATUS_OPTIONS = [
   { value: 'in_progress', label: '対応中' },
   { value: 'done', label: '完了' },
 ];
-
-const STATUS_CHIP: Record<string, string> = {
-  open: 'bg-alert-soft text-alert ring-alert-line hover:bg-alert-soft',
-  in_progress: 'bg-mark-soft text-mark ring-mark-line hover:bg-soft',
-  waiting: 'bg-mark-soft text-mark ring-mark-line hover:bg-soft',
-  done: 'bg-ok-soft text-ok ring-ok-line hover:bg-ok-soft',
-  archived: 'bg-soft text-ink-3 ring-line hover:bg-line'
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  open: '未対応', in_progress: '対応中', waiting: '対応中', done: '完了', archived: 'アーカイブ'
-};
-
-// 重要度モード: the colour of each tier, same as the panels of the list
-const IMPORTANCE_DOT: Record<ImportanceLevel, string> = { high: 'bg-alert', normal: 'bg-mark', low: 'bg-ink-3' };
 
 function formatDate(d: string) {
   return new Date(d).toLocaleString('ja-JP', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -148,7 +139,7 @@ function MessageBody({ html, text }: { html: string | null; text: string | null 
   const [quoteExpanded, setQuoteExpanded] = useState(false);
   const router = useRouter();
   const composeTo = (addr: string) => router.push(`/threads?compose=${encodeURIComponent(addr)}`);
-  const quoteToggleClass = 'mt-2 inline-flex items-center gap-1.5 min-h-10 sm:min-h-0 px-3 py-2 sm:py-1.5 text-xs font-medium text-ink-2 bg-soft hover:bg-line rounded-lg sm:rounded-md transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1';
+  const quoteToggleClass = 'mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-md bg-soft px-3 text-xs font-medium text-ink-2 transition-colors hover:bg-line focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:min-h-7';
 
   if (html) {
     const hasQuote = htmlHasQuote(html);
@@ -157,10 +148,10 @@ function MessageBody({ html, text }: { html: string | null; text: string | null 
       : '';
     const srcDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>
 html,body{margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:15px;line-height:1.7;color:#374151;word-break:break-word;overflow-wrap:break-word}
-a{color:#2563eb}img{max-width:100%!important;height:auto!important}
+body{font-family:'Hiragino Sans','Noto Sans JP','Noto Sans CJK JP','Yu Gothic UI',Meiryo,system-ui,sans-serif;font-size:15px;line-height:1.8;color:#171b22;word-break:break-word;overflow-wrap:break-word}
+a{color:#2257d6}img{max-width:100%!important;height:auto!important}
 table{max-width:100%!important}td,th{word-break:normal;overflow-wrap:break-word}th{white-space:nowrap}
-blockquote{border-left:3px solid #d1d5db;margin:8px 0;padding:4px 12px;color:#6b7280}
+blockquote{border-left:2px solid #c9ced6;margin:8px 0;padding:4px 12px;color:#5f6773}
 pre{white-space:pre-wrap;font-family:inherit;word-break:break-word}
 ${quoteHideStyle}
 </style></head><body>${html}</body></html>`;
@@ -222,7 +213,7 @@ ${quoteHideStyle}
 
   if (text) {
     const boundary = findTextQuoteBoundary(text);
-    const bodyClass = 'whitespace-pre-wrap break-words text-[15px] text-ink-2 font-sans leading-7';
+    const bodyClass = 'whitespace-pre-wrap break-words font-sans text-[15px] leading-[1.8] text-ink';
     if (boundary === null) {
       return <pre className={bodyClass}>{linkifyText(text, composeTo)}</pre>;
     }
@@ -242,7 +233,7 @@ ${quoteHideStyle}
           {quoteExpanded ? '引用を閉じる' : '前のメールを表示'}
         </button>
         {quoteExpanded && (
-          <pre className="mt-3 whitespace-pre-wrap break-words text-[15px] text-ink-3 font-sans leading-7 border-l-2 border-line pl-3 sm:pl-4">
+          <pre className="mt-3 whitespace-pre-wrap break-words border-l-2 border-edge pl-3 font-sans text-[15px] leading-[1.8] text-ink-3">
             {linkifyText(quote, composeTo)}
           </pre>
         )}
@@ -250,41 +241,7 @@ ${quoteHideStyle}
     );
   }
 
-  return <p className="text-sm text-ink-3 italic">本文なし</p>;
-}
-
-// Inline dropdown component
-function InlineDropdown({ trigger, children, align = 'left' }: { trigger: React.ReactNode; children: React.ReactNode; align?: 'left' | 'right' }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handler(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
-    }
-    if (open) {
-      document.addEventListener('mousedown', handler);
-      document.addEventListener('keydown', onKey);
-    }
-    return () => {
-      document.removeEventListener('mousedown', handler);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
-
-  return (
-    <div ref={ref} className="relative">
-      <div onClick={() => setOpen(v => !v)}>{trigger}</div>
-      {open && (
-        <div className={`absolute top-full mt-1 z-50 min-w-max max-h-[70vh] overflow-y-auto bg-panel border border-line rounded-lg shadow-xl py-1 ${align === 'right' ? 'right-0' : 'left-0'}`}>
-          <div onClick={() => setOpen(false)}>{children}</div>
-        </div>
-      )}
-    </div>
-  );
+  return <p className="text-sm text-ink-3">本文なし</p>;
 }
 
 function ThreadDetailPageInner({ params }: Props) {
@@ -306,8 +263,6 @@ function ThreadDetailPageInner({ params }: Props) {
   const [expandedMsgs, setExpandedMsgs] = useState<Set<string>>(new Set());
   const [expandedInfo, setExpandedInfo] = useState<Set<string>>(new Set());
   const [rememberSender, setRememberSender] = useState(false);
-  const [mmChannelId, setMmChannelId] = useState('');
-  const [showMmPanel, setShowMmPanel] = useState(false);
   const [showMoveModal, setShowMoveModal] = useState(false);
   const [teamMailboxes, setTeamMailboxes] = useState<{ id: string; display_name: string; email_address: string }[]>([]);
   const [moveTarget, setMoveTarget] = useState('');
@@ -323,15 +278,10 @@ function ThreadDetailPageInner({ params }: Props) {
   const replyBoxRef = useRef<HTMLDivElement>(null);
   const forwardBoxRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
-  const discussDialogRef = useRef<HTMLDivElement>(null);
-  const moveDialogRef = useRef<HTMLDivElement>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
-  // These dialogs use the shared modal layer so Escape only closes the top-most dialog and the page stays put behind it.
-  useModalLayer(discussOpen, () => setDiscussOpen(false));
-  useFocusTrap(discussDialogRef, discussOpen);
-  useModalLayer(showMoveModal, () => { if (!moving) setShowMoveModal(false); });
-  useFocusTrap(moveDialogRef, showMoveModal);
+  const list = useContext(MailListContext); // the list beside this mail
+  const split = useSplitView();
 
   const load = useCallback(async () => {
     try {
@@ -347,6 +297,7 @@ function ThreadDetailPageInner({ params }: Props) {
       const uData = await fetch(usersUrl).then(r => r.json());
 
       setData(tData);
+      list.current?.reveal(tData.mailbox?.type === 'team' ? 'team' : 'personal');
       setLoadError(null);
       setUsers(uData.items || []);
       if (tData.messages?.length) {
@@ -363,6 +314,22 @@ function ThreadDetailPageInner({ params }: Props) {
   }, [id, router]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { load(); }, [load]);
+
+  // something done in the list beside it changed this mail: take over the new state, and leave what is open and being written alone
+  useEffect(() => {
+    const onChange = () => { fetch(`/api/threads/${id}`).then(r => (r.ok ? r.json() : null)).then(d => { if (d) setData(d); }).catch(() => {}); };
+    window.addEventListener(MAIL_CHANGED, onChange);
+    return () => window.removeEventListener(MAIL_CHANGED, onChange);
+  }, [id]);
+
+  /** This mail is no longer in the list. Beside the list, go on with the next one; on a narrow screen, back to the list. */
+  function leave() {
+    const next = split ? list.current?.next(id) : null;
+    list.current?.patch(id, null);
+    refreshMail();
+    const back = searchParams.get('back');
+    router.replace(next ? `/threads/${next}${back ? `?back=${encodeURIComponent(back)}` : ''}` : backUrl);
+  }
 
   function retryLoad() {
     setLoadError(null);
@@ -513,7 +480,7 @@ function ThreadDetailPageInner({ params }: Props) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: userId || null })
     });
-    if (res.ok) { flashMsg('success', '担当を変更しました'); await load(); }
+    if (res.ok) { flashMsg('success', '担当を変更しました'); list.current?.patch(id, { assigned: users.find(u => u.id === userId)?.name ?? null }); refreshMail(); await load(); }
     else flashMsg('error', '担当変更に失敗しました');
   }
 
@@ -522,7 +489,7 @@ function ThreadDetailPageInner({ params }: Props) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status })
     });
-    if (res.ok) { flashMsg('success', 'ステータスを変更しました'); await load(); }
+    if (res.ok) { flashMsg('success', 'ステータスを変更しました'); list.current?.patch(id, { status }); refreshMail(); await load(); }
     else flashMsg('error', 'ステータス変更に失敗しました');
   }
 
@@ -535,6 +502,7 @@ function ThreadDetailPageInner({ params }: Props) {
     if (!res.ok) { flashMsg('error', '重要度を変更できませんでした'); return; }
     const d = await res.json().catch(() => ({}));
     setData(prev => prev ? { ...prev, importance: level, importance_reason: 'manual', importance_manual: true } : prev);
+    list.current?.patch(id, { importance: level, importance_reason: 'manual' });
     refreshMail();
     flashMsg('success', d.remembered_senders > 0
       ? `${IMPORTANCE_LABELS[level]}にしました。この差出人のメールは今後も${IMPORTANCE_LABELS[level]}になります`
@@ -543,13 +511,13 @@ function ThreadDetailPageInner({ params }: Props) {
 
   async function markUnread() {
     const res = await fetch(`/api/threads/${id}/unread`, { method: 'POST' });
-    if (res.ok) { refreshMail(); router.push(backUrl); }
+    if (res.ok) { list.current?.patch(id, null); refreshMail(); router.push(backUrl); }
     else flashMsg('error', '未読にするのに失敗しました');
   }
 
   async function markSpam() {
     const res = await fetch(`/api/threads/${id}/spam`, { method: 'POST' });
-    if (res.ok) { refreshMail(); router.push(backUrl); }
+    if (res.ok) leave();
     else flashMsg('error', '迷惑メールとしてマークできませんでした');
   }
 
@@ -565,7 +533,7 @@ function ThreadDetailPageInner({ params }: Props) {
       : 'このスレッドとすべてのメッセージを完全に削除しますか？\nこの操作は元に戻せません。';
     if (!confirm(confirmMsg)) return;
     const res = await fetch(`/api/threads/${id}/delete`, { method: 'POST' });
-    if (res.ok) { refreshMail(); router.push(backUrl); }
+    if (res.ok) leave();
     else flashMsg('error', '削除に失敗しました');
   }
 
@@ -596,8 +564,8 @@ function ThreadDetailPageInner({ params }: Props) {
       setMoving(false);
       setShowMoveModal(false);
       setMoveStep('idle');
+      if (split) { leave(); return; }
       refreshMail();
-      router.push(`/threads/${id}`);
       await load();
     } else {
       setMoving(false);
@@ -644,22 +612,6 @@ function ThreadDetailPageInner({ params }: Props) {
     }
   }
 
-  async function forwardMattermost() {
-    const res = await fetch(`/api/threads/${id}/mattermost/forward`, { method: 'POST' });
-    if (res.ok) flashMsg('success', 'Mattermostに転送しました');
-    else flashMsg('error', '転送に失敗しました');
-  }
-
-  async function createMattermostLink() {
-    if (!mmChannelId.trim()) return;
-    const res = await fetch(`/api/threads/${id}/mattermost/link`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ channel_id: mmChannelId })
-    });
-    if (res.ok) { flashMsg('success', 'Mattermost議論を作成しました'); setShowMmPanel(false); await load(); }
-    else flashMsg('error', '作成に失敗しました');
-  }
-
   function toggleMsg(msgId: string) {
     setExpandedMsgs(prev => {
       const next = new Set(prev);
@@ -670,38 +622,21 @@ function ThreadDetailPageInner({ params }: Props) {
 
   if (loading) {
     return (
-      <div role="status" aria-live="polite" className="max-w-full py-16 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-mark border-t-transparent rounded-full animate-spin" />
+      <div role="status" aria-live="polite" className="py-24 text-center">
+        <div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-ink-3 border-t-transparent" />
         <p className="mt-3 text-sm text-ink-3">読み込み中…</p>
-      </div>
-    );
-  }
-
-  if (loadError && !data) {
-    return (
-      <div className="max-w-full py-16 text-center">
-        <div className="card mx-auto max-w-md px-6 py-8">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-alert-soft text-alert">
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-          </div>
-          <p role="alert" className="mb-4 text-sm text-ink-2">{loadError}</p>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button type="button" onClick={retryLoad} className="btn btn-primary btn-sm min-h-10 sm:min-h-0">再試行</button>
-            <Link href={backUrl} className="btn btn-secondary btn-sm min-h-10 sm:min-h-0">一覧に戻る</Link>
-          </div>
-        </div>
       </div>
     );
   }
 
   if (!data) {
     return (
-      <div className="max-w-full py-16 text-center">
-        <div className="card mx-auto max-w-md px-6 py-8">
-          <p className="mb-4 text-sm text-ink-2">スレッドが見つかりません</p>
-          <Link href={backUrl} className="btn btn-primary">一覧に戻る</Link>
+      <div className="mx-auto max-w-sm px-4 py-24 text-center">
+        <Icon name="warning" className="mx-auto h-8 w-8 text-ink-3" strokeWidth={1.4} />
+        <p role={loadError ? 'alert' : undefined} className="mb-4 mt-3 text-sm text-ink-2">{loadError ?? 'スレッドが見つかりません'}</p>
+        <div className="flex justify-center gap-2">
+          <Link href={backUrl} className="btn btn-secondary">一覧に戻る</Link>
+          {loadError && <button type="button" onClick={retryLoad} className="btn btn-primary">再試行</button>}
         </div>
       </div>
     );
@@ -710,465 +645,143 @@ function ThreadDetailPageInner({ params }: Props) {
   const isTeam = data.mailbox.type === 'team';
   const canReply = data.permissions.can_reply;
   const canAssign = data.permissions.can_assign;
+  const backLabel = searchParams.get('back') ? '検索結果' : '受信トレイ';
+  const replyTo = data.messages.filter(m => m.direction === 'incoming').at(-1)?.from;
+  const chip = 'inline-flex min-h-10 max-w-full items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs md:min-h-7';
+  const plainChip = `${chip} border border-line text-ink-2`;
+  const down = <Icon name="down" className="h-3 w-3 opacity-70" strokeWidth={2} />;
 
   return (
-    <div className="max-w-full pb-6 -mt-6 md:mt-0">
-      {/* Toast */}
+    <div className="pb-6">
       {msg && (
         <div
           role={msg.type === 'error' ? 'alert' : 'status'}
           aria-live={msg.type === 'error' ? 'assertive' : 'polite'}
-          className={`fixed top-3 left-3 right-3 sm:left-auto sm:right-4 sm:top-4 sm:max-w-md z-50 rounded-xl px-4 py-3 text-sm font-medium shadow-xl break-words transition-all ${msg.type === 'success' ? 'bg-ok text-white' : 'bg-alert text-white'}`}
+          className={`fixed inset-x-3 top-3 z-50 break-words rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl sm:left-auto sm:right-4 sm:top-4 sm:max-w-md ${msg.type === 'success' ? 'bg-ok' : 'bg-alert'}`}
         >
           {msg.text}
         </div>
       )}
 
-      {/* Sticky header. -mt-6 cancels the top padding of <main>: it starts where it sticks, so it does not jump up when the scrolling begins */}
-      <div className="sticky top-0 md:top-[calc(3.5rem+1px)] -mt-6 z-30 bg-white/95 backdrop-blur-sm border-b border-line -mx-2 sm:-mx-6 lg:-mx-8 px-2 sm:px-6 lg:px-8 py-0 mb-4 shadow-xs">
-        <div>
-          {/* Top row: back + subject + reply */}
-          <div className="flex items-center gap-2 sm:gap-3 py-1.5 sm:py-3 border-b border-line">
-            <Link
-              href={backUrl}
-              onClick={() => sessionStorage.setItem('threads-scroll', '0')}
-              aria-label={searchParams.get('back') ? '検索結果' : '受信トレイ'}
-              className="shrink-0 -ml-2 inline-flex items-center justify-center gap-1 min-h-10 min-w-10 rounded-lg text-sm text-ink-3 hover:text-mark sm:ml-0 sm:min-h-0 sm:min-w-0 sm:px-0 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
-            >
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-              </svg>
-              <span className="hidden sm:inline text-xs">{searchParams.get('back') ? '検索結果' : '受信トレイ'}</span>
-            </Link>
+      {/* It starts where it sticks (the top of the window), so it does not move when the scrolling begins */}
+      <div className="sticky top-0 z-30 border-b border-line bg-panel px-4 pb-2 pt-2 md:px-6 md:pt-3">
+        <div className="flex items-start gap-1.5">
+          <Link href={backUrl} aria-label={backLabel} title={`${backLabel}へ戻る`}
+            className="-ml-2.5 grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ink-2 hover:bg-soft hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:h-8.5 md:w-8.5 split:hidden">
+            <Icon name="left" strokeWidth={1.9} />
+          </Link>
+          <h1 title={data.subject || undefined} className="line-clamp-2 min-w-0 flex-1 self-center break-words text-base font-bold leading-snug text-ink md:text-lg">
+            {data.subject || '(件名なし)'}
+          </h1>
+          <button type="button" onClick={openForward} className="btn btn-secondary max-md:hidden">転送</button>
+          {canReply ? (
+            <button type="button" onClick={openReply} className="btn btn-primary"><Icon name="reply" className="h-4 w-4" strokeWidth={1.9} />返信</button>
+          ) : (
+            <span title="返信権限がありません" className="inline-flex min-h-10 shrink-0 items-center rounded-lg bg-soft px-3 text-xs text-ink-3 md:min-h-8.5">返信不可</span>
+          )}
+          <Menu align="right" label="その他の操作" title="その他の操作" className="-mr-2 grid h-10 w-10 place-items-center rounded-lg text-ink-2 hover:bg-soft hover:text-ink md:h-8.5 md:w-8.5" button={<Icon name="dots" strokeWidth={2.6} />}>
+            <div className="md:hidden"><MenuItem icon="forward" onClick={openForward}>転送</MenuItem></div>
+            <MenuItem icon="mail" onClick={markUnread} title="未読にする">未読に戻す</MenuItem>
+            <MenuItem icon="move" onClick={openMoveModal}>別のメールボックスへ移動</MenuItem>
+            {isTeam && <MenuItem icon="chat" onClick={openDiscuss} disabled={discussPosting}>{discussPosting ? '投稿中…' : 'Mattermostで相談'}</MenuItem>}
+            <MenuLine />
+            {data.is_spam
+              ? <MenuItem icon="check" onClick={markUnspam}>迷惑メールではない</MenuItem>
+              : <MenuItem icon="ban" onClick={markSpam}>迷惑メールにする</MenuItem>}
+            <MenuItem icon="trash" tone="danger" onClick={deleteThread}>削除</MenuItem>
+          </Menu>
+        </div>
 
-            <div className="flex-1 min-w-0">
-              <h1 title={data.subject || undefined} className="text-sm font-semibold text-ink leading-snug line-clamp-2 sm:line-clamp-1 break-words">
-                {data.subject || '(件名なし)'}
-              </h1>
-              <span
-                title={data.mailbox.email_address || data.mailbox.name}
-                className={`sm:hidden mt-1 inline-flex items-center gap-1 max-w-full px-1.5 py-0.5 rounded-full text-[11px] font-medium border ${
-                  isTeam
-                    ? 'bg-mark-soft text-mark border-mark-line'
-                    : 'bg-soft text-ink-2 border-line'
-                }`}
-              >
-                {isTeam ? (
-                  <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                ) : (
-                  <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                  </svg>
-                )}
-                <span className="truncate">{data.mailbox.name}</span>
-              </span>
-            </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {isTeam && (
+            <Menu title="ステータスを変更" className={`${chip} font-semibold ${PROGRESS_CHIP[STATUS_PROGRESS[data.status] ?? 'off']}`}
+              button={<><StatusMark progress={STATUS_PROGRESS[data.status] ?? 'off'} label={STATUS_LABELS[data.status] ?? data.status} />{down}</>}>
+              <MenuLabel>ステータス</MenuLabel>
+              {STATUS_OPTIONS.map(o => (
+                <MenuItem key={o.value} selected={data.status === o.value || (o.value === 'in_progress' && data.status === 'waiting')} onClick={() => changeStatus(o.value)}>
+                  <StatusMark progress={STATUS_PROGRESS[o.value]} label={o.label} />
+                </MenuItem>
+              ))}
+            </Menu>
+          )}
 
-            {canReply ? (
-              <button type="button" onClick={openReply} className="shrink-0 inline-flex items-center gap-1.5 min-h-10 sm:min-h-0 rounded-full bg-linear-to-br from-blue-500 to-indigo-600 text-white text-xs font-semibold shadow-md hover:shadow-lg hover:from-blue-600 hover:to-indigo-700 active:scale-95 transition-all duration-150 px-4 py-2.5 sm:px-3 sm:py-1.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-2">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
-                </svg>
-                返信
-              </button>
-            ) : (
-              <span className="shrink-0 inline-flex items-center gap-1 min-h-10 sm:min-h-0 px-3 sm:px-2.5 py-1 text-xs text-ink-3 bg-soft rounded-lg cursor-not-allowed" title="返信権限がありません">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
-                </svg>
-                返信不可
-              </span>
-            )}
-          </div>
+          {isTeam && (canAssign ? (
+            <Menu title="担当者を変更" className={`${plainChip} hover:bg-soft hover:text-ink`}
+              button={<><Icon name="user" className="h-3.5 w-3.5" /><span className="max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '担当を決める'}</span>{down}</>}>
+              <MenuLabel>担当者</MenuLabel>
+              <MenuItem selected={!data.assigned_user} onClick={() => changeAssign('')}>未担当</MenuItem>
+              {users.map(u => <MenuItem key={u.id} selected={data.assigned_user?.id === u.id} onClick={() => changeAssign(u.id)}>{u.name}</MenuItem>)}
+            </Menu>
+          ) : (
+            <span title="担当変更権限がありません" className={`${plainChip} !text-ink-3`}><Icon name="user" className="h-3.5 w-3.5" /><span className="max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '未担当'}</span></span>
+          ))}
 
-          {/* Bottom row: status + assign + mailbox + actions */}
-          {/* スマホ: メールボックス名は1行目に置き、チップは1行に収める */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 py-1.5 sm:py-2 min-w-0">
-            {/* Mailbox badge (desktop; mobile shows it under the subject) */}
-            <div className="hidden sm:flex min-w-0 sm:flex-none">
-            <span
-              title={data.mailbox.email_address || data.mailbox.name}
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium border min-w-0 ${
-                isTeam
-                  ? 'bg-mark-soft text-mark border-mark-line'
-                  : 'bg-soft text-ink-2 border-line'
-              }`}
-            >
-              {isTeam ? (
-                <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-              ) : (
-                <svg className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                </svg>
-              )}
-              <span className="truncate">{data.mailbox.name}</span>
-            </span>
-            </div>
+          {/* 重要度 (重要度モード): which panel of the list the mail is in */}
+          {!data.is_spam && (
+            <Menu testId="importance-chip" title="重要度を変更" width="min-w-64" className={`${plainChip} hover:bg-soft hover:text-ink`} button={<>{IMPORTANCE_LABELS[data.importance]}{down}</>}>
+              <MenuLabel>重要度{importanceReasonLabel(data.importance_reason) && <span className="ml-1.5 font-normal">{data.importance_manual ? '手で変更済み' : `自動判定: ${importanceReasonLabel(data.importance_reason)}`}</span>}</MenuLabel>
+              {IMPORTANCE_LEVELS.map(level => (
+                <MenuItem key={level} testId={`importance-set-${level}`} selected={data.importance === level} onClick={() => changeImportance(level)}>{IMPORTANCE_LABELS[level]}</MenuItem>
+              ))}
+              <MenuLine />
+              <label data-keep-open className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-xs text-ink-2 hover:bg-soft md:min-h-8">
+                <input type="checkbox" data-testid="importance-remember" className="h-4 w-4 shrink-0 rounded border-edge accent-primary" checked={rememberSender} onChange={e => setRememberSender(e.target.checked)} />
+                この差出人のメールも今後この段にする
+              </label>
+            </Menu>
+          )}
 
-            {/* 重要度 (重要度モード): which panel of the list the thread is in */}
-            {!data.is_spam && (
-              <InlineDropdown
-                trigger={
-                  <button data-testid="importance-chip" title="重要度" className="inline-flex items-center gap-1 min-h-10 sm:min-h-0 px-2.5 sm:px-2 py-1.5 sm:py-0.5 whitespace-nowrap rounded-full text-xs font-medium bg-panel text-ink-2 ring-1 ring-inset ring-line hover:bg-side cursor-pointer transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark">
-                    <span className={`w-2 h-2 rounded-full shrink-0 ${IMPORTANCE_DOT[data.importance]}`} aria-hidden />
-                    {IMPORTANCE_LABELS[data.importance]}
-                    <svg className="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                }
-              >
-                <div className="py-1 min-w-52">
-                  <p className="px-3 py-1.5 sm:py-1 text-xs font-medium text-ink-3">重要度</p>
-                  {importanceReasonLabel(data.importance_reason) && (
-                    <p className="px-3 pb-1.5 sm:pb-1 text-xs text-ink-3">
-                      {data.importance_manual ? '手で変更済み' : `自動判定: ${importanceReasonLabel(data.importance_reason)}`}
-                    </p>
-                  )}
-                  {IMPORTANCE_LEVELS.map(level => (
-                    <button
-                      key={level}
-                      data-testid={`importance-set-${level}`}
-                      onClick={() => changeImportance(level)}
-                      className={`w-full text-left px-3 min-h-10 sm:min-h-0 py-2.5 sm:py-2 text-sm transition-colors flex items-center gap-2 ${data.importance === level ? 'bg-mark-soft text-mark font-medium' : 'text-ink-2 hover:bg-side'}`}
-                    >
-                      <span className={`w-2 h-2 rounded-full shrink-0 ${IMPORTANCE_DOT[level]}`} aria-hidden />
-                      {IMPORTANCE_LABELS[level]}
-                    </button>
-                  ))}
-                  <label onClick={e => e.stopPropagation()} className="mt-1 flex items-center gap-2 border-t border-line px-3 pt-2 pb-2 min-h-10 text-xs text-ink-2 cursor-pointer">
-                    <input type="checkbox" data-testid="importance-remember" className="h-4 w-4 shrink-0" checked={rememberSender} onChange={e => setRememberSender(e.target.checked)} />
-                    この差出人のメールも今後この段にする
-                  </label>
-                </div>
-              </InlineDropdown>
-            )}
-
-            {/* Status dropdown (team only) */}
-            {isTeam && (
-              <InlineDropdown
-                trigger={
-                  <button className={`inline-flex items-center gap-1 min-h-10 sm:min-h-0 px-2.5 py-1.5 sm:py-0.5 whitespace-nowrap rounded-full text-xs font-medium ring-1 ring-inset cursor-pointer transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark ${STATUS_CHIP[data.status] || ''}`}>
-                    {STATUS_LABELS[data.status]}
-                    <svg className="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </button>
-                }
-              >
-                <div className="py-1 min-w-36">
-                  <p className="px-3 py-1.5 sm:py-1 text-xs font-medium text-ink-3">ステータス変更</p>
-                  {STATUS_OPTIONS.map(s => (
-                    <button
-                      key={s.value}
-                      onClick={() => changeStatus(s.value)}
-                      className={`w-full text-left px-3 min-h-10 sm:min-h-0 py-2.5 sm:py-2 text-sm transition-colors flex items-center gap-2 ${data.status === s.value ? 'bg-mark-soft text-mark font-medium' : 'text-ink-2 hover:bg-side'}`}
-                    >
-                      {data.status === s.value && (
-                        <svg className="w-3.5 h-3.5 text-mark shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
-                      )}
-                      {data.status !== s.value && <span className="w-3.5" />}
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-              </InlineDropdown>
-            )}
-
-            {/* Assignee (team only) */}
-            {isTeam && (
-              canAssign ? (
-                <InlineDropdown
-                  trigger={
-                    <button className="inline-flex items-center gap-1.5 min-h-10 sm:min-h-0 px-2.5 py-1.5 sm:py-0.5 whitespace-nowrap rounded-full text-xs font-medium bg-side text-ink-2 border border-line hover:bg-soft hover:border-edge cursor-pointer transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark">
-                      <svg className="w-3 h-3 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                      </svg>
-                      <span className="max-w-20 sm:max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '未担当'}</span>
-                      <svg className="w-3 h-3 opacity-60" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </button>
-                  }
-                >
-                  <div className="py-1 min-w-40">
-                    <p className="px-3 py-1.5 sm:py-1 text-xs font-medium text-ink-3">担当者を変更</p>
-                    <button
-                      onClick={() => changeAssign('')}
-                      className={`w-full text-left px-3 min-h-10 sm:min-h-0 py-2.5 sm:py-2 text-sm transition-colors flex items-center gap-2 ${!data.assigned_user ? 'bg-mark-soft text-mark font-medium' : 'text-ink-3 hover:bg-side'}`}
-                    >
-                      {!data.assigned_user
-                        ? <svg className="w-3.5 h-3.5 text-mark shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                        : <span className="w-3.5" />}
-                      未担当
-                    </button>
-                    {users.map(u => (
-                      <button
-                        key={u.id}
-                        onClick={() => changeAssign(u.id)}
-                        className={`w-full text-left px-3 min-h-10 sm:min-h-0 py-2.5 sm:py-2 text-sm transition-colors flex items-center gap-2 ${data.assigned_user?.id === u.id ? 'bg-mark-soft text-mark font-medium' : 'text-ink-2 hover:bg-side'}`}
-                      >
-                        {data.assigned_user?.id === u.id
-                          ? <svg className="w-3.5 h-3.5 text-mark shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-                          : <span className="w-3.5" />}
-                        {u.name}
-                      </button>
-                    ))}
-                  </div>
-                </InlineDropdown>
-              ) : (
-                <span className="inline-flex items-center gap-1.5 min-h-10 sm:min-h-0 px-2.5 py-1.5 sm:py-0.5 whitespace-nowrap rounded-full text-xs font-medium bg-side text-ink-3 border border-line cursor-not-allowed" title="担当変更権限がありません">
-                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                  <span className="max-w-20 sm:max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '未担当'}</span>
-                </span>
-              )
-            )}
-
-            {/* Spacer */}
-            <div className="hidden sm:block flex-1" />
-
-            {/* Action buttons — inline on desktop, collapsed into ⋯ on mobile */}
-
-            {/* Desktop inline (lg以上。狭いと文字が折り返すので、それ未満は ⋯ に畳む) */}
-            <div className="hidden lg:flex shrink-0 items-center gap-1.5 whitespace-nowrap">
-              <button type="button" onClick={openMoveModal} title="チームメールに移動"
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs text-wait hover:text-wait hover:bg-wait-soft border border-wait-line hover:border-wait-line rounded-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                  </svg>
-                  移動
-                </button>
-              {isTeam && (
-                <button type="button" onClick={openDiscuss} disabled={discussPosting} title="Mattermostで議論"
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs text-ink-2 hover:text-ink-2 hover:bg-soft border border-line hover:border-line rounded-lg transition-colors disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1">
-                  <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zM6.313 15.165a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313zM8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zM8.834 6.313a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312zM18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zM17.688 8.834a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312zM15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zM15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z"/>
-                  </svg>
-                  {discussPosting ? '投稿中…' : 'Mattermost'}
-                </button>
-              )}
-              <button type="button" onClick={markUnread} title="未読にする"
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs text-ink-2 hover:text-mark hover:bg-side border border-line hover:border-mark-line rounded-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                </svg>
-                未読
-              </button>
-              <button type="button" onClick={openForward} title="転送"
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs text-ink-2 hover:text-ok hover:bg-ok-soft border border-line hover:border-ok-line rounded-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 9l3 3m0 0l-3 3m3-3H8m13 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                転送
-              </button>
-              {data.is_spam ? (
-                <button type="button" onClick={markUnspam} title="迷惑メールではない"
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs text-ok hover:text-ok hover:bg-ok-soft border border-ok-line hover:border-ok rounded-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                  迷惑でない
-                </button>
-              ) : (
-                <button type="button" onClick={markSpam} title="迷惑メール"
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs text-wait hover:text-wait hover:bg-wait-soft border border-wait-line hover:border-wait-line rounded-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1">
-                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg>
-                  迷惑
-                </button>
-              )}
-              <button type="button" onClick={deleteThread} title="削除"
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs text-alert hover:text-alert hover:bg-alert-soft border border-alert-line hover:border-alert-line rounded-lg transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1">
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-                削除
-              </button>
-            </div>
-
-            {/* Mobile overflow ⋯ menu */}
-            <div className="shrink-0 ml-auto lg:hidden">
-              <InlineDropdown align="right" trigger={
-                <button type="button" aria-label="その他の操作" className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-3 hover:text-ink-2 hover:bg-soft transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark" title="その他の操作">
-                  <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                    <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
-                  </svg>
-                </button>
-              }>
-                <div className="py-1 min-w-40">
-                                      <button onClick={openMoveModal}
-                      className="w-full text-left px-3 py-2.5 text-sm text-wait hover:bg-wait-soft transition-colors flex items-center gap-2.5">
-                      <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                      </svg>
-                      チームに移動
-                    </button>
-                  {isTeam && (
-                    <button onClick={openDiscuss} disabled={discussPosting}
-                      className="w-full text-left px-3 py-2.5 text-sm text-ink-2 hover:bg-soft transition-colors flex items-center gap-2.5 disabled:opacity-50">
-                      <svg className="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24">
-                        <path d="M5.042 15.165a2.528 2.528 0 0 1-2.52 2.523A2.528 2.528 0 0 1 0 15.165a2.527 2.527 0 0 1 2.522-2.52h2.52v2.52zM6.313 15.165a2.527 2.527 0 0 1 2.521-2.52 2.527 2.527 0 0 1 2.521 2.52v6.313A2.528 2.528 0 0 1 8.834 24a2.528 2.528 0 0 1-2.521-2.522v-6.313zM8.834 5.042a2.528 2.528 0 0 1-2.521-2.52A2.528 2.528 0 0 1 8.834 0a2.528 2.528 0 0 1 2.521 2.522v2.52H8.834zM8.834 6.313a2.528 2.528 0 0 1 2.521 2.521 2.528 2.528 0 0 1-2.521 2.521H2.522A2.528 2.528 0 0 1 0 8.834a2.528 2.528 0 0 1 2.522-2.521h6.312zM18.956 8.834a2.528 2.528 0 0 1 2.522-2.521A2.528 2.528 0 0 1 24 8.834a2.528 2.528 0 0 1-2.522 2.521h-2.522V8.834zM17.688 8.834a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312zM15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52zM15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z"/>
-                      </svg>
-                      {discussPosting ? '投稿中…' : 'Mattermostで議論'}
-                    </button>
-                  )}
-                  <button onClick={markUnread}
-                    className="w-full text-left px-3 py-2.5 text-sm text-ink-2 hover:bg-side transition-colors flex items-center gap-2.5">
-                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                    </svg>
-                    未読にする
-                  </button>
-                  <button onClick={openForward}
-                    className="w-full text-left px-3 py-2.5 text-sm text-ink-2 hover:bg-side transition-colors flex items-center gap-2.5">
-                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 9l3 3m0 0l-3 3m3-3H8m13 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    転送
-                  </button>
-                  {data.is_spam ? (
-                    <button onClick={markUnspam}
-                      className="w-full text-left px-3 py-2.5 text-sm text-ok hover:bg-ok-soft transition-colors flex items-center gap-2.5">
-                      <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                      迷惑メールではない
-                    </button>
-                  ) : (
-                    <button onClick={markSpam}
-                      className="w-full text-left px-3 py-2.5 text-sm text-wait hover:bg-wait-soft transition-colors flex items-center gap-2.5">
-                      <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" /></svg>
-                      迷惑メール
-                    </button>
-                  )}
-                  <div className="border-t border-line my-1" />
-                  <button onClick={deleteThread}
-                    className="w-full text-left px-3 py-2.5 text-sm text-alert hover:bg-alert-soft transition-colors flex items-center gap-2.5">
-                    <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                    </svg>
-                    削除
-                  </button>
-                </div>
-              </InlineDropdown>
-            </div>
-          </div>
+          <span title={data.mailbox.email_address || data.mailbox.name} className="inline-flex min-h-7 min-w-0 max-w-full items-center px-1 text-xs text-ink-3">
+            <span className="truncate">{data.mailbox.name}</span>
+          </span>
         </div>
       </div>
 
-      {/* Mattermost channel link panel */}
-      {discussOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setDiscussOpen(false)}>
-          <div ref={discussDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Mattermostで議論" className="w-full max-w-sm rounded-xl bg-panel p-5 shadow-xl focus:outline-hidden" onClick={e => e.stopPropagation()}>
-            <h3 className="text-base font-semibold text-ink">Mattermostで議論</h3>
-            <p className="mt-1 text-xs text-ink-3">このスレッドを投稿するチャンネルを選んでください。別のチャンネルにも、もう一度投稿できます。</p>
-            <div className="mt-3 space-y-1.5">
-              {data?.mailbox.mattermost_channel_id && (
-                <label className="flex items-center gap-2 min-h-10 rounded-lg border border-line px-3 py-2.5 text-sm cursor-pointer hover:bg-side"><input type="radio" name="mmch" className="w-4 h-4 shrink-0" checked={discussChoice === ''} onChange={() => setDiscussChoice('')} />このメールアカウントの既定のチャンネル</label>
+      <div className="px-4 md:px-6">
+        {data.messages.length > 1 && (
+          <div className="flex max-w-3xl items-center justify-between pt-3">
+            <span className="text-xs text-ink-3">{data.messages.length} 件のメッセージ</span>
+            <button
+              type="button"
+              onClick={() => setExpandedMsgs(
+                expandedMsgs.size === data.messages.length
+                  ? new Set([data.messages[data.messages.length - 1].id])
+                  : new Set(data.messages.map(m => m.id))
               )}
-              {discussChannels.map(c => (
-                <label key={c.id} className="flex items-center gap-2 min-h-10 rounded-lg border border-line px-3 py-2.5 text-sm cursor-pointer hover:bg-side">
-                  <input type="radio" name="mmch" className="w-4 h-4 shrink-0" checked={discussChoice === c.id} onChange={() => setDiscussChoice(c.id)} />
-                  <span className="flex-1 truncate">{c.name}</span>
-                  {c.visibility === 'private' && <span className="text-xs text-ink-3 shrink-0">非公開</span>}
-                </label>
-              ))}
-              {discussChannels.length === 0 && !data?.mailbox.mattermost_channel_id && <p className="text-sm text-alert">投稿できるチャンネルがありません。管理者に登録を頼んでください</p>}
-            </div>
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setDiscussOpen(false)} className="rounded-lg border border-edge px-4 min-h-10 py-2 text-sm text-ink-2 hover:bg-side transition-colors">キャンセル</button>
-              <button type="button" onClick={postMattermostDiscuss} disabled={discussPosting} className="rounded-lg bg-ink-2 px-4 min-h-10 py-2 text-sm font-medium text-white hover:bg-ink-2 disabled:opacity-50 transition-colors">{discussPosting ? '投稿中…' : '投稿する'}</button>
-            </div>
+              className="-mr-2 inline-flex min-h-10 items-center rounded-md px-2 text-xs font-semibold text-ink-2 hover:bg-soft hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:min-h-7"
+            >
+              {expandedMsgs.size === data.messages.length ? 'すべて折りたたむ' : 'すべて展開'}
+            </button>
           </div>
-        </div>
-      )}
-      {showMmPanel && (
-        <div className="card p-3 mb-3 flex items-center gap-2 border-line bg-soft">
-          <svg className="w-4 h-4 text-ink-2 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-          </svg>
-          <input
-            type="text"
-            placeholder="MattermostチャンネルID"
-            value={mmChannelId}
-            onChange={e => setMmChannelId(e.target.value)}
-            className="input flex-1 text-sm"
-          />
-          <button onClick={createMattermostLink} className="btn btn-primary btn-sm">作成</button>
-          <button onClick={() => setShowMmPanel(false)} className="btn btn-secondary btn-sm">キャンセル</button>
-        </div>
-      )}
+        )}
 
-      {/* Message count + expand all */}
-      {data.messages.length > 1 && (
-        <div className="flex items-center justify-between mb-1.5 px-1">
-          <span className="text-xs text-ink-3">{data.messages.length} 件のメッセージ</span>
-          <button
-            type="button"
-            onClick={() => setExpandedMsgs(
-              expandedMsgs.size === data.messages.length
-                ? new Set([data.messages[data.messages.length - 1].id])
-                : new Set(data.messages.map(m => m.id))
-            )}
-            className="inline-flex items-center min-h-10 sm:min-h-0 px-2 -mr-2 rounded-md text-xs font-medium text-mark hover:text-mark hover:bg-side transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
-          >
-            {expandedMsgs.size === data.messages.length ? 'すべて折りたたむ' : 'すべて展開'}
-          </button>
-        </div>
-      )}
-
-      {/* Messages */}
-      <div className="space-y-1.5">
-        {data.messages.map((m, idx) => {
-          const isExpanded = expandedMsgs.has(m.id);
-          const isLast = idx === data.messages.length - 1;
-          const isOut = m.direction === 'outgoing';
-          const preview = getPreview(m);
-
-          return (
-            <div key={m.id} className={`card overflow-hidden ${isOut ? 'border-l-4 border-l-mark' : ''} ${isLast ? 'shadow-md' : ''}`}>
-              {/* Header row */}
-              <div
-                role="button"
-                tabIndex={0}
-                aria-expanded={isExpanded}
-                className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark ${isExpanded ? 'bg-panel' : 'bg-side hover:bg-soft/70'}`}
-                onClick={() => toggleMsg(m.id)}
-                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleMsg(m.id); } }}
-              >
-                {/* Avatar */}
-                <div className={`shrink-0 h-9 w-9 rounded-full flex items-center justify-center text-sm font-bold ${isOut ? 'bg-mark-soft text-mark' : 'bg-panel text-ink-2 border border-line'}`}>
-                  {getInitial(m)}
-                </div>
-
-                {/* From info */}
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={`text-sm font-semibold ${isOut ? 'text-mark' : 'text-ink'}`}>
-                      {isOut ? '送信済み' : (m.from.name || m.from.email)}
-                    </span>
-                    {isOut && <span className="text-xs text-ink-3 truncate">{m.from.email}</span>}
-                    {!isExpanded && preview && (
-                      <span className="text-xs text-ink-3 truncate max-w-xs hidden sm:block">
-                        {preview}
-                      </span>
-                    )}
-                  </div>
-                  {!isExpanded && (
-                    <div className="sm:hidden mt-0.5 flex items-center gap-2 min-w-0 text-xs text-ink-3">
-                      <span className="shrink-0 tabular-nums">{formatShortDate(m.sent_at)}</span>
-                      {preview && <span className="truncate">{preview}</span>}
+        <div className="max-w-3xl divide-y divide-line">
+          {data.messages.map(m => {
+            const isExpanded = expandedMsgs.has(m.id);
+            const isOut = m.direction === 'outgoing';
+            const preview = getPreview(m);
+            return (
+              <article key={m.id} className="py-1.5">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={isExpanded}
+                  className="-mx-2 flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-side focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
+                  onClick={() => toggleMsg(m.id)}
+                  onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggleMsg(m.id); } }}
+                >
+                  <div className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[0.8125rem] font-semibold ${isOut ? 'bg-primary text-white' : 'bg-soft text-ink-2'}`}>{getInitial(m)}</div>
+                  <div className="min-w-0 flex-1 leading-snug">
+                    <div className="flex items-baseline gap-2">
+                      <span className="shrink-0 truncate text-sm font-semibold text-ink max-sm:max-w-full">{isOut ? '送信済み' : (m.from.name || m.from.email)}</span>
+                      {isOut && <span className="truncate text-xs text-ink-3">{m.from.email}</span>}
                     </div>
-                  )}
-                  {isExpanded && (
-                    <div className="text-xs text-ink-3 mt-0.5 min-w-0">
+                    {isExpanded ? (
                       <button
                         type="button"
                         aria-expanded={expandedInfo.has(m.id)}
-                        onClick={(e) => {
+                        title="詳細情報"
+                        onClick={e => {
                           e.stopPropagation();
                           setExpandedInfo(prev => {
                             const next = new Set(prev);
@@ -1176,315 +789,172 @@ function ThreadDetailPageInner({ params }: Props) {
                             return next;
                           });
                         }}
-                        className="inline-flex items-center gap-1 max-w-full min-h-10 sm:min-h-0 -my-2 sm:my-0 py-2 sm:py-1 rounded text-ink-3 hover:text-mark transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
-                        title="詳細情報"
+                        className="-my-2.5 inline-flex min-h-10 max-w-full items-center gap-1 rounded text-xs text-ink-3 hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:my-0 md:min-h-5"
                       >
                         <span className="truncate">宛先: {m.to}</span>
-                        <svg className={`w-3 h-3 shrink-0 transition-transform ${expandedInfo.has(m.id) ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                        </svg>
+                        <Icon name="down" className={`h-3 w-3 transition-transform ${expandedInfo.has(m.id) ? 'rotate-180' : ''}`} strokeWidth={2} />
                       </button>
-                    </div>
-                  )}
-                </div>
-
-                {/* Date + chevron */}
-                <div className="shrink-0 flex items-center gap-2">
-                  <span className="text-xs text-ink-3 hidden sm:block whitespace-nowrap">{formatDate(m.sent_at)}</span>
-                  {m.has_attachments && (
-                    <svg className="w-3.5 h-3.5 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" role="img" aria-label="添付ファイルあり">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-                    </svg>
-                  )}
-                  <svg className={`w-4 h-4 text-ink-3 transition-transform shrink-0 ${isExpanded ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
-              </div>
-
-              {/* Body */}
-              {isExpanded && (
-                <div className="border-t border-line">
-                  {/* Date on mobile */}
-                  <div className="sm:hidden px-4 pt-2 text-xs text-ink-3">{formatDate(m.sent_at)}</div>
-
-                  {/* Header info panel */}
-                  {expandedInfo.has(m.id) && (
-                    <div className="px-4 pt-2.5 pb-2.5 bg-side border-b border-line text-xs text-ink-2 space-y-0.5">
-                      <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                        <span className="text-ink-3 font-medium whitespace-nowrap">送信元:</span>
-                        <span className="min-w-0 break-words">{m.from.name ? `${m.from.name} <${m.from.email}>` : m.from.email}</span>
-                        <span className="text-ink-3 font-medium whitespace-nowrap">宛先:</span>
-                        <span className="min-w-0 break-words">{m.to}</span>
-                        {m.cc && (
-                          <>
-                            <span className="text-ink-3 font-medium whitespace-nowrap">CC:</span>
-                            <span className="min-w-0 break-words">{m.cc}</span>
-                          </>
-                        )}
-                        <span className="text-ink-3 font-medium whitespace-nowrap">日付:</span>
-                        <span>{formatDate(m.sent_at)}</span>
-                        <span className="text-ink-3 font-medium whitespace-nowrap">件名:</span>
-                        <span className="min-w-0 break-words">{m.subject || data.subject}</span>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Message body */}
-                  <div className="px-4 pt-3 pb-2">
-                    <div className="max-w-3xl">
-                      <MessageBody html={m.html_body} text={m.text_body} />
-                    </div>
+                    ) : (
+                      <p className="truncate text-xs text-ink-3">{preview}</p>
+                    )}
                   </div>
-
-                  {/* Attachments */}
-                  {m.attachments.length > 0 && (
-                    <div className="px-4 pb-3 pt-2 border-t border-line">
-                      <p className="text-xs font-medium text-ink-3 mb-2">添付ファイル ({m.attachments.length})</p>
-                      <div className="flex flex-wrap gap-2">
-                        {m.attachments.map(a => (
-                          <a
-                            key={a.id}
-                            href={`/api/messages/${m.id}/attachment/${a.id}`}
-                            title={a.filename}
-                            className="flex items-center gap-2 max-w-full min-w-0 min-h-10 sm:min-h-0 rounded-lg border border-line bg-side px-3 py-2 text-xs hover:bg-soft hover:border-mark-line transition-colors group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
-                          >
-                            <svg className="w-4 h-4 shrink-0 text-ink-3 group-hover:text-mark" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
-                            </svg>
-                            <span className="text-ink-2 font-medium truncate">{a.filename}</span>
-                            <span className="text-ink-3 shrink-0 whitespace-nowrap">{formatBytes(a.size)}</span>
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Quick reply link on last message */}
-                  {isLast && !showReply && canReply && (
-                    <div className="px-4 pb-3 pt-1 border-t border-line flex gap-2">
-                      <button
-                        type="button"
-                        onClick={openReply}
-                        className="inline-flex items-center gap-1.5 min-h-10 sm:min-h-0 text-sm text-ink-2 hover:text-mark border border-line hover:border-mark-line hover:bg-side rounded-lg px-3.5 py-2 sm:px-3 sm:py-1.5 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1"
-                      >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
-                        </svg>
-                        返信する
-                      </button>
-                    </div>
-                  )}
+                  {m.has_attachments && <span role="img" aria-label="添付ファイルあり" className="text-ink-3"><Icon name="clip" className="h-3.5 w-3.5" strokeWidth={2} /></span>}
+                  <time dateTime={m.sent_at} className="shrink-0 text-xs tabular-nums text-ink-3">
+                    <span className="sm:hidden">{formatShortDate(m.sent_at)}</span><span className="max-sm:hidden">{formatDate(m.sent_at)}</span>
+                  </time>
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
 
-      {/* Reply composer */}
-      <div ref={replyBoxRef} className="mt-4 scroll-mt-36 md:scroll-mt-44">
-        {showReply ? (
-          <ComposeForm
-            mode="reply"
-            defaultMailboxId={data?.mailbox?.id}
-            initialTo={replyInitialTo}
-            initialCc={replyInitialCc}
-            quote={replyQuote}
-            threadId={id}
-            draftId={replyDraftId}
-            onSend={handleReplySend}
-            onSchedule={handleReplySchedule}
-            onCancel={() => { setShowReply(false); setReplyDraftId(undefined); }}
-          />
-        ) : canReply ? (
-          <button
-            type="button"
-            onClick={openReply}
-            className="w-full text-left card px-4 py-3 flex items-center gap-3 cursor-pointer hover:border-mark-line hover:shadow-md transition-all group focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1"
-          >
-            <div className="h-8 w-8 rounded-full bg-mark-soft flex items-center justify-center shrink-0">
-              <svg className="w-4 h-4 text-mark" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
-              </svg>
-            </div>
-            <span className="text-sm text-ink-3 group-hover:text-ink-2">返信を入力…<span className="hidden sm:inline">（クリックして返信フォームを開く）</span></span>
-          </button>
-        ) : (
-          <div className="card px-4 py-3 bg-side border-line text-center">
-            <span className="text-sm text-ink-3">このメールボックスへの返信権限がありません</span>
+                {isExpanded && (
+                  <div className="pb-4 md:pl-10.5">
+                    {expandedInfo.has(m.id) && (
+                      <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-lg bg-side px-3 py-2.5 text-xs text-ink-2">
+                        {([
+                          ['送信元', m.from.name ? `${m.from.name} <${m.from.email}>` : m.from.email],
+                          ['宛先', m.to],
+                          ...(m.cc ? [['CC', m.cc]] : []),
+                          ['日付', formatDate(m.sent_at)],
+                          ['件名', m.subject || data.subject],
+                        ] as [string, string][]).map(([k, v]) => <div key={k} className="contents"><dt className="whitespace-nowrap text-ink-3">{k}</dt><dd className="min-w-0 break-words">{v}</dd></div>)}
+                      </dl>
+                    )}
+                    <div className="pt-1"><MessageBody html={m.html_body} text={m.text_body} /></div>
+                    {m.attachments.length > 0 && (
+                      <div className="mt-4">
+                        <p className="mb-1.5 text-xs font-semibold text-ink-3">添付ファイル {m.attachments.length} 件</p>
+                        <div className="flex flex-wrap gap-2">
+                          {m.attachments.map(a => (
+                            <a key={a.id} href={`/api/messages/${m.id}/attachment/${a.id}`} title={a.filename}
+                              className="flex min-h-10 min-w-0 max-w-full items-center gap-2 rounded-lg border border-line px-3 text-xs text-ink-2 transition-colors hover:bg-soft hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:min-h-8.5">
+                              <Icon name="clip" className="h-4 w-4 text-ink-3" />
+                              <span className="truncate font-medium">{a.filename}</span>
+                              <span className="shrink-0 whitespace-nowrap text-ink-3">{formatBytes(a.size)}</span>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+
+        {/* Reply composer */}
+        <div ref={replyBoxRef} className="mt-3 max-w-3xl scroll-mt-32">
+          {showReply ? (
+            <ComposeForm
+              mode="reply"
+              defaultMailboxId={data?.mailbox?.id}
+              initialTo={replyInitialTo}
+              initialCc={replyInitialCc}
+              quote={replyQuote}
+              threadId={id}
+              draftId={replyDraftId}
+              onSend={handleReplySend}
+              onSchedule={handleReplySchedule}
+              onCancel={() => { setShowReply(false); setReplyDraftId(undefined); }}
+            />
+          ) : canReply ? (
+            <button type="button" onClick={openReply}
+              className="flex min-h-12 w-full items-center gap-2.5 rounded-xl border border-edge px-3.5 text-left text-sm text-ink-3 transition-colors hover:border-ink-3 hover:text-ink-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark">
+              <Icon name="reply" className="h-4 w-4" />
+              <span className="truncate">{replyTo ? `${replyTo.name || replyTo.email} へ返信を書く` : '返信を書く'}</span>
+            </button>
+          ) : (
+            <p className="rounded-xl bg-side px-4 py-3 text-center text-sm text-ink-3">このメールボックスへの返信権限がありません</p>
+          )}
+        </div>
+
+        {/* Forward composer */}
+        {showForward && (
+          <div ref={forwardBoxRef} className="mt-4 max-w-3xl scroll-mt-32">
+            <ComposeForm
+              mode="forward"
+              defaultMailboxId={data?.mailbox?.id}
+              initialSubject={forwardInitialSubject}
+              initialBody={forwardInitialBody}
+              onSend={handleForwardSend}
+              onSchedule={handleForwardSchedule}
+              onCancel={() => setShowForward(false)}
+            />
           </div>
         )}
+
+        <div ref={bottomRef} />
       </div>
 
-      {/* Forward composer */}
-      {showForward && (
-        <div ref={forwardBoxRef} className="mt-4 scroll-mt-36 md:scroll-mt-44">
-          <ComposeForm
-            mode="forward"
-            defaultMailboxId={data?.mailbox?.id}
-            initialSubject={forwardInitialSubject}
-            initialBody={forwardInitialBody}
-            onSend={handleForwardSend}
-            onSchedule={handleForwardSchedule}
-            onCancel={() => setShowForward(false)}
-          />
-        </div>
-      )}
-
-      <div ref={bottomRef} />
-
-      {/* Floating scroll buttons */}
-      {/* in the bottom-right corner; on a phone above the bottom bar (the bar is about 6rem tall) */}
-      {/* 返信・転送フォームを開いている間は、右下の送信ボタンに重ならないよう出さない */}
+      {/* Jump to the top / the reply, on long mail. On a phone they sit above the bottom bar (about 6rem tall).
+          Not while a reply or a forward is being written: they would cover its send button. */}
       {!(showReply || showForward) && (
-      <div className="fixed right-4 md:right-6 bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] md:bottom-6 flex flex-col gap-2 z-40">
-        {showScrollTop && (
-          <button
-            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="h-11 w-11 md:h-10 md:w-10 rounded-full bg-panel border border-line shadow-lg flex items-center justify-center text-ink-3 hover:text-mark hover:border-mark-line hover:shadow-xl transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
-            title="ページ先頭へ"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 15l7-7 7 7" />
-            </svg>
-          </button>
-        )}
-        {showScrollBottom && (
-          <button
-            onClick={() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' })}
-            className="h-11 w-11 md:h-10 md:w-10 rounded-full bg-primary shadow-lg flex items-center justify-center text-white hover:bg-primary-hover hover:shadow-xl transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-2"
-            title="ページ末尾へ（返信フォーム）"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-        )}
-      </div>
+        <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] right-4 z-40 flex flex-col gap-2 md:bottom-6 md:right-6">
+          {showScrollTop && (
+            <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} title="ページ先頭へ" aria-label="ページ先頭へ"
+              className="grid h-11 w-11 place-items-center rounded-full border border-line bg-panel text-ink-2 shadow-lg hover:bg-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:h-9 md:w-9">
+              <Icon name="up" strokeWidth={2} />
+            </button>
+          )}
+          {showScrollBottom && (
+            <button type="button" onClick={() => bottomRef.current?.scrollIntoView({ behavior: 'smooth' })} title="ページ末尾へ（返信フォーム）" aria-label="ページ末尾へ"
+              className="grid h-11 w-11 place-items-center rounded-full border border-line bg-panel text-ink-2 shadow-lg hover:bg-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:h-9 md:w-9">
+              <Icon name="down" strokeWidth={2} />
+            </button>
+          )}
+        </div>
       )}
 
-      {/* ── Move Thread Modal ── */}
-      {showMoveModal && (
-        <div className="fixed inset-0 z-80 flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-xs" />
-          <div ref={moveDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="チームメールに移動" className="relative bg-primary rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden border border-ink focus:outline-hidden">
-            {moving ? (
-              /* Transfer animation */
-              <div className="p-8 flex flex-col items-center gap-6">
-                <div className="relative flex items-center justify-center gap-4">
-                  {/* Personal mailbox icon */}
-                  <div className={`flex flex-col items-center gap-1 transition-all duration-700 ${moveStep === 'done' ? 'opacity-30 scale-90' : 'opacity-100 scale-100'}`}>
-                    <div className="w-12 h-12 rounded-xl bg-mark/20 border border-mark flex items-center justify-center">
-                      <svg className="w-6 h-6 text-mark" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                      </svg>
-                    </div>
-                    <span className="text-xs text-ink-3">個人</span>
-                  </div>
-
-                  {/* Flow arrows */}
-                  <div className="flex items-center gap-0.5">
-                    {[0, 1, 2, 3].map(i => (
-                      <div
-                        key={i}
-                        className={`w-2 h-2 rounded-full transition-all ${moveStep === 'done' ? 'bg-ok' : 'bg-mark animate-pulse'}`}
-                        style={{ animationDelay: `${i * 150}ms` }}
-                      />
-                    ))}
-                    <svg className={`w-4 h-4 ml-1 transition-colors ${moveStep === 'done' ? 'text-ok' : 'text-mark'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                    </svg>
-                  </div>
-
-                  {/* Team mailbox icon */}
-                  <div className={`flex flex-col items-center gap-1 transition-all duration-700 ${moveStep === 'done' ? 'opacity-100 scale-110' : 'opacity-60 scale-100'}`}>
-                    <div className={`w-12 h-12 rounded-xl border flex items-center justify-center transition-all duration-700 ${moveStep === 'done' ? 'bg-ok/20 border-ok' : 'bg-mark/20 border-mark'}`}>
-                      <svg className={`w-6 h-6 transition-colors duration-700 ${moveStep === 'done' ? 'text-ok' : 'text-mark'}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-                      </svg>
-                    </div>
-                    <span className="text-xs text-ink-3">チーム</span>
-                  </div>
-                </div>
-
-                <div className="text-center">
-                  {moveStep === 'done' ? (
-                    <>
-                      <div className="w-10 h-10 rounded-full bg-ok/20 border border-ok flex items-center justify-center mx-auto mb-2">
-                        <svg className="w-5 h-5 text-ok" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                        </svg>
-                      </div>
-                      <p className="text-white font-semibold">移動完了</p>
-                      <p className="text-xs text-ink-3 mt-1">チームメールに移行しました</p>
-                    </>
-                  ) : (
-                    <>
-                      <div className="w-10 h-10 rounded-full border-2 border-mark border-t-transparent animate-spin mx-auto mb-2" />
-                      <p className="text-white font-semibold">移行中…</p>
-                      <p className="text-xs text-ink-3 mt-1">メールデータを移動しています</p>
-                    </>
-                  )}
-                </div>
-              </div>
-            ) : (
-              /* Confirm screen */
-              <div className="p-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-xl bg-wait/20 border border-wait flex items-center justify-center shrink-0">
-                    <svg className="w-5 h-5 text-wait" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
-                    </svg>
-                  </div>
-                  <div>
-                    <h3 className="text-white font-semibold">チームメールに移動</h3>
-                    <p className="text-xs text-ink-3">別の共有メールボックスへ移します</p>
-                  </div>
-                </div>
-
-                <p className="text-sm text-edge mb-4">
-                  {isTeam ? 'このメールスレッドを別のチームメールに移動すると、今のチームからは見えなくなり、移動先のチームで共有・管理されます。担当者が移動先を見られない場合は、担当は外れます。' : 'このメールスレッドをチームメールに移動すると、チームで共有・管理できるようになります。個人メールからは削除されます。'}
-                </p>
-
-                <div className="mb-5">
-                  <label className="block text-xs font-medium text-ink-3 mb-1.5">移動先のチームメール</label>
-                  {teamMailboxes.length === 0 ? (
-                    <p className="text-sm text-alert">チームメールがありません</p>
-                  ) : (
-                    <select
-                      value={moveTarget}
-                      onChange={e => setMoveTarget(e.target.value)}
-                      className="w-full min-h-10 bg-primary border border-ink-3 text-white text-sm rounded-lg px-3 py-2 focus:ring-2 focus:ring-mark focus:border-mark"
-                    >
-                      {teamMailboxes.map(m => (
-                        <option key={m.id} value={m.id}>{m.display_name} ({m.email_address})</option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowMoveModal(false)}
-                    className="flex-1 min-h-10 px-4 py-2 text-sm text-gray-300 bg-primary hover:bg-primary-hover border border-ink-3 rounded-lg transition-colors"
-                  >
-                    キャンセル
-                  </button>
-                  <button
-                    type="button"
-                    onClick={moveThread}
-                    disabled={!moveTarget || teamMailboxes.length === 0}
-                    className="flex-1 min-h-10 px-4 py-2 text-sm font-medium text-white bg-wait hover:bg-wait-strong rounded-lg transition-colors disabled:opacity-40"
-                  >
-                    移動する
-                  </button>
-                </div>
-              </div>
+      {discussOpen && (
+        <Modal title="Mattermostで相談" hint="このメールを投稿するチャンネルを選んでください。別のチャンネルにも、もう一度投稿できます。" size="sm" onClose={() => setDiscussOpen(false)}>
+          <div className="space-y-1.5">
+            {data.mailbox.mattermost_channel_id && (
+              <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 text-sm hover:bg-side"><input type="radio" name="mmch" className="h-4 w-4 shrink-0 accent-primary" checked={discussChoice === ''} onChange={() => setDiscussChoice('')} />このメールアカウントの既定のチャンネル</label>
             )}
+            {discussChannels.map(c => (
+              <label key={c.id} className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 text-sm hover:bg-side">
+                <input type="radio" name="mmch" className="h-4 w-4 shrink-0 accent-primary" checked={discussChoice === c.id} onChange={() => setDiscussChoice(c.id)} />
+                <span className="flex-1 truncate">{c.name}</span>
+                {c.visibility === 'private' && <span className="shrink-0 text-xs text-ink-3">非公開</span>}
+              </label>
+            ))}
+            {discussChannels.length === 0 && !data.mailbox.mattermost_channel_id && <p className="text-sm text-alert">投稿できるチャンネルがありません。管理者に登録を頼んでください</p>}
           </div>
-        </div>
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" onClick={() => setDiscussOpen(false)} className="btn btn-secondary">キャンセル</button>
+            <button type="button" onClick={postMattermostDiscuss} disabled={discussPosting} className="btn btn-primary">{discussPosting ? '投稿中…' : '投稿する'}</button>
+          </div>
+        </Modal>
+      )}
+
+      {showMoveModal && (
+        <Modal title="別のメールボックスへ移動" size="sm" onClose={() => { if (!moving) setShowMoveModal(false); }}>
+          {moving ? (
+            <div role="status" className="flex items-center gap-3 py-4 text-sm font-medium text-ink">
+              {moveStep === 'done'
+                ? <><span className="grid h-6 w-6 place-items-center rounded-full bg-ok text-white"><Icon name="tick" className="h-4 w-4" strokeWidth={2.6} /></span>移動しました</>
+                : <><span className="h-6 w-6 animate-spin rounded-full border-2 border-ink-3 border-t-transparent" />移動しています…</>}
+            </div>
+          ) : (
+            <>
+              <p className="mb-4 text-sm leading-relaxed text-ink-2">
+                {isTeam ? '移動すると、今のチームからは見えなくなり、移動先のチームで共有・管理されます。担当者が移動先を見られない場合は、担当は外れます。' : '移動すると、チームで共有・管理できるようになります。個人メールからは削除されます。'}
+              </p>
+              {teamMailboxes.length === 0 ? (
+                <p className="text-sm text-alert">移動できるチームメールがありません</p>
+              ) : (
+                <label className="block">
+                  <span className="label">移動先のチームメール</span>
+                  <select value={moveTarget} onChange={e => setMoveTarget(e.target.value)} className="select min-h-10 md:min-h-0">
+                    {teamMailboxes.map(m => <option key={m.id} value={m.id}>{m.display_name} ({m.email_address})</option>)}
+                  </select>
+                </label>
+              )}
+              <div className="mt-5 flex justify-end gap-2">
+                <button type="button" onClick={() => setShowMoveModal(false)} className="btn btn-secondary">キャンセル</button>
+                <button type="button" onClick={moveThread} disabled={!moveTarget || teamMailboxes.length === 0} className="btn btn-primary">移動する</button>
+              </div>
+            </>
+          )}
+        </Modal>
       )}
     </div>
   );
@@ -1493,9 +963,7 @@ function ThreadDetailPageInner({ params }: Props) {
 export default function ThreadDetailPage({ params }: Props) {
   return (
     <Suspense fallback={
-      <div className="max-w-full py-16 text-center">
-        <div className="inline-block w-6 h-6 border-2 border-mark border-t-transparent rounded-full animate-spin" />
-      </div>
+      <div className="py-24 text-center"><div className="inline-block h-6 w-6 animate-spin rounded-full border-2 border-ink-3 border-t-transparent" /></div>
     }>
       <ThreadDetailPageInner params={params} />
     </Suspense>
