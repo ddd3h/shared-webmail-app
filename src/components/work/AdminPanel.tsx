@@ -1,4 +1,5 @@
 'use client';
+import FilterPills from '@/components/ui/FilterPills';
 import { useCallback, useEffect, useState } from 'react';
 import AttendancePanel from './AttendancePanel';
 import ReportsPanel from './ReportsPanel';
@@ -70,25 +71,20 @@ export default function AdminPanel({ isAdmin = true }: { isAdmin?: boolean }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1.5">
-        {sections.map(s => (
-          <button key={s.key} type="button" onClick={() => setSection(s.key)} aria-pressed={section === s.key}
-            className={`min-h-10 rounded-full px-3.5 py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1 ${section === s.key ? 'bg-primary text-white' : 'bg-panel border border-line text-ink-2 hover:bg-side'}`}>{s.label}</button>
-        ))}
-      </div>
+      <FilterPills label="管理の項目" filters={sections.map(s => ({ k: s.key, l: s.label }))} value={section} onChange={setSection} />
       <Notice msg={msg} />
       {loadError && <LoadError message={loadError} onRetry={load} />}
 
       {section === 'members' && (
         <div className="space-y-4">
-          <div className="rounded-xl border border-line bg-panel overflow-hidden md:overflow-x-auto">
+          <div className="border-y border-line max-sm:-mx-4 md:overflow-x-auto">
             <table className="block w-full text-sm md:table">
-              <thead className="hidden bg-side text-xs text-ink-3 md:table-header-group"><tr><th className="px-3 py-2 text-left">名前</th><th className="px-3 py-2 text-left">区分</th><th className="px-3 py-2 text-left">源泉徴収</th><th className="px-3 py-2 text-left">経理担当</th><th className="px-3 py-2 text-left">人事担当</th><th className="px-3 py-2 text-left hidden md:table-cell">使える機能</th></tr></thead>
+              <thead className="hidden border-b border-line text-xs text-ink-3 md:table-header-group"><tr><th className="px-3 py-2 text-left">名前</th><th className="px-3 py-2 text-left">区分</th><th className="px-3 py-2 text-left">源泉徴収</th><th className="px-3 py-2 text-left">経理担当</th><th className="px-3 py-2 text-left">人事担当</th><th className="px-3 py-2 text-left hidden md:table-cell">使える機能</th></tr></thead>
               <tbody className="block divide-y divide-line md:table-row-group">
                 {members.map(m => (
-                  <tr key={m.id} className="grid grid-cols-2 gap-x-3 gap-y-2 p-3 md:table-row md:p-0">
+                  <tr key={m.id} className="grid grid-cols-2 gap-x-3 gap-y-2 px-4 py-3 md:table-row md:p-0">
                     <td className="col-span-2 md:table-cell md:px-3 md:py-2">
-                      <div className="font-medium text-ink break-words">{m.name}{m.role === 'admin' && <span className="ml-1 rounded-sm bg-mark-soft px-1 text-[10px] text-mark">管理者</span>}</div>
+                      <div className="font-semibold text-ink break-words">{m.name}{m.role === 'admin' && <span className="ml-1 rounded-sm bg-soft px-1 text-[10px] text-ink-2">管理者</span>}</div>
                       <div className="text-xs text-ink-3 break-all">{m.email}</div>
                     </td>
                     <td className="md:table-cell md:px-3 md:py-2">
@@ -126,11 +122,11 @@ export default function AdminPanel({ isAdmin = true }: { isAdmin?: boolean }) {
           </div>
 
           {settings && (
-            <div className="rounded-xl border border-line bg-panel p-4 space-y-3 max-w-xl">
-              <h3 className="text-sm font-semibold text-ink">勤怠の設定</h3>
+            <div className="max-w-xl space-y-3 pt-4">
+              <h3 className="text-base font-bold text-ink">勤怠の設定</h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div><label className="text-xs text-ink-2" htmlFor="work-daily-minutes">所定労働時間（分/日）</label><input id="work-daily-minutes" type="number" min={0} max={1440} className={inp} value={settings.daily_minutes} onChange={e => setSettings({ ...settings, daily_minutes: e.target.value })} /><p className="text-[11px] text-ink-3 mt-1">これを超えた分を残業として集計します（480 = 8時間）</p></div>
-                <div><label className="text-xs text-ink-2" htmlFor="work-auto-break">自動休憩（分）</label><input id="work-auto-break" type="number" min={0} max={240} className={inp} value={settings.auto_break_minutes} onChange={e => setSettings({ ...settings, auto_break_minutes: e.target.value })} /><p className="text-[11px] text-ink-3 mt-1">休憩を打刻しなかった6時間以上の勤務から差し引きます（0で無効）</p></div>
+                <div><label className="label" htmlFor="work-daily-minutes">所定労働時間（分/日）</label><input id="work-daily-minutes" type="number" min={0} max={1440} className={inp} value={settings.daily_minutes} onChange={e => setSettings({ ...settings, daily_minutes: e.target.value })} /><p className="text-[11px] text-ink-3 mt-1">これを超えた分を残業として集計します（480 = 8時間）</p></div>
+                <div><label className="label" htmlFor="work-auto-break">自動休憩（分）</label><input id="work-auto-break" type="number" min={0} max={240} className={inp} value={settings.auto_break_minutes} onChange={e => setSettings({ ...settings, auto_break_minutes: e.target.value })} /><p className="text-[11px] text-ink-3 mt-1">休憩を打刻しなかった6時間以上の勤務から差し引きます（0で無効）</p></div>
               </div>
               <button className={btnPrimary} onClick={saveSettings}>設定を保存</button>
             </div>

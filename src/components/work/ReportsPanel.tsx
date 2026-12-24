@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import { shortDate, type Plan } from '@/lib/pay-schedule';
-import { MonthNav, Modal, Notice, Stat, btn, btnPrimary, currentMonth, dateLabel, inp, api, PanelSkeleton, modalFooter, textAction, LoadError } from './ui';
+import { MonthNav, Modal, Notice, Stat, Stats, btn, btnPrimary, currentMonth, dateLabel, inp, api, PanelSkeleton, modalFooter, textAction, LoadError } from './ui';
 
 type Report = { id: string; report_date: string; title: string; content: string; hours: number | null; activity_flag?: boolean; activity_note?: string | null; user?: { id: string; name: string }; pay_plan: Plan };
 // 準業務委託: ログインの記録がない日の報告をしようとしたときの警告
@@ -94,42 +94,40 @@ export default function ReportsPanel({ admin = false, userId, monthly = false }:
       <Notice msg={msg} />
       {loadError && <LoadError message={loadError} onRetry={load} />}
       {sched && (
-        <p className="rounded-lg bg-mark-soft px-3 py-2 text-xs text-mark" data-testid="report-schedule">
+        <p className="rounded-lg bg-soft px-3 py-2 text-xs text-ink-2" data-testid="report-schedule">
           {Number(sched.period.month.slice(5))}月分: 締め日 {shortDate(sched.period.closing_date)}・提出期限 {shortDate(sched.period.report_deadline)}・支払 {shortDate(sched.period.pay_date)}（{sched.summary}）。期限を過ぎて提出した報告書は、次の期間の分として扱われます。
         </p>
       )}
-      {monthly && !admin && <p className="rounded-lg bg-mark-soft px-3 py-2 text-xs text-mark" data-testid="monthly-note">準業務委託の業務報告書は、<b>月に1通</b>の提出で十分です。提出したあとも、その月のうちは「編集」で内容を追記できます。</p>}
+      {monthly && !admin && <p className="rounded-lg bg-soft px-3 py-2 text-xs text-ink-2" data-testid="monthly-note">準業務委託の業務報告書は、<b>月に1通</b>の提出で十分です。提出したあとも、その月のうちは「編集」で内容を追記できます。</p>}
       {!loaded ? <PanelSkeleton cols={2} /> : !loadError ? (
-        <div className="tab-fade grid grid-cols-2 gap-3 max-w-md">
+        <Stats>
           <Stat label="提出件数" value={`${items.length}件`} />
           <Stat label="報告した稼働時間" value={`${total}h`} />
-        </div>
+        </Stats>
       ) : null}
-      <div className={`space-y-2 ${loaded ? 'tab-fade' : ''}`}>
+      <div className={`rows ${loaded ? 'tab-fade' : 'hidden'}`}>
         {loaded && items.length === 0 && !loadError && (
-          <div className="rounded-xl border border-dashed border-line bg-panel px-4 py-10 text-center">
-            <p className="text-sm font-medium text-ink-2">この月の報告書はありません</p>
-          </div>
+          <p className="px-4 py-10 text-center text-sm text-ink-3">この月の報告書はありません</p>
         )}
         {items.map(r => (
-          <div key={r.id} className="rounded-xl border border-line bg-panel p-3">
+          <div key={r.id} className="row">
             <button type="button" className="w-full rounded-lg text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-inset" aria-expanded={open === r.id} onClick={() => setOpen(open === r.id ? null : r.id)}>
               <div className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
                 <span>{dateLabel(r.report_date)}</span>{admin && r.user && <span className="rounded-sm bg-soft px-1.5 py-0.5">{r.user.name}</span>}
                 {r.hours !== null && <span>{r.hours}h</span>}
-                {r.activity_flag && <span className="rounded-sm bg-alert-soft px-1.5 py-0.5 text-[11px] font-semibold text-alert" title={r.activity_note ?? undefined} data-testid="activity-flag">⚠ ログインの記録なし</span>}
+                {r.activity_flag && <span className="rounded-sm bg-alert-soft px-1.5 py-0.5 text-[11px] font-semibold text-alert" title={r.activity_note ?? undefined} data-testid="activity-flag">ログインの記録なし</span>}
                 {r.pay_plan.late
                   ? <span className="rounded-sm bg-wait-soft px-1.5 py-0.5 text-[11px] text-wait">期限後の提出 → {Number(r.pay_plan.period.slice(5))}月分（支払 {shortDate(r.pay_plan.pay_date)}）</span>
                   : <span className="text-[11px] text-ink-3">支払 {shortDate(r.pay_plan.pay_date)}</span>}
               </div>
-              <div className="text-sm font-medium text-ink mt-0.5">{r.title}</div>
+              <div className="mt-0.5 text-sm font-semibold text-ink">{r.title}</div>
             </button>
             {open === r.id && (
-              <div className="mt-2 border-t border-line pt-2">
-                {r.activity_flag && <p className="mb-2 rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-xs text-alert">⚠ {r.activity_note || 'ログインの記録がない期間の報告です。'}</p>}
+              <div className="mt-3">
+                {r.activity_flag && <p className="mb-2 rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-xs text-alert">{r.activity_note || 'ログインの記録がない期間の報告です。'}</p>}
                 <p className="whitespace-pre-wrap wrap-break-word text-sm text-ink-2">{r.content}</p>
                 <div className="mt-1 flex flex-wrap gap-1 text-xs">
-                  {!admin && <button type="button" className={`${textAction} text-mark`} onClick={() => { setDraftError(null); setDraft({ id: r.id, report_date: r.report_date, title: r.title, content: r.content, hours: r.hours === null ? '' : String(r.hours) }); }}>編集</button>}
+                  {!admin && <button type="button" className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => { setDraftError(null); setDraft({ id: r.id, report_date: r.report_date, title: r.title, content: r.content, hours: r.hours === null ? '' : String(r.hours) }); }}>編集</button>}
                   <button type="button" className={`${textAction} text-alert`} onClick={() => remove(r.id)}>削除</button>
                 </div>
               </div>
@@ -142,11 +140,11 @@ export default function ReportsPanel({ admin = false, userId, monthly = false }:
         <Modal title={draft.id ? '業務報告書を編集' : '業務報告書を作成'} onClose={() => setDraft(null)}>
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
-              <div><label className="text-xs text-ink-2" htmlFor="report-date">対象日</label><input id="report-date" type="date" className={inp} value={draft.report_date} onChange={e => setDraft({ ...draft, report_date: e.target.value })} /></div>
-              <div><label className="text-xs text-ink-2" htmlFor="report-hours">稼働時間（h・任意）</label><input id="report-hours" type="number" step="0.25" min={0} className={inp} value={draft.hours} onChange={e => setDraft({ ...draft, hours: e.target.value })} /></div>
+              <div><label className="label" htmlFor="report-date">対象日</label><input id="report-date" type="date" className={inp} value={draft.report_date} onChange={e => setDraft({ ...draft, report_date: e.target.value })} /></div>
+              <div><label className="label" htmlFor="report-hours">稼働時間（h・任意）</label><input id="report-hours" type="number" step="0.25" min={0} className={inp} value={draft.hours} onChange={e => setDraft({ ...draft, hours: e.target.value })} /></div>
             </div>
-            <div><label className="text-xs text-ink-2" htmlFor="report-title">件名</label><input id="report-title" className={inp} placeholder={monthly ? '例: 10月分 業務報告' : '例: 10月第3週の作業報告'} value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} /></div>
-            <div><label className="text-xs text-ink-2" htmlFor="report-content">報告内容</label><textarea id="report-content" className={inp} rows={8} placeholder="実施した業務、成果、課題、次回の予定など" value={draft.content} onChange={e => setDraft({ ...draft, content: e.target.value })} /></div>
+            <div><label className="label" htmlFor="report-title">件名</label><input id="report-title" className={inp} placeholder={monthly ? '例: 10月分 業務報告' : '例: 10月第3週の作業報告'} value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} /></div>
+            <div><label className="label" htmlFor="report-content">報告内容</label><textarea id="report-content" className={inp} rows={8} placeholder="実施した業務、成果、課題、次回の予定など" value={draft.content} onChange={e => setDraft({ ...draft, content: e.target.value })} /></div>
           </div>
           <div className={modalFooter}>
             {draftError && <p role="alert" className="w-full rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{draftError}</p>}
@@ -166,7 +164,7 @@ export default function ReportsPanel({ admin = false, userId, monthly = false }:
         </Modal>
       )}
       {draft && warning && (
-        <Modal title="⚠ 虚偽の報告になっていないか、確認してください" onClose={() => setWarning(null)}>
+        <Modal title="虚偽の報告になっていないか、確認してください" onClose={() => setWarning(null)}>
           <div className="space-y-3 text-sm text-ink" data-testid="activity-warning">
             <p className="rounded-lg border border-alert-line bg-alert-soft px-3 py-2 font-semibold text-alert">
               {warning.report_date} までの{warning.days}日間、あなたのログインの記録がありません

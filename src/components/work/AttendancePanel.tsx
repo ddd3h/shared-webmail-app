@@ -1,6 +1,7 @@
 'use client';
+import StatusMark from '@/components/ui/StatusMark';
 import { useCallback, useEffect, useState } from 'react';
-import { MonthNav, Modal, Notice, Stat, btn, btnPrimary, currentMonth, dateLabel, fmtMin, fmtTime, fromJstInput, inp, toJstInput, api, PanelSkeleton, modalFooter, textAction, LoadError } from './ui';
+import { MonthNav, Modal, Notice, Stat, Stats, btn, btnPrimary, currentMonth, dateLabel, fmtMin, fmtTime, fromJstInput, inp, toJstInput, api, PanelSkeleton, modalFooter, textAction, LoadError } from './ui';
 
 type Rec = {
   id: string; work_date: string; clock_in_at: string | null; clock_out_at: string | null; break_started_at: string | null;
@@ -71,23 +72,22 @@ export default function AttendancePanel({ userId }: { userId?: string }) {
 
   const t = data?.today;
   const status = !t ? '' : t.clock_out_at ? '退勤済み' : t.break_started_at ? '休憩中' : t.clock_in_at ? '勤務中' : '未出勤';
-  const statusColor = status === '勤務中' ? 'bg-ok-soft text-ok' : status === '休憩中' ? 'bg-wait-soft text-wait' : 'bg-soft text-ink-2';
 
   return (
     <div className="space-y-4">
       {!userId && t && (
-        <div className="rounded-xl border border-line bg-panel p-4">
+        <div className="border-b border-line pb-5">
           <div className="flex flex-wrap items-center gap-4">
             <div className="min-w-40">
               <div className="text-xs text-ink-3">{now ? now.toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'long', day: 'numeric', weekday: 'short' }) : ''}</div>
-              <div className="text-3xl font-bold tabular-nums text-ink">{now ? now.toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '--:--:--'}</div>
-              <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${statusColor}`}>{status}</span>
+              <div className="text-4xl font-bold tabular-nums tracking-tight text-ink">{now ? now.toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '--:--:--'}</div>
+              <StatusMark chip progress={status === '勤務中' ? 'done' : status === '休憩中' ? 'doing' : status === '退勤済' ? 'off' : 'none'} label={status} className="mt-1" />
               {t.clock_in_at && <span className="ml-2 text-xs text-ink-3">出勤 {fmtTime(t.clock_in_at)}{t.clock_out_at ? ` / 退勤 ${fmtTime(t.clock_out_at)}` : ''}</span>}
             </div>
             <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap">
               {(['clock_in', 'break_start', 'break_end', 'clock_out'] as const).map(a => (
                 <button key={a} type="button" disabled={busy || !t.allowed.includes(a)} onClick={() => punch(a)}
-                  className={`rounded-xl px-5 py-4 text-base sm:py-3 sm:text-sm font-semibold focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-2 disabled:opacity-30 ${a === 'clock_in' ? 'bg-primary text-white' : a === 'clock_out' ? 'bg-primary text-white' : 'border border-edge text-ink-2 bg-panel'}`}>
+                  className={`${a === 'clock_in' || a === 'clock_out' ? 'btn-primary' : 'btn-secondary'} min-h-13 px-6 text-base sm:min-h-11 sm:text-sm`}>
                   {PUNCH_LABEL[a]}
                 </button>
               ))}
@@ -106,14 +106,14 @@ export default function AttendancePanel({ userId }: { userId?: string }) {
 
       {loadError ? <LoadError message={loadError} onRetry={load} /> : !data ? <PanelSkeleton /> : (
         <>
-          <div className="tab-fade grid grid-cols-3 gap-3">
+          <Stats>
             <Stat label="出勤日数" value={`${data.summary.days}日`} />
             <Stat label="総労働時間" value={fmtMin(data.summary.workedMinutes)} />
             <Stat label="残業時間" value={fmtMin(data.summary.overtimeMinutes)} sub={`所定 ${fmtMin(data.settings.daily_minutes)}/日 超過分`} />
-          </div>
-          <div className="rounded-xl border border-line bg-panel overflow-hidden md:overflow-x-auto">
+          </Stats>
+          <div className="border-y border-line max-sm:-mx-4 md:overflow-x-auto">
             <table className="block w-full text-sm md:table">
-              <thead className="hidden bg-side text-xs text-ink-3 md:table-header-group">
+              <thead className="hidden border-b border-line text-xs text-ink-3 md:table-header-group">
                 <tr><th className="px-3 py-2 text-left">日付</th><th className="px-3 py-2 text-right">出勤</th><th className="px-3 py-2 text-right">退勤</th><th className="px-3 py-2 text-right">休憩</th><th className="px-3 py-2 text-right">実働</th><th className="px-3 py-2 text-left">備考</th>{userId && <th />}</tr>
               </thead>
               <tbody className="block divide-y divide-line md:table-row-group">
@@ -122,7 +122,7 @@ export default function AttendancePanel({ userId }: { userId?: string }) {
                   const inProgress = !!r.clock_in_at && !r.clock_out_at;
                   const hasNote = r.edited || !!r.note;
                   return (
-                  <tr key={r.id} className="grid grid-cols-12 items-center gap-x-3 gap-y-1 px-3 py-3 md:table-row md:p-0">
+                  <tr key={r.id} className="grid grid-cols-12 items-center gap-x-3 gap-y-1 px-4 py-3 md:table-row md:p-0">
                     <td className="col-span-8 col-start-1 row-start-1 text-sm font-semibold text-ink md:table-cell md:px-3 md:py-2 md:font-normal md:whitespace-nowrap">{dateLabel(r.work_date)}</td>
                     <td className="col-span-4 col-start-1 row-start-2 md:table-cell md:px-3 md:py-2 md:text-right md:whitespace-nowrap">
                       <span className="block text-[11px] leading-tight text-ink-3 md:hidden">出勤</span>
@@ -146,7 +146,7 @@ export default function AttendancePanel({ userId }: { userId?: string }) {
                     </td>
                     {userId && (
                       <td className="col-span-12 col-start-1 row-start-4 flex justify-end gap-1 md:table-cell md:px-3 md:py-2 md:text-right md:whitespace-nowrap">
-                        <button type="button" className={`${textAction} text-mark`} onClick={() => { setEditError(null); setEdit({ id: r.id, work_date: r.work_date, in: toJstInput(r.clock_in_at), out: toJstInput(r.clock_out_at), brk: String(r.break_minutes), note: r.note || '' }); }}>修正</button>
+                        <button type="button" className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => { setEditError(null); setEdit({ id: r.id, work_date: r.work_date, in: toJstInput(r.clock_in_at), out: toJstInput(r.clock_out_at), brk: String(r.break_minutes), note: r.note || '' }); }}>修正</button>
                         <button type="button" className={`${textAction} text-alert`} onClick={() => remove(r.id)}>削除</button>
                       </td>
                     )}
@@ -162,13 +162,13 @@ export default function AttendancePanel({ userId }: { userId?: string }) {
       {edit && (
         <Modal title="勤怠の追加・修正" onClose={() => setEdit(null)}>
           <div className="space-y-3">
-            <div><label className="text-xs text-ink-2" htmlFor="att-date">日付</label><input id="att-date" type="date" className={inp} value={edit.work_date} disabled={!!edit.id} onChange={e => setEdit({ ...edit, work_date: e.target.value })} /></div>
+            <div><label className="label" htmlFor="att-date">日付</label><input id="att-date" type="date" className={inp} value={edit.work_date} disabled={!!edit.id} onChange={e => setEdit({ ...edit, work_date: e.target.value })} /></div>
             <div className="grid grid-cols-2 gap-2">
-              <div><label className="text-xs text-ink-2" htmlFor="att-in">出勤</label><input id="att-in" type="datetime-local" className={inp} value={edit.in} onChange={e => setEdit({ ...edit, in: e.target.value })} /></div>
-              <div><label className="text-xs text-ink-2" htmlFor="att-out">退勤</label><input id="att-out" type="datetime-local" className={inp} value={edit.out} onChange={e => setEdit({ ...edit, out: e.target.value })} /></div>
+              <div><label className="label" htmlFor="att-in">出勤</label><input id="att-in" type="datetime-local" className={inp} value={edit.in} onChange={e => setEdit({ ...edit, in: e.target.value })} /></div>
+              <div><label className="label" htmlFor="att-out">退勤</label><input id="att-out" type="datetime-local" className={inp} value={edit.out} onChange={e => setEdit({ ...edit, out: e.target.value })} /></div>
             </div>
-            <div><label className="text-xs text-ink-2" htmlFor="att-break">休憩（分）</label><input id="att-break" type="number" min={0} className={inp} value={edit.brk} onChange={e => setEdit({ ...edit, brk: e.target.value })} /></div>
-            <div><label className="text-xs text-ink-2" htmlFor="att-note">備考（修正理由など）</label><input id="att-note" className={inp} value={edit.note} onChange={e => setEdit({ ...edit, note: e.target.value })} /></div>
+            <div><label className="label" htmlFor="att-break">休憩（分）</label><input id="att-break" type="number" min={0} className={inp} value={edit.brk} onChange={e => setEdit({ ...edit, brk: e.target.value })} /></div>
+            <div><label className="label" htmlFor="att-note">備考（修正理由など）</label><input id="att-note" className={inp} value={edit.note} onChange={e => setEdit({ ...edit, note: e.target.value })} /></div>
           </div>
           <div className={modalFooter}>
             {editError && <p role="alert" className="w-full rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{editError}</p>}

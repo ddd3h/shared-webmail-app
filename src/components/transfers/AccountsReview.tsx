@@ -123,7 +123,7 @@ export default function AccountsReview({ meId }: { meId: string }) {
             {a && (a.verified
               ? <StatusMark chip progress="done" label="確認済" />
               : <button className={`${btn} shrink-0`} onClick={() => verify(user.id, a.revision)}>確認済にする</button>)}
-            {!a && <StatusMark chip progress="off" label="未登録" />}
+            {!a && <StatusMark chip progress="none" label="未登録" />}
             <div className="ml-auto flex items-center gap-2 text-xs md:ml-0">
               <button className={`${textAction} text-ink-2 hover:text-ink`} aria-label={`${user.name}の口座を${a ? '編集' : '登録'}`} onClick={() => setEditing({ user, account: a })}>{a ? '編集' : '登録'}</button>
               {a && <button className={`${textAction} text-alert`} aria-label={`${user.name}の口座を削除`} onClick={() => remove({ user, account: a })}>削除</button>}

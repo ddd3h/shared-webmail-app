@@ -1,6 +1,8 @@
 'use client';
+import Icon from '@/components/ui/Icon';
+import StatusMark from '@/components/ui/StatusMark';
 import { useCallback, useEffect, useState } from 'react';
-import { Modal, Notice, Stat, btn, btnPrimary, currentMonth, inp, yen, api, TYPE_LABEL, type WorkerType, PanelSkeleton, modalFooter, textAction, LoadError } from './ui';
+import { Modal, Notice, Stat, Stats, btn, btnPrimary, currentMonth, inp, yen, api, TYPE_LABEL, type WorkerType, PanelSkeleton, modalFooter, textAction, LoadError } from './ui';
 import Link from 'next/link';
 import { shortDate } from '@/lib/pay-schedule';
 import { WITHHOLDING_CLASSES, WITHHOLDING_HELP, WITHHOLDING_LABEL, paysSalary, type WithholdingClass } from '@/lib/work';
@@ -20,9 +22,7 @@ type Draft = { id?: string; userId: string; pay_month: string; title: string; st
 const taxLabel = (c: WithholdingClass) => `所得税（${WITHHOLDING_LABEL[c]}）`;
 const isTaxLabel = (l: string) => /^所得税(（[甲乙]欄）)?$/.test(l);
 const monthLabel = (m: string) => `${m.slice(0, 4)}年${Number(m.slice(5))}月`;
-const StatusBadge = ({ s }: { s: string }) => (
-  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${s === 'paid' ? 'bg-ok-soft text-ok' : 'bg-wait-soft text-wait'}`}>{s === 'paid' ? '支払済' : '支払予定'}</span>
-);
+const StatusBadge = ({ s }: { s: string }) => <StatusMark chip progress={s === 'paid' ? 'done' : 'doing'} label={s === 'paid' ? '支払済' : '支払予定'} />;
 const MASKED_AMOUNT = '¥••••••';
 
 // An amount that is masked until the person taps to reveal it (own statement screen).
@@ -132,17 +132,17 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
     <div className="space-y-4">
       {!loaded && <PanelSkeleton />}
       {summary && (
-        <div className="tab-fade grid grid-cols-3 gap-2 sm:gap-3">
+        <Stats>
           <Stat label={`${monthLabel(summary.month)}の支払予定額`} value={hideAmounts ? MASKED_AMOUNT : yen(summary.planned_total)} masked={hideAmounts} onReveal={() => setRevealed(true)} revealLabel={`${monthLabel(summary.month)}の支払予定額を表示`} sub={manage ? '全員の未払い分の合計（手取り）' : 'まだ支払われていない金額（手取り）'} />
           <Stat label={`${monthLabel(summary.month)}の支払済`} value={hideAmounts ? MASKED_AMOUNT : yen(summary.paid_total)} masked={hideAmounts} onReveal={() => setRevealed(true)} revealLabel={`${monthLabel(summary.month)}の支払済額を表示`} />
           <Stat label="今月の合計" value={hideAmounts ? MASKED_AMOUNT : yen(summary.planned_total + summary.paid_total)} masked={hideAmounts} onReveal={() => setRevealed(true)} revealLabel="今月の合計金額を表示" sub={`${summary.count}件`} />
-        </div>
+        </Stats>
       )}
       <Notice msg={msg} />
       {loadError && <LoadError message={loadError} onRetry={load} />}
       {!manage && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-xs text-ink-3">振込先の口座は <Link href="/profile#bank" className="text-mark hover:underline">プロフィール › 受取口座</Link> で登録します。</p>
+          <p className="text-xs text-ink-3">振込先の口座は <Link href="/profile#bank" className="font-semibold text-ink underline decoration-edge underline-offset-4 hover:decoration-ink">プロフィール › 受取口座</Link> で登録します。</p>
           <button type="button" onClick={() => setRevealed(v => !v)} aria-label={revealed ? '金額を隠す' : '金額を表示'} aria-pressed={revealed}
             className={`${btn} px-3 text-xs`}>
             {revealed ? '金額を隠す' : '金額を表示'}
@@ -160,20 +160,18 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
         </div>
       )}
 
-      <div className={`space-y-2 ${loaded ? 'tab-fade' : ''}`}>
+      <div className={`rows ${loaded ? 'tab-fade' : 'hidden'}`}>
         {loaded && items.length === 0 && !loadError && (
-          <div className="rounded-xl border border-dashed border-line bg-panel px-4 py-10 text-center">
-            <p className="text-sm font-medium text-ink-2">明細はまだありません</p>
-          </div>
+          <p className="px-4 py-10 text-center text-sm text-ink-3">明細はまだありません</p>
         )}
         {items.map(p => (
-          <div key={p.id} className="rounded-xl border border-line bg-panel">
-            <div className="flex flex-col gap-2 p-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
+          <div key={p.id}>
+            <div className="row flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
               <button type="button" aria-expanded={open === p.id} aria-label={`${monthLabel(p.pay_month)} ${p.title}${manage ? `（${p.user.name}）` : ''}の内訳を${open === p.id ? '閉じる' : '表示'}`}
                 className="flex w-full min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-inset" onClick={() => setOpen(open === p.id ? null : p.id)}>
                 <div className="min-w-24"><div className="text-sm font-semibold text-ink">{monthLabel(p.pay_month)}</div><div className="text-xs text-ink-3">{p.title}{manage ? ` ・ ${p.user.name}` : ''}</div></div>
                 <StatusBadge s={p.status} />
-                <span aria-hidden className="ml-auto rounded-md border border-line px-1.5 py-0.5 text-[11px] text-ink-2">{open === p.id ? '閉じる' : '内訳'}</span>
+                <Icon name={open === p.id ? 'up' : 'down'} className="ml-auto h-4 w-4 text-ink-3 sm:ml-0" />
               </button>
               <div className="flex shrink-0 items-center justify-between gap-2 sm:ml-auto sm:justify-end">
                 <div className="text-left sm:text-right">
@@ -183,14 +181,14 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
                 {p.status === 'paid' && (
                   <a href={`/api/work/payslips/${p.id}/pdf`} download
                     aria-label={`${monthLabel(p.pay_month)}の${p.title}をPDFでダウンロード`}
-                    className={`${btn} inline-flex items-center px-3 text-xs`}>
+                    className={`${btn} px-3 text-xs`}>
                     PDF
                   </a>
                 )}
               </div>
             </div>
             {open === p.id && (
-              <div className="border-t border-line p-3 text-sm space-y-3">
+              <div className="space-y-3 px-4 pb-4 text-sm sm:px-2">
                 {manage && p.auto_notice && <p role="note" className="rounded-lg bg-wait-soft px-3 py-2 text-xs text-wait">{p.auto_notice}</p>}
                 {(['earning', 'deduction'] as const).map(kind => (
                   <div key={kind}>
@@ -223,7 +221,7 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
                   <Amount amount={p.net} hidden={hideAmounts} onReveal={() => setRevealed(true)} label="差引支給額（手取り）の金額を表示" />
                 </div>
                 <div className="text-xs text-ink-3 whitespace-pre-line">{p.pay_date ? `支払日: ${p.pay_date}` : '支払日: 未定'}{p.note ? `\n${p.note}` : ''}</div>
-                {manage && <div className="flex flex-wrap gap-1 text-xs"><button type="button" className={`${textAction} text-mark`} onClick={() => { setSaveError(null); setDraft(editDraft(p)); }}>編集</button>{p.auto_draft && <button type="button" className={`${textAction} text-mark`} onClick={() => recalc(p.id)} title="自動で入れた控除の行（健康保険料・所得税など）を、いまの支給の行から計算し直します。自分で足した控除の行は残ります">控除を再計算</button>}<button type="button" className={`${textAction} text-alert`} onClick={() => remove(p.id)}>削除</button></div>}
+                {manage && <div className="flex flex-wrap gap-1 text-xs"><button type="button" className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => { setSaveError(null); setDraft(editDraft(p)); }}>編集</button>{p.auto_draft && <button type="button" className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => recalc(p.id)} title="自動で入れた控除の行（健康保険料・所得税など）を、いまの支給の行から計算し直します。自分で足した控除の行は残ります">控除を再計算</button>}<button type="button" className={`${textAction} text-alert`} onClick={() => remove(p.id)}>削除</button></div>}
               </div>
             )}
           </div>
@@ -234,7 +232,7 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
         <Modal title={draft.id ? '明細を編集' : '明細を登録'} onClose={() => setDraft(null)}>
           <div className="space-y-3">
             {!draft.id && (
-              <div><label className="text-xs text-ink-2" htmlFor="payslip-user">対象者</label>
+              <div><label className="label" htmlFor="payslip-user">対象者</label>
                 <select id="payslip-user" className={inp} value={draft.userId} onChange={e => setDraft({ ...draft, userId: e.target.value, items: draft.items.map(i => (i.kind === 'deduction' && isTaxLabel(i.label) ? { ...i, label: taxLabel(wcOf(e.target.value)) } : i)) })}>
                   {members.map(m => <option key={m.id} value={m.id}>{m.name}（{TYPE_LABEL[m.worker_type]}）</option>)}
                 </select></div>
@@ -256,11 +254,11 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
               );
             })()}
             <div className="grid grid-cols-2 gap-2">
-              <div><label className="text-xs text-ink-2" htmlFor="payslip-month">対象月</label><input id="payslip-month" type="month" className={inp} value={draft.pay_month} onChange={e => setDraft({ ...draft, pay_month: e.target.value })} /></div>
-              <div><label className="text-xs text-ink-2" htmlFor="payslip-title">名称</label><input id="payslip-title" className={inp} value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} /></div>
-              <div><label className="text-xs text-ink-2" htmlFor="payslip-status">状態</label>
+              <div><label className="label" htmlFor="payslip-month">対象月</label><input id="payslip-month" type="month" className={inp} value={draft.pay_month} onChange={e => setDraft({ ...draft, pay_month: e.target.value })} /></div>
+              <div><label className="label" htmlFor="payslip-title">名称</label><input id="payslip-title" className={inp} value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} /></div>
+              <div><label className="label" htmlFor="payslip-status">状態</label>
                 <select id="payslip-status" className={inp} value={draft.status} onChange={e => setDraft({ ...draft, status: e.target.value as 'planned' | 'paid' })}><option value="planned">支払予定</option><option value="paid">支払済</option></select></div>
-              <div><label className="text-xs text-ink-2" htmlFor="payslip-pay-date">支払日</label><input id="payslip-pay-date" type="date" className={inp} value={draft.pay_date} onChange={e => setDraft({ ...draft, pay_date: e.target.value, date_touched: true })} /></div>
+              <div><label className="label" htmlFor="payslip-pay-date">支払日</label><input id="payslip-pay-date" type="date" className={inp} value={draft.pay_date} onChange={e => setDraft({ ...draft, pay_date: e.target.value, date_touched: true })} /></div>
             </div>
             {draft.hint && !draft.id && <p className="text-xs text-ink-3">支払日の初期値は、この人の区分の「{draft.hint}」から入れています。</p>}
             {draft.system && draft.status === 'paid' && <p className="text-xs text-ink-2 bg-soft rounded-lg px-3 py-2">支払済にすると、この明細に合算された立替金も返金済になります。</p>}
@@ -282,7 +280,7 @@ export default function PayrollPanel({ manage = false, members = [], noun = '給
               <button type="button" className="mt-1 inline-flex min-h-10 items-center rounded-lg px-1 text-xs font-medium text-mark hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark" onClick={() => setDraft({ ...draft, items: [...draft.items, { kind: 'earning', label: '', amount: '' }] })}>＋ 項目を追加</button>
             </div>
             <div className="flex justify-between rounded-lg bg-side px-3 py-2 font-bold"><span>差引支給額（手取り）</span><span className="tabular-nums">{yen(draftNet)}</span></div>
-            <div><label className="text-xs text-ink-2" htmlFor="payslip-note">備考</label><input id="payslip-note" className={inp} value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} /></div>
+            <div><label className="label" htmlFor="payslip-note">備考</label><input id="payslip-note" className={inp} value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} /></div>
           </div>
           <div className={modalFooter}>
             {saveError && <p role="alert" className="w-full rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{saveError}</p>}

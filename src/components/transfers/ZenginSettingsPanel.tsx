@@ -42,7 +42,7 @@ export default function ZenginSettingsPanel({ admin }: { admin: boolean }) {
   return (
     <div className="max-w-xl space-y-4">
       <div className="flex items-center gap-2"><h3 className="text-base font-bold text-ink">委託者情報（振込元）</h3>
-        {configured ? <StatusMark chip progress="done" label="設定済み" /> : <StatusMark chip progress="off" label="未設定" />}</div>
+        {configured ? <StatusMark chip progress="done" label="設定済み" /> : <StatusMark chip progress="none" label="未設定" />}</div>
       <p className="hidden text-xs text-ink-3 md:block">全銀データのヘッダに入る、会社側の情報です。委託者コードは銀行と総合振込・給与振込の契約をしたときに割り当てられる10桁の番号です。</p>
       <p className="text-xs text-ink-3 md:hidden">全銀データのヘッダに入る会社側の情報です。委託者コードは銀行から割り当てられた10桁の番号です。</p>
       <div className="grid grid-cols-2 gap-2">

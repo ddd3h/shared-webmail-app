@@ -1,9 +1,10 @@
 // How far along something is, by shape as well as by color: a ring (nobody has started), a half-filled ring (under way), a check (done).
 // 'no' (refused) and 'off' (no longer counts) are both a cross; only 'no' is red.
-export type Progress = 'open' | 'doing' | 'done' | 'no' | 'off';
+// 'none' (not yet, and nothing wrong with that) is a gray ring.
+export type Progress = 'open' | 'doing' | 'done' | 'no' | 'off' | 'none';
 
-export const PROGRESS_TEXT: Record<Progress, string> = { open: 'text-alert', doing: 'text-wait', done: 'text-ok', no: 'text-alert', off: 'text-ink-3' };
-export const PROGRESS_CHIP: Record<Progress, string> = { open: 'bg-alert-soft text-alert', doing: 'bg-wait-soft text-wait', done: 'bg-ok-soft text-ok', no: 'bg-alert-soft text-alert', off: 'bg-soft text-ink-2' };
+export const PROGRESS_TEXT: Record<Progress, string> = { open: 'text-alert', doing: 'text-wait', done: 'text-ok', no: 'text-alert', off: 'text-ink-3', none: 'text-ink-3' };
+export const PROGRESS_CHIP: Record<Progress, string> = { open: 'bg-alert-soft text-alert', doing: 'bg-wait-soft text-wait', done: 'bg-ok-soft text-ok', no: 'bg-alert-soft text-alert', off: 'bg-soft text-ink-2', none: 'bg-soft text-ink-2' };
 
 export function StatusIcon({ progress, className = 'h-3.5 w-3.5' }: { progress: Progress; className?: string }) {
   return (
