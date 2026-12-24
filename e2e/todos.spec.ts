@@ -274,7 +274,7 @@ test.describe('ToDoの画面', () => {
 
   test('メニューにToDoがある', async ({ page }) => {
     await page.goto('/threads');
-    await page.locator('header').getByRole('link', { name: 'ToDo', exact: true }).click();
+    await page.getByTestId('sidebar').getByRole('link', { name: 'ToDo', exact: true }).click();
     await expect(page).toHaveURL(/\/todos/);
   });
 });

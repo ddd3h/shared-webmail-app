@@ -19,23 +19,21 @@ test.afterAll(async () => { await db.messages.deleteMany({}); await db.threads.d
 
 // the top of the sticky header (the row with the subject), measured while scrolling
 const headerTop = (page: Page) => page.evaluate(() => {
-  const h1 = document.querySelector('h1');
+  const h1 = Array.from(document.querySelectorAll('h1')).find(h => h.textContent?.includes('スクロールの確認用メール')); // not the list's own heading
   const bar = h1?.closest('.sticky') as HTMLElement | null;
   return bar ? Math.round(bar.getBoundingClientRect().top) : null;
 });
 
 test.describe('メールを開いてスクロールしても、上の見出しの位置はずれない', () => {
-  test('PC: 最初の位置と、スクロールしたあとの位置が同じ（上のメニューの直下）', async ({ page }) => {
+  test('PC: 画面の一番上に付いたまま、位置が変わらない', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`/threads/${threadId}`);
     await expect(page.getByRole('heading', { name: 'スクロールの確認用メール' })).toBeVisible();
-    const nav = await page.evaluate(() => Math.round(document.querySelector('header')!.getBoundingClientRect().bottom));
-    const start = await headerTop(page);
-    expect(start).toBe(nav);
+    expect(await headerTop(page)).toBe(0);
     for (const y of [10, 60, 300, 900]) {
       await page.evaluate(v => window.scrollTo(0, v), y);
       await page.waitForTimeout(150);
-      expect(await headerTop(page), `scrollY=${y}`).toBe(nav);
+      expect(await headerTop(page), `scrollY=${y}`).toBe(0);
     }
   });
 

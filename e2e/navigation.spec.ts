@@ -1,71 +1,52 @@
 import { test, expect } from './fixtures';
 import { AUTH, ROLES, USERS, type Role } from './helpers/constants';
 import { resetOrg } from './helpers/seed';
-import { hasHorizontalOverflow, openAccountMenu, openOrgMenu, openWorkMenu } from './helpers/ui';
+import { hasHorizontalOverflow, openAccountMenu, sidebar } from './helpers/ui';
 
 test.beforeAll(async () => { await resetOrg(); }); // the menu tests assume nobody heads a unit
 
-const TOP_LEVEL = ['メール', 'カレンダー', 'ToDo', '連絡帳', '通知'];
-const WORK_MENU = ['勤怠・給与', '経費', '出張', '振込申請'];
-const ACCOUNT_MENU = ['予約送信', 'プロフィール'];
+// In the order they are on screen
+const FIRST = ['メール', '予約送信', 'カレンダー', 'ToDo', '連絡帳'];
+const WORK = ['勤怠・給与', '経費', '出張', '振込申請'];
+const ORG = ['組織', '人事評価'];
 
-const PAGES: { path: string; link: string; heading: string | RegExp; menu?: 'work' }[] = [
+const PAGES: { path: string; link: string; heading: string | RegExp }[] = [
   { path: '/calendar', link: 'カレンダー', heading: 'カレンダー' },
-  { path: '/work', link: '勤怠・給与', heading: '勤怠・給与', menu: 'work' },
-  { path: '/expenses', link: '経費', heading: '経費申請', menu: 'work' },
-  { path: '/trips', link: '出張', heading: '出張申請', menu: 'work' },
-  { path: '/payments', link: '振込申請', heading: '振込申請', menu: 'work' },
+  { path: '/work', link: '勤怠・給与', heading: '勤怠・給与' },
+  { path: '/expenses', link: '経費', heading: '経費申請' },
+  { path: '/trips', link: '出張', heading: '出張申請' },
+  { path: '/payments', link: '振込申請', heading: '振込申請' },
   { path: '/contacts', link: '連絡帳', heading: '連絡帳' },
 ];
 
 type Page = import('@playwright/test').Page;
-const header = (page: Page) => page.locator('header');
-const bar = (page: Page) => page.locator('header nav').first();
+const entry = (page: Page, name: string) => sidebar(page).getByRole('link', { name, exact: true });
 
-test.describe('PCのナビゲーション', () => {
+test.describe('PCのナビゲーション（左のメニュー）', () => {
   for (const role of ROLES) {
-    test.describe(`${USERS[role].name}（${USERS[role].role === 'admin' ? '管理者' : '一般'}）`, () => {
+    const me = USERS[role];
+    test.describe(`${me.name}（${me.role === 'admin' ? '管理者' : '一般'}）`, () => {
       test.use({ storageState: AUTH[role] });
 
-      test('上のバーには主要な項目だけが並ぶ（細かい項目はまとめメニューの中）', async ({ page }) => {
+      test('すべての項目が、開かなくても見えている。権限が要るものは、ある人にだけ出る', async ({ page }) => {
         await page.goto('/threads');
-        for (const label of TOP_LEVEL) await expect(header(page).getByRole('link', { name: label, exact: true })).toBeVisible();
-        await expect(header(page).getByRole('button', { name: /申請・給与/ })).toBeVisible();
-        await expect(header(page).getByRole('button', { name: 'アカウントメニュー' })).toBeVisible();
-        // closed by default: nothing from the groups is in the bar
-        for (const label of [...WORK_MENU, ...ACCOUNT_MENU, '管理', '振込データ', 'オートフロー']) await expect(header(page).getByRole('link', { name: label, exact: true })).toHaveCount(0);
-        await expect(header(page).getByRole('button', { name: /組織・人事/ })).toBeVisible();
-        for (const label of ['組織', '人事評価']) await expect(header(page).getByRole('link', { name: label, exact: true })).toHaveCount(0);
-        // top bar = 4 links (mail, calendar, ToDo, contacts) + the two group buttons (the bell and the account button sit outside the nav)
-        await expect(bar(page).locator('a, button')).toHaveCount(6);
-      });
-
-      test('「申請・給与」を開くと勤怠・経費・出張・振込申請が並ぶ。「振込データ」「オートフロー」は管理者と経理担当だけ', async ({ page }) => {
-        await page.goto('/threads');
-        await openWorkMenu(page);
-        for (const label of WORK_MENU) await expect(header(page).getByRole('link', { name: new RegExp(`^${label}`) })).toBeVisible();
-        const transfers = header(page).getByRole('link', { name: /^振込データ/ });
-        const autoflow = header(page).getByRole('link', { name: /^オートフロー/ });
-        if (USERS[role].role === 'admin' || USERS[role].is_accounting) { await expect(transfers).toBeVisible(); await expect(autoflow).toBeVisible(); } else { await expect(transfers).toHaveCount(0); await expect(autoflow).toHaveCount(0); }
-      });
-
-      test('「組織・人事」を開くと組織・人事評価がある。承認のメニューは権限のある人だけ', async ({ page }) => {
-        await page.goto('/threads');
-        await openOrgMenu(page);
-        for (const label of ['組織', '人事評価']) await expect(header(page).getByRole('link', { name: new RegExp(`^${label}`) })).toBeVisible();
-        await openWorkMenu(page);
+        const finance = me.role === 'admin' || !!me.is_accounting;
         // nobody has a unit in this test, so only admins can approve (and 役員, who decide each other's requests)
-        const approvals = header(page).getByRole('link', { name: /^チームの承認/ });
-        if (USERS[role].role === 'admin' || USERS[role].worker_type === 'executive') await expect(approvals).toBeVisible(); else await expect(approvals).toHaveCount(0);
+        const approves = me.role === 'admin' || me.worker_type === 'executive';
+        const expected = [...FIRST, ...WORK, ...(approves ? ['チームの承認'] : []), ...(finance ? ['振込データ', 'オートフロー'] : []), ...ORG, '通知', ...(me.role === 'admin' ? ['管理'] : [])];
+        await expect(entry(page, 'メール')).toBeVisible();
+        await expect.poll(() => sidebar(page).getByRole('link').evaluateAll(els => els.map(e => e.getAttribute('aria-label')))).toEqual(expected);
+        for (const name of expected) await expect(entry(page, name)).toBeVisible();
+        await expect(sidebar(page).getByRole('group', { name: '申請・給与' })).toBeVisible();
+        await expect(sidebar(page).getByRole('group', { name: '組織・人事' })).toBeVisible();
       });
 
-      test('アカウントメニューに予約送信・プロフィール・ログアウトがあり、「管理」は管理者だけ', async ({ page }) => {
+      test('自分の名前を押すと、プロフィールとログアウトが出る', async ({ page }) => {
         await page.goto('/threads');
+        await expect(entry(page, 'プロフィール')).toHaveCount(0);
         await openAccountMenu(page);
-        for (const label of ACCOUNT_MENU) await expect(header(page).getByRole('link', { name: new RegExp(`^${label}`) })).toBeVisible();
-        await expect(header(page).getByRole('button', { name: 'ログアウト' })).toBeVisible();
-        const admin = header(page).getByRole('link', { name: /^管理/ });
-        if (USERS[role].role === 'admin') await expect(admin).toBeVisible(); else await expect(admin).toHaveCount(0);
+        await expect(entry(page, 'プロフィール')).toBeVisible();
+        await expect(sidebar(page).getByRole('button', { name: 'ログアウト' })).toBeVisible();
       });
     });
   }
@@ -76,31 +57,18 @@ test.describe('PCのナビゲーション', () => {
     for (const p of PAGES) {
       test(`「${p.link}」を開くと ${p.path} に移動し、見出しと現在地の強調が出る`, async ({ page }) => {
         await page.goto('/threads');
-        if (p.menu) await openWorkMenu(page);
-        await header(page).getByRole('link', { name: new RegExp(`^${p.link}`) }).first().click();
+        await entry(page, p.link).click();
         await expect(page).toHaveURL(new RegExp(p.path));
         await expect(page.getByRole('heading', { level: 1, name: p.heading })).toBeVisible();
-        if (p.menu) {
-          // the group button is highlighted, and the menu has closed itself after the click
-          await expect(header(page).getByRole('button', { name: /申請・給与/ })).toHaveClass(/bg-blue-50/);
-          await expect(header(page).getByRole('link', { name: /^経費/ })).toHaveCount(0);
-        } else {
-          await expect(header(page).getByRole('link', { name: p.link, exact: true })).toHaveClass(/bg-blue-50/);
-        }
+        await expect(entry(page, p.link)).toHaveAttribute('aria-current', 'page');
+        await expect(sidebar(page).locator('[aria-current="page"]')).toHaveCount(1); // and nothing else
       });
     }
 
-    test('開いている項目は menu の中でも現在地として強調される', async ({ page }) => {
-      await page.goto('/expenses');
-      await openWorkMenu(page);
-      await expect(header(page).getByRole('link', { name: /^経費/ })).toHaveClass(/bg-blue-50/);
-      await expect(header(page).getByRole('link', { name: /^出張/ })).not.toHaveClass(/bg-blue-50/);
-    });
-
-    test('メニューは Escape・外側クリック・もう一度のクリックで閉じる', async ({ page }) => {
+    test('アカウントメニューは Escape・外側クリック・もう一度のクリックで閉じる', async ({ page }) => {
       await page.goto('/threads');
-      const trigger = header(page).getByRole('button', { name: /申請・給与/ });
-      const item = header(page).getByRole('link', { name: /^経費/ });
+      const trigger = sidebar(page).getByRole('button', { name: 'アカウントメニュー' });
+      const item = entry(page, 'プロフィール');
       await trigger.click(); await expect(item).toBeVisible(); await expect(trigger).toHaveAttribute('aria-expanded', 'true');
       await page.keyboard.press('Escape'); await expect(item).toHaveCount(0); await expect(trigger).toHaveAttribute('aria-expanded', 'false');
       await trigger.click(); await expect(item).toBeVisible();
@@ -109,45 +77,44 @@ test.describe('PCのナビゲーション', () => {
       await trigger.click(); await expect(item).toHaveCount(0);
     });
 
-    test('2つのメニューは同時に開かない', async ({ page }) => {
+    test('「通知」「予約送信」「プロフィール」も開ける。移動するとアカウントメニューは閉じる', async ({ page }) => {
       await page.goto('/threads');
-      await openWorkMenu(page);
-      await openAccountMenu(page);
-      await expect(header(page).getByRole('link', { name: /^経費/ })).toHaveCount(0);
-      await expect(header(page).getByRole('link', { name: /^プロフィール/ })).toBeVisible();
-    });
-
-    test('「通知」「プロフィール」「予約送信」も開ける', async ({ page }) => {
-      await page.goto('/threads');
-      await header(page).getByRole('link', { name: '通知', exact: true }).click();
+      await entry(page, '通知').click();
       await expect(page).toHaveURL(/\/notifications/);
-      await openAccountMenu(page);
-      await header(page).getByRole('link', { name: /^プロフィール/ }).click();
-      await expect(page).toHaveURL(/\/profile/);
-      await openAccountMenu(page);
-      await header(page).getByRole('link', { name: /^予約送信/ }).click();
+      await entry(page, '予約送信').click();
       await expect(page).toHaveURL(/\/scheduled/);
-    });
-
-    test('アカウントメニューにユーザー名が出る', async ({ page }) => {
-      await page.goto('/threads');
       await openAccountMenu(page);
-      await expect(header(page).getByText('佐藤 さん')).toBeVisible();
+      await entry(page, 'プロフィール').click();
+      await expect(page).toHaveURL(/\/profile/);
+      await expect(entry(page, 'プロフィール')).toHaveCount(0);
     });
 
-    test('現在地以外のリンクは強調されない', async ({ page }) => {
-      await page.goto('/expenses');
-      await expect(header(page).getByRole('link', { name: 'カレンダー', exact: true })).not.toHaveClass(/bg-blue-50/);
-    });
-
-    test('キーボードで Tab を押すと、メニューのボタンに順に移動できる', async ({ page }) => {
+    test('自分の名前がメニューに出る', async ({ page }) => {
       await page.goto('/threads');
-      const trigger = header(page).getByRole('button', { name: /申請・給与/ });
-      await trigger.focus();
+      await expect(sidebar(page).getByText('佐藤', { exact: true })).toBeVisible();
+    });
+
+    test('キーボードだけで、アカウントメニューを開いて中の項目へ進める', async ({ page }) => {
+      await page.goto('/threads');
+      await sidebar(page).getByRole('button', { name: 'アカウントメニュー' }).focus();
       await page.keyboard.press('Enter');
-      await expect(header(page).getByRole('link', { name: /^勤怠・給与/ })).toBeVisible();
+      await expect(entry(page, 'プロフィール')).toBeVisible();
       await page.keyboard.press('Tab');
-      await expect(header(page).getByRole('link', { name: /^勤怠・給与/ })).toBeFocused();
+      await expect(entry(page, 'プロフィール')).toBeFocused();
+    });
+
+    test('幅1024px未満ではアイコンだけになり、名前は読み上げとツールチップに残る。スクロールしても動かない', async ({ page }) => {
+      await page.setViewportSize({ width: 900, height: 700 });
+      await page.goto('/expenses');
+      expect((await sidebar(page).boundingBox())!.width).toBe(56);
+      await expect(entry(page, '経費')).toBeVisible();
+      await expect(entry(page, 'カレンダー')).toHaveAttribute('title', 'カレンダー');
+      await expect(sidebar(page).getByText('カレンダー', { exact: true })).toBeHidden();
+      await page.setViewportSize({ width: 1280, height: 700 });
+      expect((await sidebar(page).boundingBox())!.width).toBe(216);
+      await expect(sidebar(page).getByText('カレンダー', { exact: true })).toBeVisible();
+      await page.evaluate(() => window.scrollTo(0, 400));
+      expect((await sidebar(page).boundingBox())!.y).toBe(0);
     });
   });
 });

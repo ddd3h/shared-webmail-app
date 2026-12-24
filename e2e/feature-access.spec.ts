@@ -160,15 +160,14 @@ test.describe('「メールのみ」の画面', () => {
 
   test('メニューから予定表・申請・組織が消え、URL を直接開くと /no-access になる', async ({ page }) => {
     await page.goto('/threads');
-    const header = page.locator('header');
-    await expect(header.getByRole('link', { name: 'メール' })).toBeVisible();
-    await expect(header.getByRole('link', { name: '連絡帳' })).toBeVisible();
+    const menu = page.getByTestId('sidebar');
+    await expect(menu.getByRole('link', { name: 'メール' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: '連絡帳' })).toBeVisible();
     // 機能セットの読み込み後、カレンダーと2つのグループは出ない
-    await expect(header.getByRole('link', { name: 'カレンダー' })).toHaveCount(0);
-    await expect(header.getByRole('button', { name: '申請・給与' })).toHaveCount(0);
-    await expect(header.getByRole('button', { name: '組織・人事' })).toHaveCount(0);
-    // アカウントメニューに 管理 は無い（一般ユーザー）
-    await header.getByRole('button', { name: 'アカウントメニュー' }).click();
+    await expect(menu.getByRole('link', { name: 'カレンダー' })).toHaveCount(0);
+    await expect(menu.getByRole('group', { name: '申請・給与' })).toHaveCount(0);
+    await expect(menu.getByRole('group', { name: '組織・人事' })).toHaveCount(0);
+    // 管理 は無い（一般ユーザー）
     await expect(page.getByRole('link', { name: /^管理/ })).toHaveCount(0);
 
     // 直接開いても中身は見られず、案内の画面に着く
@@ -247,10 +246,10 @@ test.describe('管理画面の機能セット', () => {
 
   test('「すべて」の管理者は今までどおり全てのメニュー・画面を使える', async ({ page }) => {
     await page.goto('/threads');
-    const header = page.locator('header');
-    await expect(header.getByRole('link', { name: 'カレンダー' })).toBeVisible();
-    await expect(header.getByRole('button', { name: '申請・給与' })).toBeVisible();
-    await expect(header.getByRole('button', { name: '組織・人事' })).toBeVisible();
+    const menu = page.getByTestId('sidebar');
+    await expect(menu.getByRole('link', { name: 'カレンダー' })).toBeVisible();
+    await expect(menu.getByRole('group', { name: '申請・給与' })).toBeVisible();
+    await expect(menu.getByRole('group', { name: '組織・人事' })).toBeVisible();
     await page.goto('/expenses');
     await expect(page).toHaveURL(/\/expenses$/);
     await expect(page.getByRole('heading', { name: '経費申請' })).toBeVisible();

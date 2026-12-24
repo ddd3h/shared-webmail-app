@@ -60,7 +60,7 @@ test.describe('開いたままの画面で、セッションが終わる', () =>
   test('メニューのリンクを押して、アプリの中を移動しても（画面は読み直さない移動でも）、ログイン画面に移る', async ({ browser }) => {
     const { ctx, page } = await signedIn(browser);
     await endSession(USERS.sato.id);
-    await page.locator('header').getByRole('link', { name: 'ToDo', exact: true }).click();
+    await page.getByTestId('sidebar').getByRole('link', { name: 'ToDo', exact: true }).click();
     await expect(page).toHaveURL(/\/login/, { timeout: 10_000 });
     expect(new URL(page.url()).searchParams.get('from')).toBe('/todos');
     await expect(page.getByTestId('session-expired')).toBeVisible(); // it says why

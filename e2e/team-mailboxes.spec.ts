@@ -85,46 +85,52 @@ test.describe('表示するメールボックス（API）', () => {
   });
 });
 
-const chips = (page: Page) => page.getByTestId('team-mailbox-chips');
+// 共有メール: the button that says which mailbox the list shows, and the entries of its menu
+const boxMenu = (page: Page) => page.getByTestId('team-mailbox-menu');
+const entry = (page: Page, name: string | RegExp) => page.getByTestId('mail-list').getByRole('button', { name });
+const pick = async (page: Page, name: string | RegExp) => { await boxMenu(page).click(); await entry(page, name).last().click(); };
 const subject = (page: Page, text: string) => page.getByText(text).locator('visible=true').first();
 
 test.describe('画面', () => {
   test.use({ storageState: AUTH.sato });
 
-  test('共有メールに、メールボックスのチップが出る。選ぶとそのメールボックスだけになり、「すべて」で戻る', async ({ page }) => {
+  test('共有メールに、メールボックスを選ぶメニューが出る。選ぶとそのメールボックスだけになり、「すべて」で戻る', async ({ page }) => {
     await page.goto('/threads');
     await page.getByRole('button', { name: /共有メール/ }).click();
-    await expect(chips(page)).toBeVisible();
-    for (const name of Object.values(BOX_NAMES)) await expect(chips(page).getByRole('button', { name })).toBeVisible();
-    await expect(chips(page).getByRole('button', { name: /^すべて/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(boxMenu(page)).toHaveText('すべてのメールボックス');
     await expect(subject(page, SUBJECT[SUPPORT])).toBeVisible();
     await expect(subject(page, SUBJECT[GENERAL])).toBeVisible();
-    await chips(page).getByRole('button', { name: /サポート共有/ }).click();
+    await boxMenu(page).click();
+    for (const name of Object.values(BOX_NAMES)) await expect(entry(page, new RegExp(name)).last()).toBeVisible();
+    await entry(page, /サポート共有/).last().click();
+    await expect(boxMenu(page)).toHaveText('サポート共有');
     await expect(subject(page, SUBJECT[SUPPORT])).toBeVisible();
     await expect(page.getByText(SUBJECT[GENERAL])).toHaveCount(0);
     await expect(page.getByText(SUBJECT[MAILBOX_ID])).toHaveCount(0);
-    await chips(page).getByRole('button', { name: /^すべて/ }).click();
+    await pick(page, /^すべてのメールボックス/);
+    await expect(boxMenu(page)).toHaveText('すべてのメールボックス');
     await expect(subject(page, SUBJECT[GENERAL])).toBeVisible();
   });
 
-  test('「表示を選ぶ」でメールボックスを外すと、チップも一覧も未読の数も変わり、開き直しても続く。全部は外せない', async ({ page }) => {
+  test('「表示を選ぶ」でメールボックスを外すと、メニューも一覧も未読の数も変わり、開き直しても続く。全部は外せない', async ({ page }) => {
     await page.goto('/threads');
     await page.getByRole('button', { name: /共有メール/ }).click();
-    await chips(page).getByRole('button', { name: '表示を選ぶ' }).click();
+    await pick(page, '表示を選ぶ');
     const dialog = page.getByRole('dialog', { name: '共有メールに表示するメールボックス' });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel(/総務共有/).uncheck();
     await dialog.getByRole('button', { name: '保存' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(chips(page).getByRole('button', { name: /総務共有/ })).toHaveCount(0);
     await expect(page.getByText(SUBJECT[GENERAL])).toHaveCount(0);
     await expect(subject(page, SUBJECT[SUPPORT])).toBeVisible();
-    await expect(page.getByRole('button', { name: /共有メール/ }).locator('span.rounded-full')).toHaveText('2');
+    await expect(page.getByTestId('unread-team')).toHaveText('2');
     await page.reload();
     await page.getByRole('button', { name: /共有メール/ }).click();
-    await expect(chips(page).getByRole('button', { name: /総務共有/ })).toHaveCount(0);
+    await boxMenu(page).click();
+    await expect(entry(page, /サポート共有/).last()).toBeVisible();
+    await expect(entry(page, /総務共有/)).toHaveCount(0);
     // not all of them
-    await chips(page).getByRole('button', { name: '表示を選ぶ' }).click();
+    await entry(page, '表示を選ぶ').click();
     const d2 = page.getByRole('dialog', { name: '共有メールに表示するメールボックス' });
     await d2.getByLabel(/営業チーム共有/).uncheck();
     await d2.getByLabel(/サポート共有/).uncheck();
@@ -135,18 +141,19 @@ test.describe('画面', () => {
     await d2.getByLabel(/総務共有/).check();     // put one back and it saves
     await d2.getByRole('button', { name: '保存' }).click();
     await expect(d2).toHaveCount(0);
-    await expect(chips(page).getByRole('button', { name: /総務共有/ })).toBeVisible();
-    await expect(chips(page).getByRole('button', { name: /営業チーム共有/ })).toHaveCount(0);
+    await boxMenu(page).click();
+    await expect(entry(page, /総務共有/).last()).toBeVisible();
+    await expect(entry(page, /営業チーム共有/)).toHaveCount(0);
   });
 
-  test('共有メールボックスが1つしか見られない人には、チップは出ない', async ({ browser }) => {
+  test('共有メールボックスが1つしか見られない人には、メニューは出ない', async ({ browser }) => {
     await db.mailbox_permissions.deleteMany({ where: { mailbox_id: GENERAL, user_id: USERS.tanaka.id } });   // tanaka: 営業だけ
     const ctx = await browser.newContext({ storageState: AUTH.tanaka, locale: 'ja-JP' });
     const page = await ctx.newPage();
     await page.goto('/threads');
     await page.getByRole('button', { name: /共有メール/ }).click();
     await expect(subject(page, SUBJECT[MAILBOX_ID])).toBeVisible();
-    await expect(chips(page)).toHaveCount(0);
+    await expect(boxMenu(page)).toHaveCount(0);
     await ctx.close();
   });
 
@@ -158,6 +165,6 @@ test.describe('画面', () => {
     await page.getByPlaceholder(/検索/).first().fill('総務の備品');
     await page.keyboard.press('Enter');
     await expect(subject(page, SUBJECT[GENERAL])).toBeVisible();
-    await expect(chips(page)).toHaveCount(0);
+    await expect(boxMenu(page)).toHaveCount(0);
   });
 });

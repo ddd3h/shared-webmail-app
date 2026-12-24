@@ -129,9 +129,11 @@ test('表示の切り替えと段の開閉は、読み込み直しても残る',
 
 test('送信済み・迷惑メールのタブでは切り替えが出ず、いつもの一覧になる', async ({ page }) => {
   await openImportanceView(page);
+  await page.getByRole('button', { name: 'その他', exact: true }).click(); // the tabs that are used less, in a menu
   await page.getByRole('button', { name: '送信済み', exact: true }).click();
   await expect(page.getByTestId('view-importance')).toHaveCount(0);
   await expect(page.getByTestId('importance-panels')).toHaveCount(0);
+  await page.getByRole('button', { name: '送信済み', exact: true }).click(); // the menu now carries the name of what is shown
   await page.getByRole('button', { name: '迷惑メール', exact: true }).click();
   await expect(page.getByTestId('view-importance')).toHaveCount(0);
   await page.getByRole('button', { name: 'すべて', exact: true }).click();

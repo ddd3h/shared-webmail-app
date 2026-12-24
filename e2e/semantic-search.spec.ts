@@ -31,8 +31,8 @@ test.afterAll(async () => { await db.messages.deleteMany({}); await db.threads.d
 const row = (page: import('@playwright/test').Page, text: string) => page.getByText(text).locator('visible=true').first();
 async function search(page: import('@playwright/test').Page, q: string) {
   await page.goto('/threads');
-  await page.getByPlaceholder(/検索…/).fill(q);
-  await page.getByPlaceholder(/検索…/).press('Enter');
+  await page.getByPlaceholder(/で検索/).fill(q);
+  await page.getByPlaceholder(/で検索/).press('Enter');
 }
 
 test.describe('意味検索のしくみ', () => {

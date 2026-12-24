@@ -767,9 +767,8 @@ test.describe('画面', () => {
 
     test('メニューの「管理」から開き、管理のタブの「セキュリティ」に着く（メニューに別の「セキュリティ」はない）', async ({ page }) => {
       await page.goto('/threads');
-      await page.locator('header').getByRole('button', { name: 'アカウントメニュー' }).click();
-      await expect(page.locator('header').getByRole('link', { name: /^セキュリティ/ })).toHaveCount(0);
-      await page.locator('header').getByRole('link', { name: /^管理/ }).click();
+      await expect(page.getByTestId('sidebar').getByRole('link', { name: /^セキュリティ/ })).toHaveCount(0);
+      await page.getByTestId('sidebar').getByRole('link', { name: /^管理/ }).click();
       await expect(page).toHaveURL(/\/admin\/settings/);
       await page.getByRole('navigation', { name: '管理メニュー' }).getByRole('link', { name: 'セキュリティ' }).click();
       await expect(page).toHaveURL(/\/admin\/security/);
@@ -781,8 +780,7 @@ test.describe('画面', () => {
     test('セキュリティ管理画面には入れず、メニューにも出ない', async ({ page }) => {
       await page.goto('/admin/security');
       await expect(page).not.toHaveURL(/\/admin\/security/);
-      await page.locator('header').getByRole('button', { name: 'アカウントメニュー' }).click();
-      await expect(page.locator('header').getByRole('link', { name: /^セキュリティ/ })).toHaveCount(0);
+      await expect(page.getByTestId('sidebar').getByRole('link', { name: /^セキュリティ/ })).toHaveCount(0);
     });
   });
 });

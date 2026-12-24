@@ -68,8 +68,23 @@ test('タブを切り替えても、個人メール/共有メールの位置と�
   expect(await segmentRect(page)).toEqual(before);
 });
 
-test('スクロールした状態からタブを切り替えても、セグメントはその場で上に動かない', async ({ page }) => {
+test('一覧と本文が横に並ぶ幅: 一覧だけがスクロールし、タブを切り替えると先頭に戻る。上のタブは動かない', async ({ page }) => {
   await openTeamAll(page);
+  const before = await segmentRect(page);
+  const scroller = page.getByTestId('mail-list').locator('> div').last();
+  await scroller.evaluate(el => el.scrollTo(0, 400));
+  expect(await scroller.evaluate(el => el.scrollTop)).toBe(400);
+  expect(await segmentRect(page)).toEqual(before);
+  await page.getByRole('button', { name: '未読', exact: true }).click();
+  await expect(page.getByText('タブ幅の確認 未読').filter({ visible: true }).first()).toBeVisible();
+  expect(await scroller.evaluate(el => el.scrollTop)).toBe(0);
+  expect(await segmentRect(page)).toEqual(before);
+});
+
+test('一覧だけの幅: スクロールした状態からタブを切り替えても、セグメントはその場で上に動かない', async ({ page }) => {
+  await openTeamAll(page);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  const top = (await segmentRect(page))!.y;
   await page.evaluate(() => window.scrollTo(0, 120));
   expect(await page.evaluate(() => window.scrollY)).toBe(120);
 
@@ -80,7 +95,7 @@ test('スクロールした状態からタブを切り替えても、セグメ�
     const rect = button?.parentElement?.getBoundingClientRect();
     return { scrollY: window.scrollY, y: rect ? Math.round(rect.y) : null };
   });
-  expect(rightAfterClick).toEqual({ scrollY: 0, y: 201 });
+  expect(rightAfterClick).toEqual({ scrollY: 0, y: top });
 
   await expect(page.getByText('タブ幅の確認 未読').filter({ visible: true }).first()).toBeVisible();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);

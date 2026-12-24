@@ -437,7 +437,7 @@ test.describe('画面', () => {
     await expect(page).toHaveURL(/\/threads/);
 
     // log out and in again: now the code is asked for
-    await page.locator('header').getByRole('button', { name: 'アカウントメニュー' }).click();
+    await page.getByTestId('sidebar').getByRole('button', { name: 'アカウントメニュー' }).click();
     await page.getByRole('button', { name: 'ログアウト' }).click();
     await expect(page).toHaveURL(/\/login/);
     await page.fill('#email', acct.email);

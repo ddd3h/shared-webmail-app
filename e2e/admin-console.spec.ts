@@ -118,8 +118,7 @@ test.describe('管理画面の画面', () => {
       await expect(bar.getByRole('link', { name: label })).toHaveAttribute('aria-current', 'page');
     }
     // the 管理 entry of the account menu stays lit on every one of these screens
-    await page.locator('header').getByRole('button', { name: 'アカウントメニュー' }).click();
-    await expect(page.locator('header').getByRole('link', { name: /^管理/ })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('sidebar').getByRole('link', { name: /^管理/ })).toHaveAttribute('aria-current', 'page');
   });
 
   test('ユーザー画面は、ユーザーの一覧だけを読み込む（設定やメールアカウントは読まない）', async ({ page }) => {

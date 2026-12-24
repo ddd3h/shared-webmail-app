@@ -5,7 +5,7 @@ import { buildOrg, putMemberships, type OrgIds } from './helpers/org';
 import { makeClaim, makeTrip } from './helpers/factories';
 import { mm } from './helpers/mattermost-mock';
 import { clearNotifications, resetOrg, setWorkerType } from './helpers/seed';
-import { addDays, openWorkMenu, today } from './helpers/ui';
+import { addDays, today } from './helpers/ui';
 
 test.describe.configure({ mode: 'serial' });
 test.afterAll(async () => { await resetOrg(); await setWorkerType(USERS.yamada.id, 'executive'); }); // leave no organisation behind for the other specs
@@ -308,8 +308,7 @@ test.describe('画面', () => {
       await expect(sales).toContainText('田中');
       await expect(page.getByRole('button', { name: '役職と権限' })).toHaveCount(0);
       await page.goto('/threads');
-      await openWorkMenu(page);
-      await expect(page.locator('header').getByRole('link', { name: /^チームの承認/ })).toHaveCount(0);
+      await expect(page.getByTestId('sidebar').getByRole('link', { name: /^チームの承認/ })).toHaveCount(0);
     });
   });
 
@@ -319,8 +318,7 @@ test.describe('画面', () => {
       await buildOrg(as);
       const c = await makeClaim({ role: 'tanaka', status: 'pending', title: '画面で承認する経費', amount: 3300 });
       await page.goto('/threads');
-      await openWorkMenu(page);
-      await page.locator('header').getByRole('link', { name: /^チームの承認/ }).click();
+      await page.getByTestId('sidebar').getByRole('link', { name: /^チームの承認/ }).click();
       await expect(page).toHaveURL(/\/approvals/);
       await expect(page.getByText('画面で承認する経費')).toBeVisible();
       await page.getByRole('button', { name: '承認', exact: true }).click();

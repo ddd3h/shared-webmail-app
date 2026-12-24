@@ -35,15 +35,8 @@ export const hasHorizontalOverflow = (page: Page) =>
 export const field = (scope: Page | import('@playwright/test').Locator, labelText: string | RegExp) =>
   scope.locator('label', { hasText: labelText }).first().locator('xpath=following-sibling::*[self::input or self::select or self::textarea][1]');
 
-// ---- desktop top bar ----
-// Work/money pages live under 「申請・給与」, personal pages and logout under the account menu; both are closed until clicked.
-export const topBar = (page: Page) => page.locator('header nav').first();
-export async function openWorkMenu(page: Page) {
-  await page.locator('header').getByRole('button', { name: /申請・給与/ }).click();
-}
+// ---- the menu of wide screens: a column on the left with every entry in view. Only profile and logout are behind the person's own name. ----
+export const sidebar = (page: Page) => page.getByTestId('sidebar');
 export async function openAccountMenu(page: Page) {
-  await page.locator('header').getByRole('button', { name: 'アカウントメニュー' }).click();
-}
-export async function openOrgMenu(page: Page) {
-  await page.locator('header').getByRole('button', { name: /組織・人事/ }).click();
+  await sidebar(page).getByRole('button', { name: 'アカウントメニュー' }).click();
 }
