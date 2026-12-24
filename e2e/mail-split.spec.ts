@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { AUTH, MAILBOX_ID } from './helpers/constants';
+import { AUTH, MAILBOX_ID, USERS } from './helpers/constants';
 import { db } from './helpers/db';
 
-// From 1200px on the mail list and the open mail are side by side. The list must stay as it is while mail after mail is opened.
+// With no mail open the list has the whole window. From 1200px on an open mail stands beside it; the list must stay as it is while mail after mail is opened.
 test.describe.configure({ mode: 'serial' });
 test.use({ storageState: AUTH.sato });
 
@@ -25,6 +25,8 @@ const list = (page: Page) => page.getByTestId('mail-list');
 const row = (page: Page, i: number) => list(page).getByTestId('thread-row').filter({ hasText: subjectOf(i) });
 const body = (page: Page, i: number) => page.getByText(`本文その${i}`, { exact: true }).filter({ visible: true });
 const scroller = (page: Page) => list(page).locator('> div').last();
+const widthOf = async (page: Page) => Math.round((await list(page).boundingBox())!.width);
+const yOf = async (page: Page, i: number) => Math.round((await row(page, i).boundingBox())!.y);
 
 async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: 800 });
@@ -34,7 +36,6 @@ async function open(page: Page, width: number) {
 
 test('一覧から開くと、一覧を残したまま右に本文が出る。続けて別のメールを開いても、一覧の並びとスクロール位置は変わらない', async ({ page }) => {
   await open(page, 1440);
-  await expect(page.getByText('メールを選ぶと、ここに本文が出ます')).toBeVisible();
   await scroller(page).evaluate(el => el.scrollTo(0, 500));
   await row(page, 12).click();
   await expect(page).toHaveURL(/\/threads\/[^/]+$/);
@@ -44,16 +45,57 @@ test('一覧から開くと、一覧を残したまま右に本文が出る。�
   await expect(row(page, 12)).not.toHaveAttribute('data-unread', 'true');
   await expect(row(page, 12).getByRole('link')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByTestId('unread-team')).toHaveText(String(N - 1));
+  const scrolled = await scroller(page).evaluate(el => el.scrollTop);
   await row(page, 13).click();
   await expect(body(page, 13)).toBeVisible();
   await expect(body(page, 12)).toHaveCount(0);
   await expect(row(page, 12)).toBeVisible();
-  expect(await scroller(page).evaluate(el => el.scrollTop)).toBe(500);
+  expect(await scroller(page).evaluate(el => el.scrollTop)).toBe(scrolled);
   // another tab and back: now only what is still unread
   await list(page).getByRole('button', { name: 'すべて', exact: true }).click();
   await list(page).getByRole('button', { name: '未読', exact: true }).click();
   await expect(row(page, 0)).toBeVisible();
   await expect(row(page, 12)).toHaveCount(0);
+});
+
+test('メールを開いていないときは、一覧が画面いっぱいに出る。開くと縮み、「閉じる」で戻る。見ていた行の位置は動かない', async ({ page }) => {
+  await open(page, 1440);
+  const full = await widthOf(page);
+  expect(full).toBeGreaterThan(1200); // everything beside the menu (216px)
+  await list(page).getByRole('button', { name: 'すべて', exact: true }).click();
+  await expect(row(page, 20)).toBeVisible();
+  await scroller(page).evaluate(el => el.scrollTo(0, 400));
+  const before = await yOf(page, 14);
+  await row(page, 14).click();
+  await expect(body(page, 14)).toBeVisible();
+  expect(await widthOf(page)).toBe(384);
+  expect(Math.abs((await yOf(page, 14)) - before)).toBeLessThanOrEqual(1);
+  const open14 = await yOf(page, 14);
+  await page.getByRole('link', { name: 'メールを閉じる' }).click();
+  await expect(page).toHaveURL(/\/threads$/);
+  await expect(body(page, 14)).toHaveCount(0);
+  await expect.poll(() => widthOf(page)).toBe(full);
+  expect(Math.abs((await yOf(page, 14)) - open14)).toBeLessThan(120); // the first row in view is the one that stays exactly
+});
+
+test('担当者は、プロフィール画像で出る。画像がない人は頭文字。広い一覧では名前も出る', async ({ page }) => {
+  const asked: string[] = [];
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+  await page.route('**/api/users/*/avatar', r => { asked.push(new URL(r.request().url()).pathname); return r.fulfill({ contentType: 'image/png', body: png }); });
+  const linked = (await db.users.findUniqueOrThrow({ where: { id: USERS.sato.id } })).mattermost_user_id;
+  await db.users.update({ where: { id: USERS.sato.id }, data: { mattermost_user_id: 'mm-split-sato' } });
+  try {
+    await db.threads.updateMany({ where: { subject: subjectOf(0) }, data: { assigned_user_id: USERS.sato.id } });
+    await db.threads.updateMany({ where: { subject: subjectOf(1) }, data: { assigned_user_id: USERS.keiri.id } });
+    await open(page, 1440);
+    const who = (i: number, label: string) => row(page, i).getByRole('img', { name: label });
+    await expect(who(0, `担当: ${USERS.sato.name}`).locator('img')).toHaveAttribute('src', `/api/users/${USERS.sato.id}/avatar`);
+    await expect(who(0, `担当: ${USERS.sato.name}`)).toContainText(USERS.sato.name);
+    await expect(who(1, `担当: ${USERS.keiri.name}`)).toContainText(USERS.keiri.name);
+    await expect(who(1, `担当: ${USERS.keiri.name}`).locator('img')).toHaveCount(0);
+    await expect(who(2, '未担当')).toBeVisible();
+    expect(new Set(asked)).toEqual(new Set([`/api/users/${USERS.sato.id}/avatar`])); // nobody without a picture is asked for
+  } finally { await db.users.update({ where: { id: USERS.sato.id }, data: { mattermost_user_id: linked } }); }
 });
 
 test('一覧には、PCでもスマホでも差出人のアイコンが1つ出る（ロゴがなければ頭文字）', async ({ page }) => {
@@ -107,7 +149,6 @@ test('リンクから直接開くと、そのメールのある一覧（共有�
 
 test('幅1200px未満では、一覧と本文は別の画面。戻ると一覧の元の位置に戻る', async ({ page }) => {
   await open(page, 1199);
-  await expect(page.getByText('メールを選ぶと、ここに本文が出ます')).toBeHidden();
   await list(page).getByRole('button', { name: 'すべて', exact: true }).click();
   await expect(row(page, 20)).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, 600));
@@ -118,8 +159,6 @@ test('幅1200px未満では、一覧と本文は別の画面。戻ると一覧�
   await expect(list(page)).toBeVisible();
   await expect(body(page, 14)).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600);
-  await page.setViewportSize({ width: 1200, height: 800 });
-  await expect(page.getByText('メールを選ぶと、ここに本文が出ます')).toBeVisible();
 });
 
 test('キーボードだけで開ける: 件名はリンクで、Enter で本文が出る', async ({ page }) => {
