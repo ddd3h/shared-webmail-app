@@ -32,6 +32,7 @@ AIエージェントやスクリプトに、本人の代わりに許可した種
 - トークンに許可されていないスコープのAPIを呼ぶと **403 `scope_not_allowed`** になります。存在しないスコープ（例: `/api/token/evaluations`）も同じ 403 です。
 - 画面用のAPI（`/api/expenses`、`/api/trips`、`/api/approvals` など）はトークンでは呼べません（Bearer を付けてもセッション一致しないため 401）。逆に `/api/token/…` は Cookie では呼べません（Cookie を付けても無視し、ルートには渡しません）。
 - スコープの一覧は `src/lib/api-token-scopes.ts` に1か所でまとめています。画面・サーバー・APIドキュメントはここを参照します。
+- **アカウントの機能セット**（[38_feature_access.md](./38_feature_access.md)）で「経費・出張」がオフのときは、`expenses` / `trips` スコープのトークンは発行・変更できず（403 `feature_disabled`）、発行済みのトークンも呼ぶと 403 `feature_disabled` になります。プロフィールのAPIトークン画面でも、そのスコープは選べません。
 
 ## APIドキュメントの画面
 

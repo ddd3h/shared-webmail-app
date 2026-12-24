@@ -1,5 +1,8 @@
 // Everything the menus show, in one place. Desktop and mobile build their menus from these lists.
-export type NavItem = { href: string; label: string; hint?: string; icon: string };
+// feature = the feature set(s) that make the entry usable (any one of them is enough). No feature = always shown.
+import type { FeatureId } from '@/lib/features';
+
+export type NavItem = { href: string; label: string; hint?: string; icon: string; feature?: FeatureId | FeatureId[] };
 
 // SVG path data (24x24, stroke icons)
 const ICON = {
@@ -26,15 +29,15 @@ const ICON = {
 export type IconName = keyof typeof ICON;
 export const iconPath = (name: IconName) => ICON[name];
 
-const item = (href: string, label: string, icon: IconName, hint?: string): NavItem => ({ href, label, icon: ICON[icon], hint });
+const item = (href: string, label: string, icon: IconName, hint?: string, feature?: FeatureId | FeatureId[]): NavItem => ({ href, label, icon: ICON[icon], hint, feature });
 
 // On a phone ToDo lives in the menu sheet (the bottom bar keeps only mail, calendar and contacts)
-export const TODO_ITEM = item('/todos', 'ToDo', 'todo');
+export const TODO_ITEM = item('/todos', 'ToDo', 'todo', undefined, 'calendar');
 
-// Always visible in the top bar
+// Always visible in the top bar (メールと連絡帳は常に。カレンダーは機能セットしだい)
 export const MAIN_ITEMS: NavItem[] = [
   item('/threads', 'メール', 'mail'),
-  item('/calendar', 'カレンダー', 'calendar'),
+  item('/calendar', 'カレンダー', 'calendar', undefined, 'calendar'),
   TODO_ITEM,
   item('/contacts', '連絡帳', 'people'),
 ];
@@ -43,13 +46,13 @@ export const NOTIFICATIONS_ITEM = item('/notifications', '通知', 'bell');
 
 // 「申請・給与」: everything about work and money
 export const WORK_ITEMS: NavItem[] = [
-  item('/work', '勤怠・給与', 'doc', '打刻・報告・給与明細・受取口座'),
-  item('/expenses', '経費', 'wallet', '立替の申請と返金'),
-  item('/trips', '出張', 'plane', '出張申請と日当の計算'),
-  item('/payments', '振込申請', 'bank', '取引先への支払いの申請'),
+  item('/work', '勤怠・給与', 'doc', '打刻・報告・給与明細・受取口座', 'work'),
+  item('/expenses', '経費', 'wallet', '立替の申請と返金', 'expenses'),
+  item('/trips', '出張', 'plane', '出張申請と日当の計算', 'expenses'),
+  item('/payments', '振込申請', 'bank', '取引先への支払いの申請', 'payments'),
 ];
-export const TRANSFERS_ITEM = item('/transfers', '振込データ', 'download', '全銀ファイルの作成（経理）');
-export const AUTOFLOW_ITEM = item('/autoflow', 'オートフロー', 'clock', '報告書・経費・振込日の自動通知（経理）');
+export const TRANSFERS_ITEM = item('/transfers', '振込データ', 'download', '全銀ファイルの作成（経理）', 'finance');
+export const AUTOFLOW_ITEM = item('/autoflow', 'オートフロー', 'clock', '報告書・経費・振込日の自動通知（経理）', 'finance');
 
 // Personal items; they live in the account menu
 export const ACCOUNT_ITEMS: NavItem[] = [
@@ -60,11 +63,18 @@ export const ADMIN_ITEM = item('/admin/settings', '管理', 'gear', 'ユーザ�
 
 // 「組織・人事」: the organisation chart and evaluations (everybody has at least their own evaluation)
 export const ORG_ITEMS: NavItem[] = [
-  item('/org', '組織', 'org', '部署・メンバー・役職'),
-  item('/evaluations', '人事評価', 'star', '自己評価・メンバーの評価・結果'),
+  item('/org', '組織', 'org', '部署・メンバー・役職', 'org'),
+  item('/evaluations', '人事評価', 'star', '自己評価・メンバーの評価・結果', 'org'),
 ];
 // Only for people who can decide on their team's requests
-export const APPROVALS_ITEM = item('/approvals', 'チームの承認', 'check', 'メンバーの経費・出張の承認待ち');
+export const APPROVALS_ITEM = item('/approvals', 'チームの承認', 'check', 'メンバーの経費・出張の承認待ち', 'expenses');
+
+/** Whether the account's feature set shows this entry (entries without a feature are always shown). */
+export function showsItem(item: NavItem, features: readonly FeatureId[]): boolean {
+  if (!item.feature) return true;
+  const need = Array.isArray(item.feature) ? item.feature : [item.feature];
+  return need.some(f => features.includes(f));
+}
 
 
 export const WORK_GROUP_LABEL = '申請・給与';

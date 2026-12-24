@@ -116,6 +116,7 @@ export const API_DOC_ERRORS: DocError[] = [
   { status: 401, error: 'unauthorized', meaning: 'Authorization: Bearer がない、または形が違う' },
   { status: 401, error: 'invalid_token', meaning: '知らない・取り消し済み・持ち主がロックされている。期限切れなら reason: "expired" が付く' },
   { status: 403, error: 'scope_not_allowed', meaning: 'そのトークンに許可されていないアクセス（スコープ）のAPIを呼んだ' },
+  { status: 403, error: 'feature_disabled', meaning: 'アカウントの機能セットで、そのスコープの機能（経費・出張）がオフになっている。feature に機能IDが付く（docs/38）' },
   { status: 403, error: 'ip_not_allowed', meaning: 'トークンに決めた接続元と違う' },
   { status: 403, error: 'access_denied', meaning: '接続元のアドレスがブロックされている' },
   { status: 403, error: 'ip_unknown', meaning: '接続元のアドレスが分からない' },

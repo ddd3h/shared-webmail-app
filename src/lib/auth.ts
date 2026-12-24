@@ -6,6 +6,7 @@ import { clientIpFrom, sameNetwork } from '@/lib/client-ip';
 import { deviceFingerprint } from '@/lib/device';
 import { loadSecurityPolicy } from '@/lib/security-settings';
 import { recordSecurityEvent } from '@/lib/security-events';
+import { enabledFeatures, type FeatureId } from '@/lib/features';
 
 const SESSION_COOKIE = 'sid';
 const DEV_SECRET = 'dev-secret-at-least-32-chars-long!!';
@@ -88,6 +89,9 @@ export type Session = {
   resumed?: boolean;
   pwa?: boolean;
   reauthAt?: number;
+  /** 使える機能（feature_preset / feature_disabled から DB で計算）。checkLive が毎回読むので変更はすぐ効く。
+   *  Cookie だけを見る getSessionFromRequest には入らない（機能の判定は DB を見たあとの proxy で行う）。 */
+  features?: FeatureId[];
 };
 
 async function sealSession(payload: SealedPayload): Promise<string> {
@@ -132,7 +136,7 @@ export async function checkLive(payload: SealedPayload, get: (name: string) => s
   const dbSession = await prisma.sessions.findUnique({
     where: { id: payload.sessionId },
     relationLoadStrategy: 'join',
-    select: { id: true, expires_at: true, created_at: true, ip_address: true, confirmed_ips: true, last_input_at: true, reauth_at: true, user: { select: { role: true, locked_at: true } } },
+    select: { id: true, expires_at: true, created_at: true, ip_address: true, confirmed_ips: true, last_input_at: true, reauth_at: true, user: { select: { role: true, locked_at: true, feature_preset: true, feature_disabled: true } } },
   });
   if (!dbSession) return ended();
   if (dbSession.expires_at < new Date()) {
@@ -172,6 +176,7 @@ export async function checkLive(payload: SealedPayload, get: (name: string) => s
       userId: payload.userId,
       email: payload.email,
       role: dbSession.user.role,
+      features: enabledFeatures(dbSession.user),
       networkType: payload.networkType,
       expiresAt: payload.expiresAt,
       issuedAt,

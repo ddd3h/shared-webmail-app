@@ -17,6 +17,7 @@ import { judgeAuthenticated, judgeUnauthenticated, type Verdict } from '@/lib/sw
 import { checkRateLimit, isOverLimit } from '@/lib/rate-limit';
 import { isTokenPath, scopeFromPath } from '@/lib/api-token';
 import { checkApiToken, tokenFailureResponse, touchApiToken } from '@/lib/api-token-server';
+import { featureRuleFor, ruleAllows } from '@/lib/features';
 
 const PUBLIC_PATHS = ['/login', '/reset-password', '/api/auth/login', '/api/auth/mfa/', '/api/auth/logout', '/api/auth/resume', '/api/cron/', '/api/passkeys/auth-options', '/api/passkeys/auth', '/share/mattermost/'];
 const isStatic = (p: string) =>
@@ -244,6 +245,20 @@ export async function proxy(req: NextRequest) {
       }
       return NextResponse.redirect(new URL('/', req.url));
     }
+  }
+
+  // 機能セット（アカウントごとに使える画面のまとまり、docs/38）: メニューに出さないだけではURLを直接打てば入れてしまうので、
+  // ここで止める。機能は checkLive が毎回DBから読んでいるので、管理画面での変更はログインし直さなくてもすぐ効く。
+  const rule = featureRuleFor(pathname);
+  if (rule && !ruleAllows(live.session.features ?? [], rule)) {
+    const headers = { 'Cache-Control': 'no-store' };
+    if (pathname.startsWith('/api/')) {
+      return NextResponse.json({ error: 'feature_disabled', feature: rule.anyOf.length === 1 ? rule.anyOf[0] : rule.anyOf }, { status: 403, headers });
+    }
+    const url = new URL('/no-access', req.url);
+    url.searchParams.set('feature', rule.anyOf.join(','));
+    url.searchParams.set('from', pathname + req.nextUrl.search);
+    return NextResponse.redirect(url, { headers });
   }
 
   // Refresh the session cookie on every request (sliding window)

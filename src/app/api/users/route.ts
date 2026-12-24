@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { getSession, requireAuth } from '@/lib/auth';
 import { hashPassword } from '@/lib/password';
 import { passwordProblem } from '@/lib/password-policy';
+import { normalizeFeatureSettings } from '@/lib/features';
 import { z } from 'zod';
 
 export async function GET(req: NextRequest) {
@@ -21,6 +22,8 @@ export async function GET(req: NextRequest) {
       name: true,
       email: true,
       role: true,
+      feature_preset: true,
+      feature_disabled: true,
       mattermost_user_id: true,
       mattermost_link_status: true,
       created_at: true
@@ -46,6 +49,9 @@ export async function POST(req: NextRequest) {
     email: z.string().email(),
     password: z.string().min(1).max(200),
     role: z.enum(['user', 'admin']).default('user'),
+    // 使える機能のまとまり（docs/38）。省略時は「すべて」
+    feature_preset: z.string().max(20).optional(),
+    feature_disabled: z.array(z.string().max(20)).max(20).optional(),
     mattermost_user_id: z.string().nullable().optional()
   });
 
@@ -55,6 +61,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'bad_request', details: result.error.format() }, { status: 400 });
   }
   const input = result.data;
+  const features = normalizeFeatureSettings({ feature_preset: input.feature_preset, feature_disabled: input.feature_disabled });
+  if (!features) return NextResponse.json({ error: 'invalid_features' }, { status: 400 });
   const weak = passwordProblem(input.password, { email: input.email, name: input.name });
   if (weak) return NextResponse.json({ error: 'password_weak', message: weak }, { status: 400 });
 
@@ -78,6 +86,8 @@ export async function POST(req: NextRequest) {
       email: input.email,
       password_hash: hash,
       role: input.role,
+      feature_preset: features.feature_preset,
+      feature_disabled: features.feature_disabled,
       mattermost_user_id: input.mattermost_user_id || null,
       signature: defaultSignature
     }

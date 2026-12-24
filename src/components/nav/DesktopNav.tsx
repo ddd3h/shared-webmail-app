@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import Dropdown from './Dropdown';
 import Icon from './Icon';
-import { ACCOUNT_ITEMS, ADMIN_ITEM, APPROVALS_ITEM, MAIN_ITEMS, NOTIFICATIONS_ITEM, ORG_GROUP_LABEL, ORG_ITEMS, TRANSFERS_ITEM, AUTOFLOW_ITEM, WORK_GROUP_LABEL, WORK_ITEMS, isActivePath, iconPath, type NavItem } from './items';
+import { ACCOUNT_ITEMS, ADMIN_ITEM, APPROVALS_ITEM, MAIN_ITEMS, NOTIFICATIONS_ITEM, ORG_GROUP_LABEL, ORG_ITEMS, TRANSFERS_ITEM, AUTOFLOW_ITEM, WORK_GROUP_LABEL, WORK_ITEMS, isActivePath, iconPath, showsItem, type NavItem } from './items';
 import { logout, type NavUser } from './useNavUser';
 import CountBadge from './CountBadge';
 import { useNotificationCount } from '@/hooks/useNotificationCount';
@@ -47,7 +47,10 @@ function MenuLink({ item, pathname }: { item: NavItem; pathname: string }) {
 export default function DesktopNav({ user }: { user: NavUser }) {
   const pathname = usePathname();
   const unreadNotifications = useNotificationCount();
-  const workItems = [...WORK_ITEMS, ...(user.canApprove ? [APPROVALS_ITEM] : []), ...(user.isFinance ? [TRANSFERS_ITEM, AUTOFLOW_ITEM] : [])];
+  // 機能セット（docs/38）で使わないものはメニューに出さない。中身が空になったグループは丸ごと隠す。
+  const mainItems = MAIN_ITEMS.filter(i => showsItem(i, user.features));
+  const workItems = [...WORK_ITEMS, ...(user.canApprove ? [APPROVALS_ITEM] : []), ...(user.isFinance ? [TRANSFERS_ITEM, AUTOFLOW_ITEM] : [])].filter(i => showsItem(i, user.features));
+  const orgItems = ORG_ITEMS.filter(i => showsItem(i, user.features));
   const accountItems = user.isAdmin ? [...ACCOUNT_ITEMS, ADMIN_ITEM] : ACCOUNT_ITEMS;
 
   return (
@@ -60,13 +63,17 @@ export default function DesktopNav({ user }: { user: NavUser }) {
           </div>
 
           <nav className="flex items-center gap-1">
-            {MAIN_ITEMS.map(i => <TopLink key={i.href} item={i} pathname={pathname} />)}
-            <Dropdown active={workItems.some(i => isActivePath(pathname, i.href))} trigger={<>{WORK_GROUP_LABEL}<Chevron /></>}>
-              {workItems.map(i => <MenuLink key={i.href} item={i} pathname={pathname} />)}
-            </Dropdown>
-            <Dropdown active={ORG_ITEMS.some(i => isActivePath(pathname, i.href))} align="auto" trigger={<>{ORG_GROUP_LABEL}<Chevron /></>}>
-              {ORG_ITEMS.map(i => <MenuLink key={i.href} item={i} pathname={pathname} />)}
-            </Dropdown>
+            {mainItems.map(i => <TopLink key={i.href} item={i} pathname={pathname} />)}
+            {workItems.length > 0 && (
+              <Dropdown active={workItems.some(i => isActivePath(pathname, i.href))} trigger={<>{WORK_GROUP_LABEL}<Chevron /></>}>
+                {workItems.map(i => <MenuLink key={i.href} item={i} pathname={pathname} />)}
+              </Dropdown>
+            )}
+            {orgItems.length > 0 && (
+              <Dropdown active={orgItems.some(i => isActivePath(pathname, i.href))} align="auto" trigger={<>{ORG_GROUP_LABEL}<Chevron /></>}>
+                {orgItems.map(i => <MenuLink key={i.href} item={i} pathname={pathname} />)}
+              </Dropdown>
+            )}
           </nav>
 
           <div className="flex-1" />

@@ -8,6 +8,7 @@ import { revokeUserSessions } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 import { forgetAvatar } from '@/lib/avatar';
 import { deleteStoredFiles } from '@/lib/attachment-storage';
+import { normalizeFeatureSettings, type FeatureSettings } from '@/lib/features';
 import { z } from 'zod';
 
 // PUT /api/users/[id] - edit user (admin only)
@@ -24,6 +25,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     name: z.string().min(1).optional(),
     email: z.string().email().optional(),
     role: z.enum(['user', 'admin']).optional(),
+    // 使える機能のまとまり（docs/38）
+    feature_preset: z.string().max(20).optional(),
+    feature_disabled: z.array(z.string().max(20)).max(20).optional(),
     password: z.string().min(1).max(200).optional(),
     mattermost_user_id: z.string().nullable().optional(),
   });
@@ -46,6 +50,18 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     data.email = input.email;
   }
   if (input.role) data.role = input.role;
+  if (input.feature_preset !== undefined || input.feature_disabled !== undefined) {
+    // 片方だけ送られたときは、いまの値と組み合わせて保存する
+    const current = await prisma.users.findUnique({ where: { id }, select: { feature_preset: true, feature_disabled: true } });
+    if (!current) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+    const next: FeatureSettings | null = normalizeFeatureSettings({
+      feature_preset: input.feature_preset ?? current.feature_preset,
+      feature_disabled: input.feature_disabled ?? current.feature_disabled,
+    });
+    if (!next) return NextResponse.json({ error: 'invalid_features' }, { status: 400 });
+    data.feature_preset = next.feature_preset;
+    data.feature_disabled = next.feature_disabled;
+  }
   if (input.password) {
     const target = await prisma.users.findUnique({ where: { id }, select: { email: true, name: true } });
     const weak = passwordProblem(input.password, { email: input.email ?? target?.email, name: input.name ?? target?.name });

@@ -4,12 +4,13 @@ import { prisma } from '@/lib/db';
 import { getClientIp } from '@/lib/rate-limit';
 import { getActor, type Actor } from '@/lib/work-auth';
 import type { ApiTokenScope } from '@/lib/api-token-scopes';
+import { canUseFeature, featureForTokenScope, type FeatureId } from '@/lib/features';
 import {
   MAX_TOKENS_PER_USER, PURGE_AFTER_MS, type TokenVia, generateToken, hashToken, ipAllowed, isExpired, parseBearer,
   shouldTouch, tokenExpiresAt, tokenStatus,
 } from '@/lib/api-token';
 
-export type TokenFailure = { status: 401 | 403; error: 'unauthorized' | 'invalid_token' | 'scope_not_allowed' | 'ip_not_allowed'; reason?: 'expired' };
+export type TokenFailure = { status: 401 | 403; error: 'unauthorized' | 'invalid_token' | 'scope_not_allowed' | 'ip_not_allowed' | 'feature_disabled'; reason?: 'expired'; feature?: FeatureId };
 export type TokenCaller = { tokenId: string; userId: string; lastUsedAt: Date | null };
 export type TokenCheck = ({ ok: true } & TokenCaller) | ({ ok: false } & TokenFailure);
 
@@ -19,11 +20,14 @@ export async function checkApiToken(authorization: string | null, requiredScope:
   if (!token) return { ok: false, status: 401, error: 'unauthorized' };
   const row = await prisma.api_tokens.findUnique({
     where: { token_hash: hashToken(token) },
-    select: { id: true, user_id: true, scopes: true, allowed_ips: true, created_at: true, last_used_at: true, revoked_at: true, user: { select: { locked_at: true } } },
+    select: { id: true, user_id: true, scopes: true, allowed_ips: true, created_at: true, last_used_at: true, revoked_at: true, user: { select: { locked_at: true, feature_preset: true, feature_disabled: true } } },
   });
   if (!row || row.revoked_at || row.user.locked_at) return { ok: false, status: 401, error: 'invalid_token' };
   if (isExpired(row, now)) return { ok: false, status: 401, error: 'invalid_token', reason: 'expired' };
   if (!requiredScope || !row.scopes.includes(requiredScope)) return { ok: false, status: 403, error: 'scope_not_allowed' };
+  // アカウントの機能セットで使えない機能のトークンは、発行してあっても使えない（docs/38）
+  const feature = featureForTokenScope(requiredScope);
+  if (feature && !canUseFeature(row.user, feature)) return { ok: false, status: 403, error: 'feature_disabled', feature };
   if (!ipAllowed(ip, row.allowed_ips)) return { ok: false, status: 403, error: 'ip_not_allowed' };
   return { ok: true, tokenId: row.id, userId: row.user_id, lastUsedAt: row.last_used_at };
 }
@@ -35,7 +39,7 @@ export async function touchApiToken(c: { tokenId: string; lastUsedAt: Date | nul
 }
 
 export const tokenFailureResponse = (f: TokenFailure) => NextResponse.json(
-  { error: f.error, ...(f.reason ? { reason: f.reason } : {}) },
+  { error: f.error, ...(f.reason ? { reason: f.reason } : {}), ...(f.feature ? { feature: f.feature } : {}) },
   { status: f.status, headers: { 'Cache-Control': 'no-store', ...(f.status === 401 ? { 'WWW-Authenticate': 'Bearer' } : {}) } },
 );
 

@@ -129,6 +129,8 @@ model users {
   trips_reviewed             business_trips[]         @relation("trip_reviewer")
   is_accounting              Boolean                  @default(false)
   is_hr          Boolean  @default(false) // 人事担当: sees and finalizes every evaluation, whatever the unit or 役職
+  feature_preset         String   @default("all") // 使える機能のまとまり: all | mail_calendar | mail_only | custom (lib/features.ts, docs/38)
+  feature_disabled       String[] @default([])    // カスタム時に使わない機能（プリセットでも中身を揃えておく）
   withholding_class      String   @default("ko") // 源泉徴収（所得税）の税額表: 'ko' = 甲欄 (主たる給与), 'otsu' = 乙欄 (従たる給与)
   bank_account               user_bank_accounts?      @relation("bank_owner")
   year_end_declarations      year_end_declarations[]  @relation("year_end_owner")

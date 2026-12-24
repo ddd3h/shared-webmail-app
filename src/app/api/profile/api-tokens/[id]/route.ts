@@ -5,6 +5,7 @@ import { logAudit } from '@/lib/audit';
 import { recentAuthOrResponse } from '@/lib/reauth';
 import { validateScopes } from '@/lib/api-token';
 import { revokeApiToken, updateApiTokenScopes } from '@/lib/api-token-server';
+import { disabledScopeFeatures } from '@/lib/features';
 
 const patchSchema = z.object({
   scopes: z.array(z.string().max(40)).min(1).max(20),
@@ -20,6 +21,8 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
   const scopes = validateScopes(parsed.data.scopes);
   if (!scopes.ok) return NextResponse.json({ error: 'invalid_scopes' }, { status: 400 });
+  const off = disabledScopeFeatures(session.features ?? [], scopes.scopes);
+  if (off.length > 0) return NextResponse.json({ error: 'feature_disabled', feature: off[0] }, { status: 403 });
   const resumed = freshLoginRequired(session);
   if (resumed) return resumed;
   const stale = await recentAuthOrResponse();

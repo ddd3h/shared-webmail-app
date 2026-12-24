@@ -5,6 +5,7 @@ import { logAudit } from '@/lib/audit';
 import { recentAuthOrResponse } from '@/lib/reauth';
 import { validateAllowedIps, validateScopes } from '@/lib/api-token';
 import { issueApiToken, listApiTokens } from '@/lib/api-token-server';
+import { disabledScopeFeatures } from '@/lib/features';
 
 const schema = z.object({
   scopes: z.array(z.string().max(40)).min(1).max(20),
@@ -27,6 +28,9 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) return NextResponse.json({ error: 'invalid_body' }, { status: 400 });
   const scopes = validateScopes(parsed.data.scopes);
   if (!scopes.ok) return NextResponse.json({ error: 'invalid_scopes' }, { status: 400 });
+  // 機能セットで使えない機能（経費・出張）のスコープは発行できない（docs/38）
+  const off = disabledScopeFeatures(session.features ?? [], scopes.scopes);
+  if (off.length > 0) return NextResponse.json({ error: 'feature_disabled', feature: off[0] }, { status: 403 });
   const ips = validateAllowedIps(parsed.data.allowed_ips);
   if (!ips.ok) return NextResponse.json({ error: 'invalid_allowed_ips' }, { status: 400 });
   // a session made by the app's device key (no password typed) cannot hand out a new way in

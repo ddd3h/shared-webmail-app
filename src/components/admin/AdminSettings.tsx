@@ -6,13 +6,15 @@ import { useFocusTrap, useModalLayer } from '@/components/Modal';
 import MileageSettingsCard from '@/components/admin/MileageSettingsCard';
 import FreeeSettingsCard from '@/components/admin/FreeeSettingsCard';
 import MattermostChannelsCard from '@/components/admin/MattermostChannelsCard';
+import FeatureSetFields, { featureChoice, type FeatureChoice } from '@/components/admin/FeatureSetFields';
+import { isFeaturePreset, PRESET_LABEL } from '@/lib/features';
 import { pageNumbers } from '@/lib/pagination';
 
 const SPAM_PAGE_SIZE = 50;
 
 type Item = { key: string; value: string; isSecret: boolean };
-type User = { id: string; name: string; email: string; role: string; mattermost_user_id: string | null };
-type EditUser = { name: string; email: string; role: string; password: string; mattermost_user_id: string };
+type User = { id: string; name: string; email: string; role: string; feature_preset?: string; feature_disabled?: string[]; mattermost_user_id: string | null };
+type EditUser = { name: string; email: string; role: string; password: string; mattermost_user_id: string; features: FeatureChoice };
 type PermEntry = { can_view: boolean; can_reply: boolean; can_assign: boolean };
 type MbForm = {
   type: string; display_name: string; sender_name: string; email_address: string;
@@ -194,11 +196,13 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
 
   // New user form
   const [showUserForm, setShowUserForm] = useState(false);
-  const [newUser, setNewUser] = useState({ name: '', email: '', password: '', role: 'user', mattermost_user_id: '' });
+  const [newUser, setNewUser] = useState<{ name: string; email: string; password: string; role: string; mattermost_user_id: string; features: FeatureChoice }>({
+    name: '', email: '', password: '', role: 'user', mattermost_user_id: '', features: { preset: 'all', disabled: [] },
+  });
 
   // Edit user
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editForm, setEditForm] = useState<EditUser>({ name: '', email: '', role: 'user', password: '', mattermost_user_id: '' });
+  const [editForm, setEditForm] = useState<EditUser>({ name: '', email: '', role: 'user', password: '', mattermost_user_id: '', features: { preset: 'all', disabled: [] } });
 
   function showMsg(type: 'success' | 'error', text: string) {
     setMsg({ type, text });
@@ -376,11 +380,19 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
   async function createUser() {
     const res = await fetch('/api/users', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newUser)
+      body: JSON.stringify({
+        name: newUser.name,
+        email: newUser.email,
+        password: newUser.password,
+        role: newUser.role,
+        mattermost_user_id: newUser.mattermost_user_id,
+        feature_preset: newUser.features.preset,
+        feature_disabled: newUser.features.disabled,
+      })
     });
     if (res.ok) {
       showMsg('success', 'ユーザーを作成しました');
-      setNewUser({ name: '', email: '', password: '', role: 'user', mattermost_user_id: '' });
+      setNewUser({ name: '', email: '', password: '', role: 'user', mattermost_user_id: '', features: { preset: 'all', disabled: [] } });
       setShowUserForm(false);
       await loadUsers();
     } else {
@@ -391,16 +403,21 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
 
   function openEdit(u: User) {
     setEditingId(u.id);
-    setEditForm({ name: u.name, email: u.email, role: u.role, password: '', mattermost_user_id: u.mattermost_user_id || '' });
+    setEditForm({
+      name: u.name, email: u.email, role: u.role, password: '', mattermost_user_id: u.mattermost_user_id || '',
+      features: featureChoice(u.feature_preset, u.feature_disabled),
+    });
   }
 
   async function saveEdit() {
     if (!editingId) return;
-    const body: Record<string, string | null> = {
+    const body: Record<string, unknown> = {
       name: editForm.name,
       email: editForm.email,
       role: editForm.role,
       mattermost_user_id: editForm.mattermost_user_id || null,
+      feature_preset: editForm.features.preset,
+      feature_disabled: editForm.features.disabled,
     };
     if (editForm.password) body.password = editForm.password;
     const res = await fetch(`/api/users/${editingId}`, {
@@ -1230,6 +1247,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                   <label className="label">Mattermost ユーザーID</label>
                   <input className="input" value={newUser.mattermost_user_id} onChange={e => setNewUser({ ...newUser, mattermost_user_id: e.target.value })} placeholder="例: s6ftom3jypgcuq7him9knzfo1a" />
                 </div>
+                <FeatureSetFields idPrefix="new-user" value={newUser.features} onChange={features => setNewUser({ ...newUser, features })} />
               </div>
               <div className="flex gap-3 mt-4">
                 <button onClick={createUser} className="btn btn-primary btn-sm max-md:min-h-10">作成</button>
@@ -1266,6 +1284,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                   <label className="label">Mattermost ユーザーID</label>
                   <input className="input" value={editForm.mattermost_user_id} onChange={e => setEditForm({ ...editForm, mattermost_user_id: e.target.value })} placeholder="例: s6ftom3jypgcuq7him9knzfo1a" />
                 </div>
+                <FeatureSetFields idPrefix="edit-user" value={editForm.features} onChange={features => setEditForm({ ...editForm, features })} />
               </div>
               <div className="flex gap-3 mt-4">
                 <button onClick={saveEdit} className="btn btn-primary btn-sm max-md:min-h-10">保存</button>
@@ -1294,13 +1313,20 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                   >
                     <td className="col-start-1 row-start-1 block min-w-0 break-words px-0 py-0 font-medium text-gray-900 md:table-cell md:px-4 md:py-3 md:whitespace-nowrap">{u.name}</td>
                     <td className="col-span-2 col-start-1 row-start-2 block min-w-0 break-words px-0 py-0 text-xs text-gray-500 md:table-cell md:px-4 md:py-3 md:text-sm">{u.email}</td>
-                    <td className="col-start-2 row-start-1 block justify-self-start px-0 py-0 whitespace-nowrap md:table-cell md:px-4 md:py-3">
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                        u.role === 'admin'
-                          ? 'bg-purple-50 text-purple-700 ring-purple-200'
-                          : 'bg-gray-100 text-gray-600 ring-gray-200'
-                      }`}>
-                        {u.role === 'admin' ? '管理者' : '一般'}
+                    <td className="col-start-2 row-start-1 block justify-self-start px-0 py-0 md:table-cell md:px-4 md:py-3">
+                      <span className="inline-flex flex-wrap items-center gap-1">
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                          u.role === 'admin'
+                            ? 'bg-purple-50 text-purple-700 ring-purple-200'
+                            : 'bg-gray-100 text-gray-600 ring-gray-200'
+                        }`}>
+                          {u.role === 'admin' ? '管理者' : '一般'}
+                        </span>
+                        {u.feature_preset && u.feature_preset !== 'all' && isFeaturePreset(u.feature_preset) && (
+                          <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-inset ring-sky-200">
+                            {PRESET_LABEL[u.feature_preset]}
+                          </span>
+                        )}
                       </span>
                     </td>
                     <td className="hidden px-4 py-3 text-xs text-gray-500 whitespace-nowrap md:table-cell">

@@ -4,7 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useFocusTrap } from '@/components/Modal';
 import Icon from './Icon';
-import { ACCOUNT_ITEMS, ADMIN_ITEM, APPROVALS_ITEM, NOTIFICATIONS_ITEM, TODO_ITEM, ORG_GROUP_LABEL, ORG_ITEMS, TRANSFERS_ITEM, AUTOFLOW_ITEM, WORK_GROUP_LABEL, WORK_ITEMS, isActivePath, iconPath, type NavItem } from './items';
+import { ACCOUNT_ITEMS, ADMIN_ITEM, APPROVALS_ITEM, NOTIFICATIONS_ITEM, TODO_ITEM, ORG_GROUP_LABEL, ORG_ITEMS, TRANSFERS_ITEM, AUTOFLOW_ITEM, WORK_GROUP_LABEL, WORK_ITEMS, isActivePath, iconPath, showsItem, type NavItem } from './items';
 import { logout, type NavUser } from './useNavUser';
 import CountBadge from './CountBadge';
 import { useNotificationCount } from '@/hooks/useNotificationCount';
@@ -16,7 +16,7 @@ const SWIPE_CLOSE_PX = 80;
 // The bottom bar has only the three things used all day; everything else is in the sheet behind メニュー.
 const BAR_ITEMS: NavItem[] = [
   { href: '/threads', label: 'メール', icon: iconPath('mail') },
-  { href: '/calendar', label: 'カレンダー', icon: iconPath('calendar') },
+  { href: '/calendar', label: 'カレンダー', icon: iconPath('calendar'), feature: 'calendar' },
   { href: '/contacts', label: '連絡先', icon: iconPath('people') },
 ];
 
@@ -92,16 +92,19 @@ export default function MobileNav({ user }: { user: NavUser }) {
   const sheet = useSheet(pathname);
   useFocusTrap(sheet.sheetRef, sheet.mounted);
   const active = (href: string) => isActivePath(pathname, href);
-  const inBar = BAR_ITEMS.some(i => active(i.href));
+  // 機能セット（docs/38）で使わないものは出さない。下部バーは残ったものだけで並べる（メール・連絡先は常にある）。
+  const barItems = BAR_ITEMS.filter(i => showsItem(i, user.features));
+  const inBar = barItems.some(i => active(i.href));
   const menuActive = sheet.mounted || !inBar; // when the current page lives inside the menu sheet, keep 「メニュー」 lit
-  const workItems = [...WORK_ITEMS, ...(user.canApprove ? [APPROVALS_ITEM] : []), ...(user.isFinance ? [TRANSFERS_ITEM, AUTOFLOW_ITEM] : [])];
-  const otherItems = [TODO_ITEM, NOTIFICATIONS_ITEM, ...ACCOUNT_ITEMS, ...(user.isAdmin ? [ADMIN_ITEM] : [])];
+  const workItems = [...WORK_ITEMS, ...(user.canApprove ? [APPROVALS_ITEM] : []), ...(user.isFinance ? [TRANSFERS_ITEM, AUTOFLOW_ITEM] : [])].filter(i => showsItem(i, user.features));
+  const orgItems = ORG_ITEMS.filter(i => showsItem(i, user.features));
+  const otherItems = [TODO_ITEM, NOTIFICATIONS_ITEM, ...ACCOUNT_ITEMS, ...(user.isAdmin ? [ADMIN_ITEM] : [])].filter(i => showsItem(i, user.features));
 
   return (
     <>
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white border-t border-gray-200" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 16px)' }}>
         <div className="flex">
-          {BAR_ITEMS.map(i => <BarLink key={i.href} item={i} active={active(i.href)} />)}
+          {barItems.map(i => <BarLink key={i.href} item={i} active={active(i.href)} />)}
           <button type="button" onClick={sheet.open} aria-haspopup="dialog" aria-expanded={sheet.mounted} aria-controls="mobile-menu-sheet" className={`flex-1 flex flex-col items-center justify-center py-3 gap-1 text-[11px] font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 ${menuActive ? 'text-blue-600' : 'text-gray-500'}`}>
             <span className="relative">
               <Icon d={iconPath('menu')} className="w-7 h-7" strokeWidth={menuActive ? 2.5 : 1.5} />
@@ -124,10 +127,18 @@ export default function MobileNav({ user }: { user: NavUser }) {
             <div className="flex justify-center pt-3 pb-2"><div className="w-10 h-1 rounded-full bg-gray-300" /></div>
             <div className="px-4 pb-2">
               <p className="px-2 pb-1 text-sm font-semibold text-gray-900">メニュー{user.name && <span className="ml-2 text-xs font-normal text-gray-500">{user.name} さん</span>}</p>
-              <SectionTitle>{WORK_GROUP_LABEL}</SectionTitle>
-              <nav className="space-y-0.5">{workItems.map(i => <SheetLink key={i.href} item={i} active={active(i.href)} />)}</nav>
-              <SectionTitle>{ORG_GROUP_LABEL}</SectionTitle>
-              <nav className="space-y-0.5">{ORG_ITEMS.map(i => <SheetLink key={i.href} item={i} active={active(i.href)} />)}</nav>
+              {workItems.length > 0 && (
+                <>
+                  <SectionTitle>{WORK_GROUP_LABEL}</SectionTitle>
+                  <nav className="space-y-0.5">{workItems.map(i => <SheetLink key={i.href} item={i} active={active(i.href)} />)}</nav>
+                </>
+              )}
+              {orgItems.length > 0 && (
+                <>
+                  <SectionTitle>{ORG_GROUP_LABEL}</SectionTitle>
+                  <nav className="space-y-0.5">{orgItems.map(i => <SheetLink key={i.href} item={i} active={active(i.href)} />)}</nav>
+                </>
+              )}
               <SectionTitle>その他</SectionTitle>
               <nav className="space-y-0.5">{otherItems.map(i => <SheetLink key={i.href} item={i} active={active(i.href)} badge={i.href === NOTIFICATIONS_ITEM.href ? unreadNotifications : 0} />)}</nav>
               <div className="border-t border-gray-100 mt-2 pt-2">
