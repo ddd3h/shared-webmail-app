@@ -1,4 +1,5 @@
 'use client';
+import StatusMark from '@/components/ui/StatusMark';
 import { useEffect, useState } from 'react';
 import { Notice, api, btnPrimary, inp } from '@/components/work/ui';
 
@@ -39,29 +40,29 @@ export default function ZenginSettingsPanel({ admin }: { admin: boolean }) {
   ) : <p className="text-sm text-ink-3">読み込み中…</p>;
   if (!admin) return <p className="text-sm text-ink-2">{configured ? '委託者情報は設定済みです。変更は管理者が行います。' : '委託者情報が未設定です。管理者に設定を依頼してください。'}</p>;
   return (
-    <div className="max-w-xl rounded-xl border border-line bg-panel p-4 space-y-3">
-      <div className="flex items-center gap-2"><h3 className="text-sm font-semibold text-ink">委託者情報（振込元）</h3>
-        {configured ? <span className="rounded-sm bg-ok-soft px-1.5 py-0.5 text-[10px] text-ok">設定済み</span> : <span className="rounded-sm bg-wait-soft px-1.5 py-0.5 text-[10px] text-wait">未設定</span>}</div>
+    <div className="max-w-xl space-y-4">
+      <div className="flex items-center gap-2"><h3 className="text-base font-bold text-ink">委託者情報（振込元）</h3>
+        {configured ? <StatusMark chip progress="done" label="設定済み" /> : <StatusMark chip progress="off" label="未設定" />}</div>
       <p className="hidden text-xs text-ink-3 md:block">全銀データのヘッダに入る、会社側の情報です。委託者コードは銀行と総合振込・給与振込の契約をしたときに割り当てられる10桁の番号です。</p>
       <p className="text-xs text-ink-3 md:hidden">全銀データのヘッダに入る会社側の情報です。委託者コードは銀行から割り当てられた10桁の番号です。</p>
       <div className="grid grid-cols-2 gap-2">
-        <div><label className="text-xs text-ink-2">委託者コード（10桁）</label><input className={inp} inputMode="numeric" maxLength={10} value={d.client_code} onChange={set('client_code')} /></div>
-        <div><label className="text-xs text-ink-2">委託者名（カナ）</label><input className={inp} placeholder="カ）サンプル" value={d.client_name} onChange={set('client_name')} /></div>
+        <div><label className="label">委託者コード（10桁）</label><input className={inp} inputMode="numeric" maxLength={10} value={d.client_code} onChange={set('client_code')} /></div>
+        <div><label className="label">委託者名（カナ）</label><input className={inp} placeholder="カ）サンプル" value={d.client_name} onChange={set('client_name')} /></div>
       </div>
       <div className="grid grid-cols-[1fr_6rem] gap-2">
-        <div><label className="text-xs text-ink-2">取引銀行名</label><input className={inp} placeholder="みずほ銀行" value={d.bank_name} onChange={set('bank_name')} /></div>
-        <div><label className="text-xs text-ink-2">銀行コード</label><input className={inp} inputMode="numeric" maxLength={4} value={d.bank_code} onChange={set('bank_code')} /></div>
+        <div><label className="label">取引銀行名</label><input className={inp} placeholder="みずほ銀行" value={d.bank_name} onChange={set('bank_name')} /></div>
+        <div><label className="label">銀行コード</label><input className={inp} inputMode="numeric" maxLength={4} value={d.bank_code} onChange={set('bank_code')} /></div>
       </div>
       <div className="grid grid-cols-[1fr_6rem] gap-2">
-        <div><label className="text-xs text-ink-2">支店名</label><input className={inp} placeholder="本店" value={d.branch_name} onChange={set('branch_name')} /></div>
-        <div><label className="text-xs text-ink-2">支店コード</label><input className={inp} inputMode="numeric" maxLength={3} value={d.branch_code} onChange={set('branch_code')} /></div>
+        <div><label className="label">支店名</label><input className={inp} placeholder="本店" value={d.branch_name} onChange={set('branch_name')} /></div>
+        <div><label className="label">支店コード</label><input className={inp} inputMode="numeric" maxLength={3} value={d.branch_code} onChange={set('branch_code')} /></div>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <div><label className="text-xs text-ink-2">預金種目</label><select className={inp} value={d.account_type} onChange={set('account_type')}><option value="ordinary">普通</option><option value="checking">当座</option><option value="savings">貯蓄</option></select></div>
-        <div><label className="text-xs text-ink-2">口座番号</label><input className={inp} inputMode="numeric" maxLength={7} value={d.account_number} onChange={set('account_number')} /></div>
+        <div><label className="label">預金種目</label><select className={inp} value={d.account_type} onChange={set('account_type')}><option value="ordinary">普通</option><option value="checking">当座</option><option value="savings">貯蓄</option></select></div>
+        <div><label className="label">口座番号</label><input className={inp} inputMode="numeric" maxLength={7} value={d.account_number} onChange={set('account_number')} /></div>
       </div>
       <Notice msg={msg} />
-      <div className="flex justify-end"><button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={save}>保存</button></div>
+      <div className="flex justify-end"><button className={btnPrimary} onClick={save}>保存</button></div>
     </div>
   );
 }

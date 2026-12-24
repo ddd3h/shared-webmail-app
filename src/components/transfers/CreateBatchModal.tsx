@@ -54,12 +54,12 @@ export default function CreateBatchModal({ kind, ids, items, total, hasBatched, 
       <p className="text-sm text-ink-2 mb-3">{ids.length}件・合計 <b className="tabular-nums">{yen(total)}</b>{kind === 'monthly' ? ' を、1つの総合振込データにまとめます。' : ` の${kind === 'payroll' ? '給与' : '総合'}振込データを作ります。`}</p>
       {kind === 'monthly' && <p className="text-xs text-ink-3 mb-3">「承認して確定」を押すと、全銀データができて、ダウンロードできるようになります。確定のあとは、同じ明細をもう一度ファイルにするのに「作成済みも含める」が要ります。（「振込の確定の通知」をオートフローでONにしていると、振り込まれる人にMattermostで知らせます）</p>}
       <div className="space-y-3">
-        <div><label className="text-xs text-ink-2">振込指定日（銀行が振り込む日）</label><input type="date" className={inp} value={date} min={todayJst()} onChange={e => setDate(e.target.value)} /></div>
+        <div><label className="label">振込指定日（銀行が振り込む日）</label><input type="date" className={inp} value={date} min={todayJst()} onChange={e => setDate(e.target.value)} /></div>
         {kind === 'payroll' && (
-          <div><label className="text-xs text-ink-2">種別</label>
+          <div><label className="label">種別</label>
             <select className={inp} value={category} onChange={e => setCategory(e.target.value as '11' | '12')}><option value="11">給与振込</option><option value="12">賞与振込</option></select></div>
         )}
-        <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-mark-soft px-3 py-2.5 text-xs text-mark">
+        <label className="flex cursor-pointer items-start gap-2 rounded-lg bg-soft px-3 py-2.5 text-xs text-ink-2">
           <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-primary" checked={merge} onChange={e => setMerge(e.target.checked)} data-testid="merge-transfers" />
           <span>同じ口座への振込を合算する（同じ人の給与と経費の立替金などを1回の振込にして、振込手数料を減らします）</span>
         </label>
@@ -78,7 +78,7 @@ export default function CreateBatchModal({ kind, ids, items, total, hasBatched, 
           </div>
         )}
       </div>
-      <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-line bg-panel px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3"><button className={`${btn} min-h-10 md:min-h-0`} onClick={onClose}>閉じる</button><button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={busy || !date} onClick={create}>{busy ? (kind === 'monthly' ? '確定中…' : '作成中…') : (kind === 'monthly' ? '承認して確定' : '作成する')}</button></div>
+      <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-line bg-panel px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3"><button className={btn} onClick={onClose}>閉じる</button><button className={btnPrimary} disabled={busy || !date} onClick={create}>{busy ? (kind === 'monthly' ? '確定中…' : '作成中…') : (kind === 'monthly' ? '承認して確定' : '作成する')}</button></div>
     </Modal>
   );
 }
