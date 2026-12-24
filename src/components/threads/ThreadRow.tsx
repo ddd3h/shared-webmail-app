@@ -1,6 +1,7 @@
 'use client';
-// One row of the mail list: who and when on the first line, the subject and how far along it is on the second. Used by the
-// date-ordered list and by the panels of 重要度モード (ImportancePanels.tsx).
+// One row of the mail list: who and when on the first line, the subject and how far along it is on the second. When the list has
+// the whole window (`wide`: no mail is open), all of it is on one line from 1024px on. Used by the date-ordered list and by the
+// panels of 重要度モード (ImportancePanels.tsx).
 import type { ReactNode, MouseEvent } from 'react';
 import SenderAvatar from '@/components/SenderAvatar';
 import UserAvatar from '@/components/UserAvatar';
@@ -86,11 +87,11 @@ export function SemanticDivider() {
 }
 
 // Who has read it (shared mail): the first letters, the names on hover
-function Readers({ readers }: { readers: ThreadReader[] }) {
+function Readers({ readers, className = '' }: { readers: ThreadReader[]; className?: string }) {
   const names = `既読: ${readers.map(r => r.name).join('、')}`;
   const shown = readers.length > 4 ? readers.slice(0, 3) : readers;
   return (
-    <span role="img" aria-label={names} title={names} className="flex shrink-0 -space-x-1">
+    <span role="img" aria-label={names} title={names} className={`flex shrink-0 -space-x-1 ${className}`}>
       {shown.map(r => (
         <UserAvatar key={r.id} userId={r.id} name={r.name} hasPicture={!!r.mattermost_user_id} className="h-4.5 w-4.5 border border-panel text-[9px]" />
       ))}
@@ -100,21 +101,24 @@ function Readers({ readers }: { readers: ThreadReader[] }) {
 }
 
 // Who takes care of it (shared mail). Nobody yet: an empty, dashed circle.
-function Assignee({ person }: { person: ThreadAssignee | null }) {
+function Assignee({ person, wide }: { person: ThreadAssignee | null; wide: boolean }) {
   const label = person ? `担当: ${person.name}` : '未担当';
   return (
-    <span role="img" aria-label={label} title={label} className="shrink-0">
+    <span role="img" aria-label={label} title={label} className={`flex shrink-0 items-center gap-1.5 ${wide ? 'lg:order-4 split:w-32' : ''}`}>
       {person
         ? <UserAvatar userId={person.id} name={person.name} hasPicture={person.has_picture} tone="dark" className="h-5.5 w-5.5 text-[10.5px]" />
         : <span className="block h-5.5 w-5.5 rounded-full border-[1.5px] border-dashed border-edge" />}
+      {wide && <span className={`hidden min-w-0 truncate text-xs split:block ${person ? 'text-ink-2' : 'text-ink-3'}`}>{person?.name ?? '未担当'}</span>}
     </span>
   );
 }
 
-export default function ThreadRow({ t, index, isSelected, isOpen, selectionMode, isSearching, showMailbox, onRowClick, onCheckboxClick, before, title }: {
+export default function ThreadRow({ t, index, wide, isSelected, isOpen, selectionMode, isSearching, showMailbox, onRowClick, onCheckboxClick, before, title }: {
   t: Thread;
   // the row's place in the list on screen (shift-click selects a range by it)
   index: number;
+  /** The list has the whole window: no mail is open beside it */
+  wide: boolean;
   isSelected: boolean;
   /** This mail is the one shown beside the list */
   isOpen: boolean;
@@ -138,6 +142,7 @@ export default function ThreadRow({ t, index, isSelected, isOpen, selectionMode,
         onClick={e => onRowClick(e, t.id, index)}
         title={title}
         data-testid="thread-row"
+        data-thread-id={t.id}
         data-unread={isUnread || undefined}
         className={`group flex cursor-pointer select-none gap-3 border-b border-line px-4 py-2.5 transition-colors md:gap-2 md:px-3.5 md:py-2 ${isSelected ? 'bg-mark-soft' : isOpen ? 'bg-soft' : 'hover:bg-side'}`}
       >
@@ -164,14 +169,14 @@ export default function ThreadRow({ t, index, isSelected, isOpen, selectionMode,
         {/* wide screens: who sent it (company logo, picture, or the first letter) */}
         <div className="mr-1 hidden shrink-0 self-center md:block"><SenderAvatar email={t.from_email} name={t.from_name} size={32} /></div>
 
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 leading-5.5">
-            <span className={`min-w-0 flex-1 truncate text-sm ${strong || 'text-ink-2'}`}>{t.from_name || t.from_email?.split('@')[0] || '(不明)'}</span>
-            {isTeam && t.readers.length > 0 && <Readers readers={t.readers} />}
-            <time dateTime={t.last} className={`shrink-0 text-xs tabular-nums ${isUnread ? 'font-semibold text-ink-2' : 'text-ink-3'}`}>{formatDate(t.last)}</time>
+        <div className={`min-w-0 flex-1 ${wide ? 'lg:flex lg:items-center lg:gap-4' : ''}`}>
+          <div className={`flex items-center gap-2 leading-5.5 ${wide ? 'lg:contents' : ''}`}>
+            <span className={`min-w-0 flex-1 truncate text-sm ${wide ? 'lg:w-36 lg:flex-none split:w-48' : ''} ${strong || 'text-ink-2'}`}>{t.from_name || t.from_email?.split('@')[0] || '(不明)'}</span>
+            {isTeam && t.readers.length > 0 && <Readers readers={t.readers} className={wide ? 'lg:order-2' : ''} />}
+            <time dateTime={t.last} className={`shrink-0 text-xs tabular-nums ${wide ? 'lg:order-5 lg:w-21 lg:text-right' : ''} ${isUnread ? 'font-semibold text-ink-2' : 'text-ink-3'}`}>{formatDate(t.last)}</time>
           </div>
-          <div className="flex items-center gap-2 leading-5.5">
-            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <div className={`flex items-center gap-2 leading-5.5 ${wide ? 'lg:contents' : ''}`}>
+            <span className={`flex min-w-0 flex-1 items-center gap-1.5 ${wide ? 'lg:order-1' : ''}`}>
               {((isTeam && showMailbox) || isSearching) && mailboxDot(t.mailbox_id, t.mailbox)}
               {isSearching && <span className="max-w-24 shrink-0 truncate text-xs text-ink-3">{t.mailbox}</span>}
               {/* a real link: Tab reaches it, and Ctrl/⌘-click opens a new browser tab. A plain click is the row's. */}
@@ -184,8 +189,8 @@ export default function ThreadRow({ t, index, isSelected, isOpen, selectionMode,
               {t.has_mattermost && <span title="Mattermost あり" className="shrink-0 rounded-sm bg-soft px-1.5 text-[11px] font-semibold leading-4.5 text-ink-2">M</span>}
               {t.has_draft && <span title="下書きあり" className="shrink-0 text-xs font-medium text-wait">下書き</span>}
             </span>
-            {isTeam && <StatusMark progress={STATUS_PROGRESS[t.status] ?? 'off'} label={STATUS_LABELS[t.status] || t.status} />}
-            {isTeam && <Assignee person={t.assigned_user ?? null} />}
+            {isTeam && <span className={`shrink-0 ${wide ? 'lg:order-3 lg:w-18' : ''}`}><StatusMark progress={STATUS_PROGRESS[t.status] ?? 'off'} label={STATUS_LABELS[t.status] || t.status} /></span>}
+            {isTeam && <Assignee person={t.assigned_user ?? null} wide={wide} />}
           </div>
         </div>
       </div>

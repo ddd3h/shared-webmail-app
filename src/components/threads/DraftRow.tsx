@@ -16,8 +16,8 @@ export type DraftItem = {
   _count: { attachments: number };
 };
 
-export default function DraftRow({ d, isSelected, selectionMode, onOpen, onToggle, onDelete }: {
-  d: DraftItem; isSelected: boolean; selectionMode: boolean; onOpen: () => void; onToggle: () => void; onDelete: () => void;
+export default function DraftRow({ d, wide, isSelected, selectionMode, onOpen, onToggle, onDelete }: {
+  d: DraftItem; /** The list has the whole window (see ThreadRow) */ wide: boolean; isSelected: boolean; selectionMode: boolean; onOpen: () => void; onToggle: () => void; onDelete: () => void;
 }) {
   const subject = d.thread?.subject ? `Re: ${d.thread.subject}` : d.subject || '(件名なし)';
   const place = [d.is_shared && `${d.user.name}さんの共有下書き`, d.mailbox?.display_name].filter(Boolean).join(' ・ ');
@@ -34,12 +34,12 @@ export default function DraftRow({ d, isSelected, selectionMode, onOpen, onToggl
       </div>
       {/* wide screens: in the place where a mail has its sender's icon */}
       <span aria-hidden className="mr-1 hidden h-8 w-8 shrink-0 place-items-center self-center rounded-full bg-soft text-ink-2 md:grid"><Icon name="pen" className="h-4 w-4" /></span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2 leading-5.5">
-          <span className="min-w-0 flex-1 truncate text-sm text-ink-2">{d.to_raw ? `宛先: ${d.to_raw.split(/[,;\s]+/)[0]}` : '(宛先なし)'}</span>
-          <time dateTime={d.updated_at} className="shrink-0 text-xs tabular-nums text-ink-3">{formatDate(d.updated_at)}</time>
+      <div className={`min-w-0 flex-1 ${wide ? 'lg:flex lg:items-center lg:gap-4' : ''}`}>
+        <div className={`flex items-center gap-2 leading-5.5 ${wide ? 'lg:contents' : ''}`}>
+          <span className={`min-w-0 flex-1 truncate text-sm text-ink-2 ${wide ? 'lg:w-52 lg:flex-none split:w-64' : ''}`}>{d.to_raw ? `宛先: ${d.to_raw.split(/[,;\s]+/)[0]}` : '(宛先なし)'}</span>
+          <time dateTime={d.updated_at} className={`shrink-0 text-xs tabular-nums text-ink-3 ${wide ? 'lg:order-2 lg:w-21 lg:text-right' : ''}`}>{formatDate(d.updated_at)}</time>
         </div>
-        <div className="flex items-center gap-1.5 leading-5.5">
+        <div className={`flex items-center gap-1.5 leading-5.5 ${wide ? 'lg:order-1 lg:min-w-0 lg:flex-1' : ''}`}>
           <span className="min-w-0 truncate text-sm text-ink">{subject}</span>
           {d._count?.attachments > 0 && <span title="添付あり" className="text-ink-3"><Icon name="clip" className="h-3.5 w-3.5" strokeWidth={2} /></span>}
           {place && <span className="ml-auto min-w-0 max-w-40 shrink-[4] truncate pl-2 text-xs text-ink-3">{place}</span>}

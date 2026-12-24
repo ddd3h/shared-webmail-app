@@ -13,6 +13,7 @@ import BulkBar, { BulkButton, BulkImportance, BulkStatus } from './BulkBar';
 import ComposeModal from './ComposeModal';
 import DraftRow, { type DraftItem } from './DraftRow';
 import ImportancePanels, { DEFAULT_COLLAPSED, PANEL_MAX, PANEL_STEP, visibleImportanceRows, type Collapsed, type Panels } from './ImportancePanels';
+import KeepPlace from './KeepPlace';
 import MailboxMenu, { type TeamMailbox } from './MailboxMenu';
 import SearchBar from './SearchBar';
 import ThreadRow, { SemanticDivider, type Thread } from './ThreadRow';
@@ -124,6 +125,7 @@ const Empty = ({ title, children }: { title: string; children?: ReactNode }) => 
 export default function ThreadList({ api }: { api: RefObject<MailListApi | null> }) {
   const openId = useSelectedLayoutSegment(); // the mail in /threads/<id>
   const split = useSplitView();
+  const wide = !openId; // no mail open: the list has the whole window
   const [initialized, setInitialized] = useState(false);
   const [showSpinner, setShowSpinner] = useState(false);
   const [mailboxView, setMailboxView] = useState<View>('personal');
@@ -512,7 +514,7 @@ export default function ThreadList({ api }: { api: RefObject<MailListApi | null>
     const reason = importanceMode ? importanceReasonLabel(t.importance_reason ?? null) : null;
     return (
       <ThreadRow
-        key={t.id} t={t} index={index} isSelected={selected.has(t.id)} isOpen={t.id === openId} selectionMode={selectionMode} isSearching={isSearching}
+        key={t.id} t={t} index={index} wide={wide} isSelected={selected.has(t.id)} isOpen={t.id === openId} selectionMode={selectionMode} isSearching={isSearching}
         showMailbox={!mailboxFilter && (teamView?.items.filter(m => m.shown).length ?? 0) > 1}
         onRowClick={handleRowClick} onCheckboxClick={handleCheckboxClick}
         before={index === firstSemanticIndex ? <SemanticDivider /> : null}
@@ -537,8 +539,10 @@ export default function ThreadList({ api }: { api: RefObject<MailListApi | null>
       {notice && <AlertDialog {...notice} onClose={() => setNotice(null)} />}
 
       <section aria-label="メールの一覧" data-testid="mail-list"
-        className={`min-w-0 flex-col split:sticky split:top-0 split:flex split:h-dvh split:w-96 split:shrink-0 split:border-r split:border-line ${openId ? 'hidden' : 'flex'}`}>
-        <div className="space-y-2 border-b border-line px-4 pb-1.5 pt-3 md:px-3.5">
+        className={`min-w-0 flex-col split:sticky split:top-0 split:h-dvh split:shrink-0 ${wide ? 'flex split:w-full' : 'hidden split:flex split:w-96 split:border-r split:border-line'}`}>
+        <KeepPlace box={listRef} openId={openId} active={split} watch={`${openId}/${kept.length}`} />
+        {/* the whole window: the kind of mail, the search and 新規 on one line, the tabs and the order on the next */}
+        <div className={`flex flex-col gap-2 border-b border-line px-4 pb-1.5 pt-3 md:px-3.5 ${wide ? 'lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)_auto] lg:items-center lg:gap-x-3' : ''}`}>
           <div className="flex items-center gap-2 md:sr-only">
             <h1 className="flex-1 text-xl font-bold text-ink">メール</h1>
             <button type="button" aria-expanded={searchOpen || isSearching} aria-label="検索を開く"
@@ -549,7 +553,7 @@ export default function ThreadList({ api }: { api: RefObject<MailListApi | null>
             {newMail('md:hidden')}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center gap-2 ${wide ? 'lg:contents' : ''}`}>
             {isSearching ? (
               <p className="min-w-0 flex-1 text-sm font-semibold text-ink">検索結果{!isLoading && <span className="ml-1.5 font-normal text-ink-3">{totalCount} 件</span>}</p>
             ) : (
@@ -561,10 +565,10 @@ export default function ThreadList({ api }: { api: RefObject<MailListApi | null>
                 ]}
               />
             )}
-            {newMail('max-md:hidden')}
+            {newMail(`max-md:hidden ${wide ? 'lg:order-2' : ''}`)}
           </div>
 
-          <div className={searchOpen || isSearching ? '' : 'max-md:hidden'}>
+          <div className={`${searchOpen || isSearching ? '' : 'max-md:hidden'} ${wide ? 'lg:order-1 lg:max-w-2xl' : ''}`}>
             <SearchBar
               key={searchEpoch} query={search} onSearch={runSearch} onClear={clearSearch} focusKey={searchFocus}
               semantic={semanticStatus?.enabled ? { on: semanticOn, down: semanticDown, onChange: on => { setSemanticOn(on); try { localStorage.setItem(SEMANTIC_KEY, on ? '1' : '0'); } catch {} } } : undefined}
@@ -572,7 +576,7 @@ export default function ThreadList({ api }: { api: RefObject<MailListApi | null>
           </div>
 
           {!isSearching && (
-            <>
+            <div className={`flex flex-col gap-2 ${wide ? 'lg:order-3 lg:col-span-3 lg:flex-row lg:items-center' : ''}`}>
               <div className="-mx-1.5 flex items-center">
                 <nav ref={tabsRef} aria-label="メールのタブ" className="flex min-w-0 overflow-x-auto scrollbar-none">
                   {mainTabs.map(t => (
@@ -586,7 +590,7 @@ export default function ThreadList({ api }: { api: RefObject<MailListApi | null>
                   </Menu>
                 )}
               </div>
-              <div className="-mx-1.5 flex items-center">
+              <div className={`-mx-1.5 flex items-center ${wide ? 'lg:min-w-0 lg:flex-1' : ''}`}>
                 {mailboxView === 'team' && (teamView?.items.length ?? 0) > 1 && (
                   <MailboxMenu
                     items={teamView!.items} value={mailboxFilter} unread={teamUnread}
@@ -614,7 +618,7 @@ export default function ThreadList({ api }: { api: RefObject<MailListApi | null>
                   <Icon name="refresh" className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
                 </button>
               </div>
-            </>
+            </div>
           )}
         </div>
 
@@ -654,7 +658,7 @@ export default function ThreadList({ api }: { api: RefObject<MailListApi | null>
           ) : isLoading || !initialized ? null : tab === 'drafts' ? (
             drafts.length === 0 ? <Empty title={EMPTY_TEXT.drafts} /> : drafts.map((d, i) => (
               <DraftRow
-                key={d.id} d={d} isSelected={selected.has(d.id)} selectionMode={selectionMode}
+                key={d.id} d={d} wide={wide} isSelected={selected.has(d.id)} selectionMode={selectionMode}
                 onOpen={() => { if (d.thread_id) router.push(`/threads/${d.thread_id}?draft=${d.id}`); else setCompose({ draftId: d.id }); }}
                 onToggle={() => toggleSelect(d.id, i)} onDelete={() => askDeleteDraft(d)}
               />
