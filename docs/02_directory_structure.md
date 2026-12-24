@@ -30,7 +30,7 @@ webmail-app/
 │   │   ├── reset-password/
 │   │   │   └── page.tsx           # パスワードリセット画面
 │   │   ├── (app)/                 # 認証済みユーザー向けルートグループ
-│   │   │   ├── layout.tsx         # 認証済みレイアウト（Navバー含む）
+│   │   │   ├── layout.tsx         # 認証済みレイアウト（左のメニューを含む）
 │   │   │   ├── page.tsx           # /threads へリダイレクト
 │   │   │   ├── threads/
 │   │   │   │   ├── page.tsx       # スレッド一覧・メール作成
@@ -62,7 +62,7 @@ webmail-app/
 │   │       ├── admin/             # 管理者専用（設定・ログ・エラー）
 │   │       └── cron/              # 同期トリガー（外部Cron用）
 │   ├── components/
-│   │   ├── Nav.tsx                # グローバルナビゲーション（ヘッダー + モバイルタブバー）
+│   │   ├── Nav.tsx                # メニュー（PCは左、スマホは下のバー。中身は nav/）
 │   │   ├── RichEditor.tsx         # リッチテキストエディタ（返信・作成フォーム用）
 │   │   └── DraftStatus.tsx        # 下書き保存状態表示コンポーネント
 │   ├── hooks/

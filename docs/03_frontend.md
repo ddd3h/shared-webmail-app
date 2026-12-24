@@ -70,7 +70,7 @@ src/app/
 
 | コンポーネント | ファイル | 役割 |
 |---|---|---|
-| `Nav` | `Nav.tsx` | ヘッダーナビ（デスクトップ）+ モバイルタブバー + メニューシート |
+| `Nav` | `Nav.tsx` | メニュー。PCは左の列（`nav/Sidebar.tsx`）、スマホは下のバーと「メニュー」のシート（`nav/MobileNav.tsx`）。項目は `nav/items.ts` |
 | `RichEditor` | `RichEditor.tsx` | ContentEditable ベースのリッチテキストエディタ（返信・作成用） |
 | `DraftStatus` | `DraftStatus.tsx` | 下書き保存状態インジケータ（idle/saving/saved/error） |
 | `ThreadRow` | `threads/ThreadRow.tsx` | メール一覧の1行（スマホ用と PC 用のレイアウト）。時系列の一覧と重要度のパネルの両方で使う |
@@ -132,22 +132,23 @@ useEffect(() => {
 
 ## UIライブラリ・Tailwind 運用方針
 
-Tailwind CSS のユーティリティクラスを直接使用。`src/app/globals.css` に以下のカスタムクラスが定義されている：
+色・部品・画面の骨格の決まりは [39_design_system.md](./39_design_system.md) にある。Tailwind CSS のユーティリティクラスを直接使い、色は `text-ink` のような役目の名前で指定する。`src/app/globals.css` に以下のカスタムクラスが定義されている：
 
 | クラス | 用途 |
 |---|---|
 | `.btn` | ボタン基底スタイル |
-| `.btn-primary` | プライマリボタン（青） |
-| `.btn-secondary` | セカンダリボタン（グレー） |
+| `.btn-primary` | 主なボタン（墨色。1画面に1つ） |
+| `.btn-secondary` | ほかのボタン（線だけ） |
 | `.btn-danger` | 危険操作ボタン（赤） |
 | `.btn-success` | 成功ボタン（緑） |
 | `.btn-sm` | 小サイズボタン修飾子 |
 | `.btn-ghost` | 背景なしボタン |
-| `.card` | カードコンテナ |
+| `.rows` / `.row` | 線で区切った一覧と、その1行 |
+| `.card` | 線で囲った面（ほかと切り離すときだけ） |
 | `.input` | テキスト入力フィールド |
 | `.select` | セレクトボックス |
 | `.label` | フォームラベル |
-| `.badge-*` | ステータスバッジ（`open`, `in_progress`, `done` 等） |
+| `.badge` | 小さな印（色は `bg-ok-soft text-ok` のように足す） |
 
 ---
 
@@ -175,7 +176,8 @@ if (!res.ok) {
 
 ### `/threads` (スレッド一覧)
 
-- フィルタ: ステータス・メールボックス種別・タブ（全て/未読/送信済み/下書き/自分担当）
+- 画面の幅が1200px以上なら、一覧と本文を横に並べる（`threads/layout.tsx`）。それ未満は別の画面
+- フィルタ: ステータス・メールボックス種別・タブ（すべて/未読/自分の担当/未対応/対応中。送信済み・下書き・迷惑メールは「その他」の中）
 - 検索プレフィックス: `from:`, `to:`, `subject:`, `has:attachment`, `after:`, `before:`
 - 複数選択: チェックボックスで選択 → 一括ステータス変更・削除
 - 新規作成: `ComposeModal` コンポーネント（インライン定義、下書き自動保存付き）
@@ -200,7 +202,7 @@ if (!res.ok) {
 ## 今後画面追加する際の流れ
 
 1. `src/app/(app)/{page-name}/page.tsx` を作成（`'use client'` を先頭に付ける）
-2. `src/components/Nav.tsx` のナビゲーションリンクに追加（必要な場合）
+2. `src/components/nav/items.ts` の項目に追加（必要な場合）。見た目は [39_design_system.md](./39_design_system.md) の部品を使う
 3. 管理者専用ページの場合は `src/middleware.ts` の admin パスチェックに `pathname.startsWith('/admin/{page-name}')` を確認（既存の `/admin` プレフィックスチェックで対応済み）
 4. 対応する API を `src/app/api/` に追加（[04_backend.md](./04_backend.md) 参照）
 

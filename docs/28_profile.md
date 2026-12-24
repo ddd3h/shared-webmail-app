@@ -2,7 +2,7 @@
 
 > 最終更新: 2026-12-16
 
-`/profile` に、自分に関することを1か所にまとめています。全部を1枚の長い画面に並べず、**6つのタブ**に分けています。デスクトップでは左の縦メニュー、スマホ・タブレットでは上部の2列ボタンから切り替えます。選んだタブは `?tab=basic|money|security|tokens|notify|mail` としてURLに残り、再読み込みしても同じタブが開きます。入力途中の内容は、タブを切り替えても（一度開いたタブであれば）保持されます。
+`/profile` に、自分に関することを1か所にまとめています。全部を1枚の長い画面に並べず、**6つのタブ**に分けています。幅1024px以上では左の縦の項目、それ未満では上に1行で並ぶ項目から切り替えます。選んだタブは `?tab=basic|money|security|tokens|notify|mail` としてURLに残り、再読み込みしても同じタブが開きます。入力途中の内容は、タブを切り替えても（一度開いたタブであれば）保持されます。
 
 | タブ | URL | 項目 | 内容 |
 |---|---|---|---|
@@ -22,7 +22,7 @@
 - タブはキーボードの矢印キー・Home・Endでも移動できます。一度開いたタブは内容を保持したまま隠すので、署名や入力途中の内容はタブを往復しても消えません。
 - 以前は「勤怠・給与」の中の「受取口座」タブにありました。いまは勤怠・給与の「給与明細」に、プロフィールへのリンクだけがあります。通知（口座が確認されたDM）のリンクも `/profile#bank` です。
 - 口座番号は暗号化して保存し、本人と経理担当・管理者だけが見られます（[22_zengin_transfers.md](22_zengin_transfers.md)）。
-- スマホでは、タブ内の各カードを見出しのタップで開閉できます（「個人情報」は最初から開いています。[27_mobile.md](27_mobile.md)）。
+- スマホでは、タブ内の各項目を見出しのタップで開閉できます（「個人情報」は最初から開いています。[27_mobile.md](27_mobile.md)）。
 
 実装: `src/app/(app)/profile/page.tsx`、`src/components/profile/PersonalInfoSection.tsx`・`HomeAddressSection.tsx`・`BankAccountSection.tsx`・`YearEndSection.tsx`・`PushSettingsSection.tsx`・`ApiTokenSection.tsx`・`ApiDocsActions.tsx`、`src/components/security/SecuritySection.tsx`・`TwoFactorSection.tsx`、`src/components/mobile/FoldCard.tsx`、`src/app/(app)/profile/api-docs/page.tsx`、`src/app/api/profile/**`。テスト: `e2e/profile.spec.ts`、`e2e/api-tokens.spec.ts`・`e2e/transfers.spec.ts`（口座）・`e2e/mileage.spec.ts`（自宅）・`e2e/year-end.spec.ts`・`e2e/mfa.spec.ts`・`e2e/security.spec.ts`・`e2e/security.mobile.spec.ts`・`e2e/screens.mobile.spec.ts`。
 
