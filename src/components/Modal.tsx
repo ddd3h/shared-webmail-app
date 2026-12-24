@@ -84,7 +84,7 @@ export default function Modal({ title, hint, size = 'md', onClose, children }: {
 
   return (
     <div className="fixed inset-0 z-70 flex items-end justify-center bg-ink/40 md:items-center md:p-4" onClick={onClose}>
-      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`max-h-[90vh] w-full overflow-y-auto overscroll-contain rounded-t-sheet bg-panel p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-xl focus:outline-hidden md:rounded-2xl md:p-5 ${WIDTH[size]}`} onClick={e => e.stopPropagation()}>
+      <div ref={panelRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} className={`max-h-[90vh] w-full overflow-y-auto overscroll-contain rounded-t-sheet bg-panel p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] shadow-xl focus:outline-hidden md:rounded-2xl ${WIDTH[size]}`} onClick={e => e.stopPropagation()}>
         <div aria-hidden className="mx-auto mb-3 h-1 w-10 rounded-full bg-edge md:hidden" />
         <h3 className={`text-base font-bold text-ink ${hint ? '' : 'mb-3'}`}>{title}</h3>
         {hint && <p className="mb-3 mt-1 text-[0.8125rem] text-ink-3">{hint}</p>}

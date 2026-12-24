@@ -100,14 +100,14 @@ export default function ScheduleSendModal({ initialValue, initialError, onConfir
   const minDate = toLocalInput(new Date()).split('T')[0];
 
   return (
-    <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-ink/30" onClick={onClose}>
+    <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-ink/40" onClick={onClose}>
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="schedule-send-title"
-        className="relative bg-panel rounded-xl shadow-xl w-full max-w-sm overflow-hidden focus:outline-hidden"
+        className="relative bg-panel rounded-2xl shadow-xl w-full max-w-sm overflow-hidden focus:outline-hidden"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}

@@ -1,8 +1,9 @@
 // How far along something is, by shape as well as by color: a ring (nobody has started), a half-filled ring (under way), a check (done).
-export type Progress = 'open' | 'doing' | 'done' | 'off';
+// 'no' (refused) and 'off' (no longer counts) are both a cross; only 'no' is red.
+export type Progress = 'open' | 'doing' | 'done' | 'no' | 'off';
 
-export const PROGRESS_TEXT: Record<Progress, string> = { open: 'text-alert', doing: 'text-wait', done: 'text-ok', off: 'text-ink-3' };
-export const PROGRESS_CHIP: Record<Progress, string> = { open: 'bg-alert-soft text-alert', doing: 'bg-wait-soft text-wait', done: 'bg-ok-soft text-ok', off: 'bg-soft text-ink-2' };
+export const PROGRESS_TEXT: Record<Progress, string> = { open: 'text-alert', doing: 'text-wait', done: 'text-ok', no: 'text-alert', off: 'text-ink-3' };
+export const PROGRESS_CHIP: Record<Progress, string> = { open: 'bg-alert-soft text-alert', doing: 'bg-wait-soft text-wait', done: 'bg-ok-soft text-ok', no: 'bg-alert-soft text-alert', off: 'bg-soft text-ink-2' };
 
 export function StatusIcon({ progress, className = 'h-3.5 w-3.5' }: { progress: Progress; className?: string }) {
   return (
@@ -16,7 +17,7 @@ export function StatusIcon({ progress, className = 'h-3.5 w-3.5' }: { progress: 
         <>
           <circle cx="7" cy="7" r="5.2" stroke="currentColor" strokeWidth="1.7" />
           {progress === 'doing' && <path d="M7 3.5a3.5 3.5 0 010 7z" fill="currentColor" />}
-          {progress === 'off' && <path d="M4.8 4.8l4.4 4.4M9.2 4.8l-4.4 4.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />}
+          {(progress === 'off' || progress === 'no') && <path d="M4.8 4.8l4.4 4.4M9.2 4.8l-4.4 4.4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />}
         </>
       )}
     </svg>

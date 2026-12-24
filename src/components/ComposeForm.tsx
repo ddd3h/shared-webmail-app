@@ -1227,7 +1227,7 @@ export default function ComposeForm({
 
     return (
       <div className="fixed inset-0 z-110 flex flex-col sm:items-center sm:justify-center sm:p-4">
-        <div className="absolute inset-0 bg-ink/30" onClick={requestCollapse} />
+        <div className="absolute inset-0 bg-ink/40" onClick={requestCollapse} />
         {newContactsPrompt}
         {overlay}
         {scheduleModal}
@@ -1235,7 +1235,7 @@ export default function ComposeForm({
           role="dialog"
           aria-modal="true"
           aria-label={modalTitle}
-          className={`relative w-full h-full sm:h-auto sm:max-w-5xl sm:max-h-[94vh] bg-panel sm:rounded-xl sm:shadow-xl sm:border sm:border-line flex flex-col overflow-hidden`}
+          className={`relative w-full h-full sm:h-auto sm:max-w-5xl sm:max-h-[94vh] bg-panel sm:rounded-2xl sm:shadow-xl sm:border sm:border-line flex flex-col overflow-hidden`}
           {...dragHandlers}
         >
           {dragOverlay}
@@ -1305,8 +1305,8 @@ function NewContactsPrompt({ emails, onDone }: { emails: string[]; onDone: () =>
   }
 
   return (
-    <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-ink/30">
-      <div role="dialog" aria-modal="true" aria-labelledby="new-contacts-title" className="bg-panel rounded-xl shadow-xl w-full max-w-sm p-6">
+    <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-ink/40">
+      <div role="dialog" aria-modal="true" aria-labelledby="new-contacts-title" className="bg-panel rounded-2xl shadow-xl w-full max-w-sm p-6">
         <h3 id="new-contacts-title" className="font-semibold text-ink mb-1">連絡先に追加</h3>
         <p className="text-xs text-ink-3 mb-4">
           未登録のアドレスに名前を入力してください。空欄はスキップします。
