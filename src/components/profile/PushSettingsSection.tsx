@@ -217,12 +217,12 @@ export default function PushSettingsSection() {
   const iosTooOld = iosVersion !== null && iosVersion < 16;
 
   return (
-    <FoldCard id="notifications" title="プッシュ通知とアプリのインストール" label="プッシュ通知とアプリのインストール" defaultOpen className="card rounded-2xl p-5" bodyClass="space-y-4">
+    <FoldCard id="notifications" title="プッシュ通知とアプリのインストール" label="プッシュ通知とアプリのインストール" defaultOpen bodyClass="space-y-4">
       {message && (
-        <div role={message.type === 'error' ? 'alert' : 'status'} aria-live="polite" className={`p-4 rounded-xl text-sm flex items-start gap-3 ${
+        <div role={message.type === 'error' ? 'alert' : 'status'} aria-live="polite" className={`p-4 rounded-lg text-sm flex items-start gap-3 ${
           message.type === 'success'
-            ? 'bg-ok-soft text-ok border border-ok-line'
-            : 'bg-alert-soft text-alert border border-alert-line'
+            ? 'bg-ok-soft text-ok'
+            : 'bg-alert-soft text-alert'
         }`}>
           <span aria-hidden className="shrink-0 mt-0.5">{message.type === 'success' ? '✓' : '!'}</span>
           <span className="flex-1">{message.text}</span>
@@ -232,32 +232,32 @@ export default function PushSettingsSection() {
 
       {/* Install guide */}
       {installState && installState !== 'already-installed' && (
-        <div className="rounded-xl border border-line bg-side p-4">
+        <div className="rounded-lg bg-side p-4">
           <h3 className="text-sm font-semibold text-ink-2 tracking-wide mb-4">ホーム画面に追加</h3>
 
           {installState === 'ios-safari' && (
             <div className="space-y-3">
               {iosTooOld && (
-                <div className="rounded-lg bg-wait-soft border border-wait-line p-3 text-sm text-wait">
+                <div className="rounded-lg bg-wait-soft p-3 text-sm text-wait">
                   iOS 16.4以降でプッシュ通知が利用できます（現在のiOSバージョン: {iosVersion}）。
                 </div>
               )}
               <p className="text-sm text-ink-2">iPhoneでプッシュ通知を受け取るには、まずホーム画面に追加してください。</p>
               <ol className="space-y-2 text-sm text-ink-2">
                 <li className="flex items-start gap-2">
-                  <span className="shrink-0 w-5 h-5 rounded-full bg-mark-soft text-mark text-xs font-bold flex items-center justify-center mt-0.5">1</span>
+                  <span className="shrink-0 w-5 h-5 rounded-full bg-soft text-ink-2 text-xs font-bold flex items-center justify-center mt-0.5">1</span>
                   <span>Safariの下部にある「共有」ボタン（四角から矢印が出ているアイコン）をタップ</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="shrink-0 w-5 h-5 rounded-full bg-mark-soft text-mark text-xs font-bold flex items-center justify-center mt-0.5">2</span>
+                  <span className="shrink-0 w-5 h-5 rounded-full bg-soft text-ink-2 text-xs font-bold flex items-center justify-center mt-0.5">2</span>
                   <span>「ホーム画面に追加」をタップ</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="shrink-0 w-5 h-5 rounded-full bg-mark-soft text-mark text-xs font-bold flex items-center justify-center mt-0.5">3</span>
+                  <span className="shrink-0 w-5 h-5 rounded-full bg-soft text-ink-2 text-xs font-bold flex items-center justify-center mt-0.5">3</span>
                   <span>右上の「追加」をタップして完了</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="shrink-0 w-5 h-5 rounded-full bg-mark-soft text-mark text-xs font-bold flex items-center justify-center mt-0.5">4</span>
+                  <span className="shrink-0 w-5 h-5 rounded-full bg-soft text-ink-2 text-xs font-bold flex items-center justify-center mt-0.5">4</span>
                   <span>ホーム画面のアイコンからアプリを開き、この画面で通知を有効にする</span>
                 </li>
               </ol>
@@ -265,7 +265,7 @@ export default function PushSettingsSection() {
           )}
 
           {installState === 'ios-other' && (
-            <div className="rounded-lg bg-wait-soft border border-wait-line p-4 text-sm text-wait">
+            <div className="rounded-lg bg-wait-soft p-4 text-sm text-wait">
               iOSでプッシュ通知を利用するには、<strong>Safari</strong>でこのページを開いてホーム画面に追加してください。Chrome等のブラウザではiOSのプッシュ通知は利用できません。
             </div>
           )}
@@ -274,17 +274,17 @@ export default function PushSettingsSection() {
             <div className="space-y-3">
               <p className="text-sm text-ink-2">ホーム画面に追加すると、アプリとして快適に使えます。</p>
               {deferredPrompt ? (
-                <button onClick={triggerAndroidInstall} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">
+                <button onClick={triggerAndroidInstall} className="btn btn-primary btn-sm max-md:min-h-10">
                   ホーム画面に追加
                 </button>
               ) : (
                 <ol className="space-y-2 text-sm text-ink-2">
                   <li className="flex items-start gap-2">
-                    <span className="shrink-0 w-5 h-5 rounded-full bg-mark-soft text-mark text-xs font-bold flex items-center justify-center mt-0.5">1</span>
+                    <span className="shrink-0 w-5 h-5 rounded-full bg-soft text-ink-2 text-xs font-bold flex items-center justify-center mt-0.5">1</span>
                     <span>Chromeの右上メニュー（⋮）をタップ</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <span className="shrink-0 w-5 h-5 rounded-full bg-mark-soft text-mark text-xs font-bold flex items-center justify-center mt-0.5">2</span>
+                    <span className="shrink-0 w-5 h-5 rounded-full bg-soft text-ink-2 text-xs font-bold flex items-center justify-center mt-0.5">2</span>
                     <span>「ホーム画面に追加」または「アプリをインストール」をタップ</span>
                   </li>
                 </ol>
@@ -299,7 +299,7 @@ export default function PushSettingsSection() {
       )}
 
       {installState === 'already-installed' && (
-        <div className="rounded-xl border border-line p-4 flex items-center gap-3">
+        <div className="flex items-center gap-3 rounded-lg bg-side p-4">
           <span className="w-8 h-8 rounded-full bg-ok-soft flex items-center justify-center text-ok shrink-0">
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
@@ -310,23 +310,23 @@ export default function PushSettingsSection() {
       )}
 
       {/* Push notification settings */}
-      <div className="rounded-xl border border-line bg-side p-4">
+      <div className="rounded-lg bg-side p-4">
         <h3 className="text-sm font-semibold text-ink-2 tracking-wide mb-4">プッシュ通知</h3>
 
         {notifSupported === null ? (
           <div className="text-sm text-ink-3 py-2">読み込み中…</div>
         ) : !notifSupported ? (
-          <div className="rounded-lg bg-wait-soft border border-wait-line p-4 text-sm text-wait">
+          <div className="rounded-lg bg-wait-soft p-4 text-sm text-wait">
             このブラウザはプッシュ通知に対応していません。
             {installState?.startsWith('ios') ? ' ホーム画面に追加してからSafariで開いてください（iOS 16.4以降）。' : ' Chrome・Edge・Firefox・Safari 16.4以降をお使いください。'}
           </div>
         ) : !vapidConfigured ? (
-          <div className="rounded-lg bg-wait-soft border border-wait-line p-4 text-sm text-wait">
+          <div className="rounded-lg bg-wait-soft p-4 text-sm text-wait">
             サーバーのVAPID設定が未完了です。管理者設定でVAPIDキーを生成してください。
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="rounded-xl bg-side border border-line p-4">
+            <div className="rounded-lg bg-side p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-ink mb-1">このブラウザの通知</p>
@@ -340,11 +340,11 @@ export default function PushSettingsSection() {
                 </div>
                 <div className="shrink-0">
                   {permission === 'granted' ? (
-                    <button className="btn-danger btn-sm btn max-md:min-h-10 max-md:h-10" onClick={unsubscribe} disabled={loading}>
+                    <button className="btn-danger btn-sm btn max-md:min-h-10" onClick={unsubscribe} disabled={loading}>
                       無効にする
                     </button>
                   ) : permission !== 'denied' ? (
-                    <button className="btn-primary btn-sm btn max-md:min-h-10 max-md:h-10" onClick={requestPermissionAndSubscribe} disabled={loading}>
+                    <button className="btn-primary btn-sm btn max-md:min-h-10" onClick={requestPermissionAndSubscribe} disabled={loading}>
                       {loading ? '処理中…' : '有効にする'}
                     </button>
                   ) : null}
@@ -356,7 +356,7 @@ export default function PushSettingsSection() {
               <div className="flex items-center justify-between">
                 <p className="text-xs text-ink-3">担当メールへの新着・返信で通知が届きます。</p>
                 <button
-                  className="btn btn-secondary btn-sm shrink-0 max-md:min-h-10 max-md:h-10"
+                  className="btn btn-secondary btn-sm shrink-0 max-md:min-h-10"
                   onClick={sendTestPush}
                   disabled={loading}
                 >
@@ -374,16 +374,16 @@ export default function PushSettingsSection() {
 
       {/* Registered devices */}
       {devicesError ? (
-        <div role="alert" className="rounded-xl border border-alert-line bg-alert-soft p-4 text-sm text-alert">
+        <div role="alert" className="rounded-lg bg-alert-soft p-4 text-sm text-alert">
           <p>登録済みデバイスを読み込めませんでした。</p>
-          <button type="button" onClick={() => void fetchDevices()} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10 max-md:h-10">再読み込み</button>
+          <button type="button" onClick={() => void fetchDevices()} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10">再読み込み</button>
         </div>
       ) : devices.length > 0 && (
-        <div className="rounded-xl border border-line bg-side p-4">
+        <div className="rounded-lg bg-side p-4">
           <h3 className="text-sm font-semibold text-ink-2 tracking-wide mb-4">登録済みデバイス</h3>
           <div className="space-y-2">
             {devices.map(dev => (
-              <div key={dev.id} className="flex items-center gap-3 p-3 rounded-xl bg-side border border-line">
+              <div key={dev.id} className="flex items-center gap-3 rounded-lg bg-panel p-3">
                 <div className="shrink-0 w-9 h-9 rounded-full bg-panel border border-line flex items-center justify-center">
                   {platformIcon(dev.platform)}
                 </div>

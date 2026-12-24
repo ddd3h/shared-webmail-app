@@ -59,7 +59,7 @@ export default function MattermostChannelsCard() {
   const toggleUser = (id: string) => setForm(f => ({ ...f, user_ids: f.user_ids.includes(id) ? f.user_ids.filter(x => x !== id) : [...f.user_ids, id] }));
 
   return (
-    <FoldCard title="Mattermost 議論の投稿先" label="Mattermost 議論の投稿先" className="card p-6" bodyClass="">
+    <FoldCard title="Mattermost 議論の投稿先" label="Mattermost 議論の投稿先" bodyClass="">
       <div className="space-y-4">
         <p className="text-xs text-ink-3">「Mattermostで議論」ボタンで選べるチャンネルを登録します。公開は、スレッドを見られる人なら誰でも選べます。非公開は、選んだ人（と管理者）だけが選べます。</p>
         {msg && <p className={`text-sm ${msg.ok ? 'text-ok' : 'text-alert'}`}>{msg.text}</p>}

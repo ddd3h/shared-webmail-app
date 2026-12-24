@@ -7,7 +7,7 @@ import ApiDocsActions from '@/components/profile/ApiDocsActions';
 export const metadata: Metadata = { title: 'APIドキュメント' };
 
 const METHOD_COLOR: Record<string, string> = {
-  GET: 'bg-mark-soft text-mark', POST: 'bg-ok-soft text-ok', PATCH: 'bg-wait-soft text-wait', DELETE: 'bg-alert-soft text-alert',
+  GET: 'bg-soft text-ink-2', POST: 'bg-ok-soft text-ok', PATCH: 'bg-wait-soft text-wait', DELETE: 'bg-alert-soft text-alert',
 };
 
 const Code = ({ children }: { children: string }) => (
@@ -17,7 +17,7 @@ const Code = ({ children }: { children: string }) => (
 // Only reachable when signed in: it lives under (app), and src/proxy.ts sends everyone else to /login.
 export default function ApiDocsPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="max-w-3xl space-y-6">
       <div>
         <Link href="/profile?tab=tokens" className="inline-flex min-h-10 items-center text-sm text-mark hover:underline md:min-h-0">← プロフィールに戻る</Link>
         <h1 className="mt-2 text-xl font-bold text-ink">APIドキュメント</h1>
@@ -28,7 +28,7 @@ export default function ApiDocsPage() {
 
       <ApiDocsActions />
 
-      <section className="card rounded-2xl space-y-3 p-5">
+      <section className="border-t border-line pt-6 space-y-3">
         <h2 className="font-semibold text-ink">はじめかた</h2>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-2">
           <li>プロフィールの「APIトークン」タブで、<strong>許可するアクセス</strong>（経費申請・出張申請）を1つ以上選び、名前を付けて発行します（直近の確認から時間が経っていればパスワードの入れ直しを求めます）。</li>
@@ -47,7 +47,7 @@ export default function ApiDocsPage() {
         </ul>
       </section>
 
-      <section className="card space-y-3 rounded-2xl p-5" aria-label="許可できるアクセス">
+      <section className="border-t border-line pt-6 space-y-3" aria-label="許可できるアクセス">
         <h2 className="font-semibold text-ink">許可できるアクセス（スコープ）</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -67,7 +67,7 @@ export default function ApiDocsPage() {
       </section>
 
       {API_TOKEN_SCOPE_LIST.map(k => (
-        <section key={k.scope} className="card rounded-2xl space-y-4 p-5" aria-label={k.label}>
+        <section key={k.scope} className="border-t border-line pt-6 space-y-4" aria-label={k.label}>
           <div>
             <h2 className="font-semibold text-ink">{k.label}（<code className="text-sm">/api/token/{k.scope}</code>）</h2>
             <p className="mt-1 text-sm text-ink-2">{k.description}。ルールは画面と同じです。返金・振込・経理の操作はできません。</p>
@@ -89,7 +89,7 @@ export default function ApiDocsPage() {
         </section>
       ))}
 
-      <section className="card rounded-2xl space-y-3 p-5">
+      <section className="border-t border-line pt-6 space-y-3">
         <h2 className="font-semibold text-ink">エラー</h2>
         <p className="text-sm text-ink-2">失敗したときは、状態コードと <code className="text-xs">{'{ "error": "…" }'}</code> が返ります。</p>
         <div className="overflow-x-auto">

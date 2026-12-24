@@ -10,13 +10,13 @@ import {
 
 type Loaded = { applicable: true; years: number[]; default_year: number; year: number; status: YearEndStatus | 'none'; data: YearEndData };
 const FIELD_LABEL: Record<string, string> = { name: '氏名', birth_date: '生年月日', income_estimate: '所得の見込み', company: '前職の会社名' };
-const STATUS_STYLE: Record<string, string> = { none: 'bg-soft text-ink-2', draft: 'bg-wait-soft text-wait', submitted: 'bg-mark-soft text-mark', confirmed: 'bg-ok-soft text-ok' };
+const STATUS_STYLE: Record<string, string> = { none: 'bg-soft text-ink-2', draft: 'bg-wait-soft text-wait', submitted: 'bg-soft text-ink-2', confirmed: 'bg-ok-soft text-ok' };
 
 // A whole-yen amount typed as digits; empty = not entered.
 function Yen({ id, label, value, onChange, help }: { id: string; label: string; value: number | null; onChange: (v: number | null) => void; help?: string }) {
   return (
     <div>
-      <label className="text-xs text-ink-2" htmlFor={id}>{label}</label>
+      <label className="label" htmlFor={id}>{label}</label>
       <div className="flex items-center gap-1">
         <input id={id} className={inp} inputMode="numeric" autoComplete="off" value={value === null ? '' : String(value)}
           onChange={e => { const t = e.target.value.replace(/[^\d]/g, '').slice(0, 9); onChange(t === '' ? null : Number(t)); }} />
@@ -30,7 +30,7 @@ function Yen({ id, label, value, onChange, help }: { id: string; label: string; 
 function Pick<T extends string>({ id, label, value, options, labels, onChange }: { id: string; label: string; value: T; options: readonly T[]; labels: Record<T, string>; onChange: (v: T) => void }) {
   return (
     <div>
-      <label className="text-xs text-ink-2" htmlFor={id}>{label}</label>
+      <label className="label" htmlFor={id}>{label}</label>
       <select id={id} className={inp} value={value} onChange={e => onChange(e.target.value as T)}>{options.map(o => <option key={o} value={o}>{labels[o]}</option>)}</select>
     </div>
   );
@@ -45,8 +45,8 @@ function Check({ id, label, checked, onChange }: { id: string; label: string; ch
 }
 
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
-  <fieldset className="space-y-3 rounded-xl border border-line p-3">
-    <legend className="px-1 text-sm font-semibold text-ink">{title}</legend>
+  <fieldset className="space-y-3 border-t border-line pt-4">
+    <legend className="float-left mb-3 w-full text-sm font-bold text-ink [&+*]:clear-both">{title}</legend>
     {children}
   </fieldset>
 );
@@ -56,8 +56,8 @@ function PersonFields({ p, set, id, hint }: { p: Person; set: (p: Person) => voi
   return (
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <div><label className="text-xs text-ink-2" htmlFor={`${id}-name`}>氏名</label><input id={`${id}-name`} className={inp} maxLength={60} value={p.name} onChange={e => set({ ...p, name: e.target.value })} /></div>
-        <div><label className="text-xs text-ink-2" htmlFor={`${id}-birth`}>生年月日</label><input id={`${id}-birth`} type="date" className={inp} value={p.birth_date} onChange={e => set({ ...p, birth_date: e.target.value })} /></div>
+        <div><label className="label" htmlFor={`${id}-name`}>氏名</label><input id={`${id}-name`} className={inp} maxLength={60} value={p.name} onChange={e => set({ ...p, name: e.target.value })} /></div>
+        <div><label className="label" htmlFor={`${id}-birth`}>生年月日</label><input id={`${id}-birth`} type="date" className={inp} value={p.birth_date} onChange={e => set({ ...p, birth_date: e.target.value })} /></div>
         <Yen id={`${id}-income`} label="今年の所得の見込み（合計所得金額）" value={p.income_estimate} onChange={v => set({ ...p, income_estimate: v })} help="給与だけなら、給与収入から給与所得控除を引いた額です。収入が無ければ 0 を入れます" />
         <Pick id={`${id}-dis`} label="障害" value={p.disability} options={DISABILITIES} labels={DISABILITY_LABEL} onChange={(v: Disability) => set({ ...p, disability: v })} />
       </div>
@@ -94,12 +94,12 @@ export default function YearEndSection() {
   useEffect(() => { load(null); }, [load]);
 
   if (st === false) return null; // contractors, dispatched workers: not adjusted by this company
-  if (st === null) return <FoldCard id="year-end" title="年末調整" label="年末調整" className="card rounded-2xl p-5"><p className="text-sm text-ink-3">読み込み中…</p></FoldCard>;
+  if (st === null) return <FoldCard id="year-end" title="年末調整" label="年末調整"><p className="text-sm text-ink-3">読み込み中…</p></FoldCard>;
   if (st === 'error') return (
-    <FoldCard id="year-end" title="年末調整" label="年末調整" className="card rounded-2xl p-5">
-      <div className="rounded-xl border border-line bg-panel px-4 py-6 text-center" role="alert">
+    <FoldCard id="year-end" title="年末調整" label="年末調整">
+      <div className="border-y border-line px-4 py-10 text-center" role="alert">
         <p className="text-sm text-alert">年末調整の情報を読み込めませんでした。時間をおいてもう一度お試しください。</p>
-        <button type="button" onClick={() => { setSt(null); void load(null); }} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10 max-md:h-10">再読み込み</button>
+        <button type="button" onClick={() => { setSt(null); void load(null); }} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10">再読み込み</button>
       </div>
     </FoldCard>
   );
@@ -134,7 +134,7 @@ export default function YearEndSection() {
 
   const spouseOn = d.spouse !== null;
   return (
-    <FoldCard id="year-end" title="年末調整" label="年末調整" badge={STATUS_LABEL[status as YearEndStatus] ?? '未入力'} className="card rounded-2xl p-5" bodyClass="space-y-4">
+    <FoldCard id="year-end" title="年末調整" label="年末調整" badge={STATUS_LABEL[status as YearEndStatus] ?? '未入力'} bodyClass="space-y-4">
       <p className="text-xs text-ink-3">年末調整に使う、配偶者・扶養親族・各種控除を入力します。本人・経理担当・人事担当・システム管理者だけが見られます。マイナンバーは、ここでは入力しません（別の方法で提出してください）。</p>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -191,7 +191,7 @@ export default function YearEndSection() {
         <Check id="ye-prev" label="今年、他の会社から給与をもらっていた（中途入社）" checked={d.previous_job.has} onChange={v => setD({ ...d, previous_job: { ...d.previous_job, has: v } })} />
         {d.previous_job.has && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="sm:col-span-2"><label className="text-xs text-ink-2" htmlFor="ye-prev-co">前の会社の名前</label><input id="ye-prev-co" className={inp} maxLength={100} value={d.previous_job.company} onChange={e => setD({ ...d, previous_job: { ...d.previous_job, company: e.target.value } })} /></div>
+            <div className="sm:col-span-2"><label className="label" htmlFor="ye-prev-co">前の会社の名前</label><input id="ye-prev-co" className={inp} maxLength={100} value={d.previous_job.company} onChange={e => setD({ ...d, previous_job: { ...d.previous_job, company: e.target.value } })} /></div>
             <Yen id="ye-prev-inc" label="支払金額" value={d.previous_job.income} onChange={v => setD({ ...d, previous_job: { ...d.previous_job, income: v } })} help="前の会社の源泉徴収票の「支払金額」" />
             <Yen id="ye-prev-tax" label="源泉徴収税額" value={d.previous_job.tax_withheld} onChange={v => setD({ ...d, previous_job: { ...d.previous_job, tax_withheld: v } })} />
             <Yen id="ye-prev-soc" label="社会保険料等の金額" value={d.previous_job.social_insurance} onChange={v => setD({ ...d, previous_job: { ...d.previous_job, social_insurance: v } })} />
@@ -200,7 +200,7 @@ export default function YearEndSection() {
       </Group>
 
       <div>
-        <label className="text-xs text-ink-2" htmlFor="ye-note">備考（経理・人事へのメモ）</label>
+        <label className="label" htmlFor="ye-note">備考（経理・人事へのメモ）</label>
         <textarea id="ye-note" className={inp} rows={2} maxLength={500} value={d.note} onChange={e => setD({ ...d, note: e.target.value })} />
       </div>
 

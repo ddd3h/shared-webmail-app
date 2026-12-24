@@ -61,11 +61,11 @@ export default function BankAccountSection() {
     ? (saved.verified ? 'border-ok-line bg-ok-soft text-ok' : 'border-wait-line bg-wait-soft text-wait')
     : 'border-line bg-soft text-ink-2';
   return (
-    <FoldCard id="bank" title="受取口座" label="受取口座" badge={loaded && !loadError ? badge : undefined} defaultOpen className="card rounded-2xl p-5" bodyClass="space-y-3">
+    <FoldCard id="bank" title="受取口座" label="受取口座" badge={loaded && !loadError ? badge : undefined} defaultOpen bodyClass="space-y-3">
       {!loaded ? <p className="text-sm text-ink-3">読み込み中…</p> : loadError ? (
-        <div className="rounded-xl border border-line bg-panel px-4 py-8 text-center" role="alert">
+        <div className="border-y border-line px-4 py-10 text-center" role="alert">
           <p className="text-sm text-alert">受取口座を読み込めませんでした。時間をおいてもう一度お試しください。</p>
-          <button type="button" onClick={() => { setLoaded(false); void load(); }} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10 max-md:h-10">再読み込み</button>
+          <button type="button" onClick={() => { setLoaded(false); void load(); }} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10">再読み込み</button>
         </div>
       ) : (
         <>
@@ -74,21 +74,21 @@ export default function BankAccountSection() {
           </div>
         <p className="text-xs text-ink-3">給与・報酬・経費の立替金を受け取る口座です。登録しておくと、支払日の一括振込にそのまま使われます。口座番号は暗号化して保存され、本人と経理担当・管理者が見られます。</p>
         <div className="grid grid-cols-[1fr_6rem] gap-2">
-          <div><label className="text-xs text-ink-2" htmlFor="bank-name">銀行名</label><input id="bank-name" className={`${inp} max-md:min-h-10`} placeholder="みずほ銀行" value={d.bank_name} onChange={set('bank_name')} /></div>
-          <div><label className="text-xs text-ink-2" htmlFor="bank-code">銀行コード</label><input id="bank-code" className={`${inp} max-md:min-h-10`} inputMode="numeric" maxLength={4} placeholder="0001" value={d.bank_code} onChange={set('bank_code')} /></div>
+          <div><label className="label" htmlFor="bank-name">銀行名</label><input id="bank-name" className={`${inp} max-md:min-h-10`} placeholder="みずほ銀行" value={d.bank_name} onChange={set('bank_name')} /></div>
+          <div><label className="label" htmlFor="bank-code">銀行コード</label><input id="bank-code" className={`${inp} max-md:min-h-10`} inputMode="numeric" maxLength={4} placeholder="0001" value={d.bank_code} onChange={set('bank_code')} /></div>
         </div>
         <div className="grid grid-cols-[1fr_6rem] gap-2">
-          <div><label className="text-xs text-ink-2" htmlFor="branch-name">支店名</label><input id="branch-name" className={`${inp} max-md:min-h-10`} placeholder="新宿支店" value={d.branch_name} onChange={set('branch_name')} /></div>
-          <div><label className="text-xs text-ink-2" htmlFor="branch-code">支店コード</label><input id="branch-code" className={`${inp} max-md:min-h-10`} inputMode="numeric" maxLength={3} placeholder="123" value={d.branch_code} onChange={set('branch_code')} /></div>
+          <div><label className="label" htmlFor="branch-name">支店名</label><input id="branch-name" className={`${inp} max-md:min-h-10`} placeholder="新宿支店" value={d.branch_name} onChange={set('branch_name')} /></div>
+          <div><label className="label" htmlFor="branch-code">支店コード</label><input id="branch-code" className={`${inp} max-md:min-h-10`} inputMode="numeric" maxLength={3} placeholder="123" value={d.branch_code} onChange={set('branch_code')} /></div>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div><label className="text-xs text-ink-2" htmlFor="bank-account-type">預金種目</label>
+          <div><label className="label" htmlFor="bank-account-type">預金種目</label>
             <select id="bank-account-type" className={`${inp} max-md:min-h-10`} value={d.account_type} onChange={set('account_type')}>
               {(Object.keys(ACCOUNT_TYPE_LABEL) as AccountType[]).map(t => <option key={t} value={t}>{ACCOUNT_TYPE_LABEL[t]}</option>)}
             </select></div>
-          <div><label className="text-xs text-ink-2" htmlFor="bank-account-number">口座番号</label><input id="bank-account-number" className={`${inp} max-md:min-h-10`} inputMode="numeric" maxLength={7} placeholder="1234567" value={d.account_number} onChange={set('account_number')} /></div>
+          <div><label className="label" htmlFor="bank-account-number">口座番号</label><input id="bank-account-number" className={`${inp} max-md:min-h-10`} inputMode="numeric" maxLength={7} placeholder="1234567" value={d.account_number} onChange={set('account_number')} /></div>
         </div>
-        <div><label className="text-xs text-ink-2" htmlFor="bank-account-holder">口座名義（カナ）</label><input id="bank-account-holder" className={`${inp} max-md:min-h-10`} placeholder="ヤマダ タロウ" value={d.account_holder} onChange={set('account_holder')} /></div>
+        <div><label className="label" htmlFor="bank-account-holder">口座名義（カナ）</label><input id="bank-account-holder" className={`${inp} max-md:min-h-10`} placeholder="ヤマダ タロウ" value={d.account_holder} onChange={set('account_holder')} /></div>
         <div role="status" aria-live="polite"><Notice msg={msg} /></div>
         <div className="flex justify-end">
           <button className={`${btnPrimary} max-md:min-h-10`} disabled={saving || !d.bank_name.trim() || !d.branch_name.trim() || !d.account_number || !d.account_holder.trim()} onClick={save}>{saving ? '保存中…' : '保存'}</button>

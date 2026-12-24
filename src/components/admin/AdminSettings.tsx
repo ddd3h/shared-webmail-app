@@ -630,7 +630,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
 
           <FreeeSettingsCard />
 
-          <FoldCard title="アプリ基本設定" className="card p-6" bodyClass="">
+          <FoldCard title="アプリ基本設定" bodyClass="">
             <div className="space-y-4">
               <div>
                 <label className="label">アプリURL（NEXT_PUBLIC_APP_URL）</label>
@@ -654,7 +654,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title={<span className="flex items-center gap-2 text-alert"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m0 0v2m0-2h2m-2 0H10m11-3V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2h11l4 4V12z" /></svg>セキュリティ設定</span>} className="card p-6 border-alert-line bg-alert-soft/10" bodyClass="">
+          <FoldCard title={<span className="flex items-center gap-2 text-alert"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m0 0v2m0-2h2m-2 0H10m11-3V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2h11l4 4V12z" /></svg>セキュリティ設定</span>} bodyClass="">
             <div className="space-y-4">
               <div>
                 <label className="label">SESSION_SECRET</label>
@@ -677,7 +677,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="インフラ設定" className="card p-6" bodyClass="">
+          <FoldCard title="インフラ設定" bodyClass="">
             <div className="space-y-4">
               <div>
                 <label className="label">REDIS_URL (キュー管理用)</label>
@@ -690,7 +690,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="アカウント追加時のデフォルト" className="card p-6" bodyClass="">
+          <FoldCard title="アカウント追加時のデフォルト" bodyClass="">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-3">
                 <h3 className="text-xs font-bold text-ink-3 uppercase">IMAP (受信)</h3>
@@ -733,7 +733,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="管理者通知設定 (SMTP)" className="card p-6" bodyClass="">
+          <FoldCard title="管理者通知設定 (SMTP)" bodyClass="">
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
@@ -779,7 +779,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="Web Push (VAPID)" className="card p-6" bodyClass="">
+          <FoldCard title="Web Push (VAPID)" bodyClass="">
             <div className="space-y-3">
               <div>
                 <label className="label">VAPID 公開鍵</label>
@@ -797,7 +797,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="Mattermost" className="card p-6" bodyClass="">
+          <FoldCard title="Mattermost" bodyClass="">
             <div className="space-y-3">
               <div>
                 <label className="label">Base URL</label>
@@ -827,14 +827,14 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="同期設定" className="card p-6" bodyClass="">
+          <FoldCard title="同期設定" bodyClass="">
             <div>
               <label className="label">同期間隔（秒）</label>
               <input type="number" className="input" value={getVal('SYNC_DEFAULT_INTERVAL_SEC')} onChange={e => setVal('SYNC_DEFAULT_INTERVAL_SEC', e.target.value)} placeholder="180" />
             </div>
           </FoldCard>
 
-          <FoldCard title="AI返信アシスト" className="card p-6" bodyClass="">
+          <FoldCard title="AI返信アシスト" bodyClass="">
             <p className="text-xs text-ink-3 mb-4">OpenRouter経由でAIによる返信文生成・校正を利用できます。APIキーは <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-mark hover:underline">openrouter.ai</a> で取得してください。</p>
             <div className="space-y-3">
               <div>
@@ -859,7 +859,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="Google OAuth" className="card p-6" bodyClass="">
+          <FoldCard title="Google OAuth" bodyClass="">
             <p className="text-xs text-ink-3 mb-4">Google連絡帳同期に必要なOAuthクライアント認証情報です。<a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer" className="text-mark hover:underline">Google Cloud Console</a> で取得してください。</p>
             <div className="space-y-3">
               <div>
@@ -873,7 +873,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="Google 連絡帳" className="card p-6" bodyClass="">
+          <FoldCard title="Google 連絡帳" bodyClass="">
             <p className="text-xs text-ink-3 mb-4">Googleアカウントを連携し、Google Contactsの連絡先を社内連絡帳に同期します。</p>
             <div className="flex items-center gap-3 flex-wrap">
               <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${googleLinked ? 'bg-ok-soft text-ok' : 'bg-soft text-ink-3'}`}>
@@ -906,7 +906,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="PWA アイコン" className="card p-6" bodyClass="">
+          <FoldCard title="PWA アイコン" bodyClass="">
             <p className="text-xs text-ink-3 mb-4">ホーム画面に追加したときに表示されるアイコンです。正方形のPNG画像（512×512px以上推奨）をアップロードしてください。</p>
             <div className="flex items-start gap-5 flex-wrap">
               <div className="flex flex-col items-center gap-1.5">
@@ -962,7 +962,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="通知バッジアイコン" className="card p-6" bodyClass="">
+          <FoldCard title="通知バッジアイコン" bodyClass="">
             <p className="text-xs text-ink-3 mb-4">
               Android通知のステータスバーに表示される小さいアイコンです。透過PNG（背景なし・白いシルエットのみ）を使ってください。
               通常のPWAアイコンをそのまま使うと、透過が無いため塗りつぶした四角（■）で表示されてしまいます。
@@ -1051,7 +1051,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
               {mailboxes.map(mb => {
                 const ss = mb.sync_state;
                 const status = ss?.status ?? 'none';
-                const statusColor = status === 'idle' ? 'bg-ok-soft text-ok' : status === 'running' ? 'bg-mark-soft text-mark' : status === 'error' ? 'bg-alert-soft text-alert' : 'bg-soft text-ink-3';
+                const statusColor = status === 'idle' ? 'bg-ok-soft text-ok' : status === 'running' ? 'bg-soft text-ink-2' : status === 'error' ? 'bg-alert-soft text-alert' : 'bg-soft text-ink-3';
                 const statusLabel = status === 'idle' ? '正常' : status === 'running' ? '同期中' : status === 'error' ? 'エラー' : '未同期';
                 const fmt = (d: string | null) => d ? new Date(d).toLocaleString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
                 const tr = testResults[mb.id];
@@ -1067,7 +1067,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                             {status === 'running' && <span className="w-1.5 h-1.5 rounded-full bg-mark animate-pulse mr-1.5" />}
                             {statusLabel}
                           </span>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset ${mb.type === 'team' ? 'bg-soft text-ink-2 ring-line' : 'bg-mark-soft text-mark ring-mark-line'}`}>
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset ${mb.type === 'team' ? 'bg-soft text-ink-2 ring-line' : 'bg-soft text-ink-2 ring-mark-line'}`}>
                             {mb.type === 'team' ? 'チーム' : '個人'}
                           </span>
                         </div>
@@ -1077,7 +1077,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                           {mb.credentials?.imap_host && (
                             <p className="text-xs text-ink-3">IMAP: {mb.credentials.imap_host}</p>
                           )}
-                          <span className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-sm font-medium ${mb.sync_mode === 'idle' ? 'bg-mark-soft text-mark' : 'bg-soft text-ink-2'}`}>
+                          <span className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-sm font-medium ${mb.sync_mode === 'idle' ? 'bg-soft text-ink-2' : 'bg-soft text-ink-2'}`}>
                             {mb.sync_mode === 'idle' ? (
                               <><span className="w-1.5 h-1.5 rounded-full bg-mark animate-pulse" />IDLE</>
                             ) : 'ポーリング'}
@@ -1221,7 +1221,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
 
           {/* New user form */}
           {showUserForm && (
-            <div className="card p-5 border-mark-line bg-mark-soft">
+            <div className="card p-5 border-line bg-soft">
               <h2 className="font-semibold text-ink mb-4">新規ユーザー</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -1323,7 +1323,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                           {u.role === 'admin' ? '管理者' : '一般'}
                         </span>
                         {u.feature_preset && u.feature_preset !== 'all' && isFeaturePreset(u.feature_preset) && (
-                          <span className="inline-flex items-center rounded-full bg-mark-soft px-2 py-0.5 text-xs font-medium text-mark ring-1 ring-inset ring-mark-line">
+                          <span className="inline-flex items-center rounded-full bg-soft px-2 py-0.5 text-xs font-medium text-ink-2 ring-1 ring-inset ring-mark-line">
                             {PRESET_LABEL[u.feature_preset]}
                           </span>
                         )}
@@ -1430,7 +1430,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                 <p className="px-4 py-2 text-xs text-ink-3 sm:hidden">表は横にスワイプできます</p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm min-w-[400px]">
-                    <thead className="bg-side border-b border-line">
+                    <thead className="border-b border-line">
                       <tr>
                         <th className="text-left px-4 py-2.5 text-xs font-semibold text-ink-3 whitespace-nowrap">アドレス / ドメイン</th>
                         <th className="text-left px-4 py-2.5 text-xs font-semibold text-ink-3 whitespace-nowrap">メモ</th>
@@ -1536,7 +1536,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
       {/* Mailbox Settings Modal */}
       {showMbModal && (
         <div className="fixed inset-0 z-70 flex items-end sm:items-center justify-center sm:p-4">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowMbModal(false)} />
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setShowMbModal(false)} />
           <div ref={mbDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="mb-modal-title" className="relative bg-panel rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto overscroll-contain focus:outline-hidden">
             <div className="sticky top-0 z-10 bg-panel border-b border-line rounded-t-2xl">
               <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-edge sm:hidden" />

@@ -26,11 +26,11 @@ export default function PersonalInfoSection() {
     ['システムの権限', info.is_admin ? '管理者' : '一般'], ['Mattermost連携', info.mattermost_linked ? '連携済み（通知のDMが届きます）' : '未連携'],
   ] : [];
   return (
-    <FoldCard title="個人情報" label="個人情報" className="card rounded-2xl p-5" bodyClass="space-y-4" defaultOpen>
+    <FoldCard title="個人情報" label="個人情報" bodyClass="space-y-4" defaultOpen>
       {!info ? (loadError ? (
         <div className="rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-sm text-alert" role="alert">
           <p>個人情報を読み込めませんでした。時間をおいてもう一度お試しください。</p>
-          <button type="button" onClick={() => void load()} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10 max-md:h-10">再読み込み</button>
+          <button type="button" onClick={() => void load()} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10">再読み込み</button>
         </div>
       ) : <p className="text-sm text-ink-3">読み込み中…</p>) : (
         <dl className="grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">

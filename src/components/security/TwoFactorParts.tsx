@@ -11,7 +11,7 @@ export function CodeStep({ onSubmit, onCancel, trustDays, busy, error }: { onSub
   return (
     <form onSubmit={e => { e.preventDefault(); onSubmit(code, trust && !recovery); }} className="space-y-4">
       <p className="text-sm text-ink-2">{recovery ? '保存してある回復コードを1つ入力してください。' : '認証アプリに表示されている6桁のコードを入力してください。'}</p>
-      {error && <div className="rounded-lg bg-alert-soft border border-alert-line p-3 text-sm text-alert" role="alert">{error}</div>}
+      {error && <div className="rounded-lg bg-alert-soft p-3 text-sm text-alert" role="alert">{error}</div>}
       <div>
         <label className="label" htmlFor="mfa-code">{recovery ? '回復コード' : '認証コード'}</label>
         <input
@@ -44,7 +44,7 @@ export function SetupStep({ qr, secret, onSubmit, onCancel, busy, error }: { qr:
         <p className="mt-1">アプリに次のキーを手入力してください（時間ベース）。</p>
         <code className="mt-1 block break-all rounded-sm bg-side px-2 py-1.5 font-mono text-sm text-ink" aria-label="設定キー">{secret.replace(/(.{4})/g, '$1 ').trim()}</code>
       </details>
-      {error && <div className="rounded-lg bg-alert-soft border border-alert-line p-3 text-sm text-alert" role="alert">{error}</div>}
+      {error && <div className="rounded-lg bg-alert-soft p-3 text-sm text-alert" role="alert">{error}</div>}
       <div>
         <label className="label" htmlFor="mfa-setup-code">アプリに表示された6桁のコード</label>
         <input id="mfa-setup-code" className="input tracking-widest text-center text-lg" value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="123456" required />

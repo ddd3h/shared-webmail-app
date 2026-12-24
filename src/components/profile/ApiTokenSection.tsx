@@ -43,7 +43,7 @@ function ScopePicker({ selected, onToggle, idPrefix, groupLabel = '許可する�
         const off = disabled || blocked;
         return (
           <label key={s.scope}
-            className={`flex items-start gap-2.5 rounded-xl border p-3 transition-colors ${checked ? 'border-mark bg-mark-soft ring-1 ring-mark' : 'border-line bg-panel hover:border-edge'} ${off ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+            className={`flex items-start gap-2.5 rounded-lg border p-3 transition-colors ${checked ? 'border-ink bg-side' : 'border-line bg-panel hover:border-edge'} ${off ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
             <input
               type="checkbox"
               className="mt-0.5 h-4 w-4 shrink-0 rounded border-edge text-mark focus:ring-mark"
@@ -208,22 +208,19 @@ export default function ApiTokenSection() {
       title="APIトークン"
       label="APIトークン"
       defaultOpen
-      className="card rounded-2xl p-5"
       bodyClass="space-y-4"
       action={
         <Link href="/profile/api-docs" aria-label="APIドキュメントを開く" title="APIドキュメント"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-panel text-xs font-bold text-ink-3 transition-colors hover:border-mark hover:text-mark focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:h-7 md:w-7">
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-panel text-xs font-bold text-ink-3 transition-colors hover:border-edge hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:h-7 md:w-7">
           i
         </Link>
       }
     >
-      <div className="rounded-xl border border-mark-line bg-mark-soft px-4 py-3">
-        <p className="text-xs leading-relaxed text-mark">
-          AIエージェントやスクリプトから、本人として操作するための鍵です。発行時に <strong>許可するアクセス</strong> を選び、選んだAPIだけを呼べるようにします。発行後も「アクセスを変更」から変更できます。1週間使わないと自動で失効します。
-        </p>
-      </div>
+      <p className="text-[0.8125rem] leading-relaxed text-ink-2">
+        AIエージェントやスクリプトから、本人として操作するための鍵です。発行時に <strong>許可するアクセス</strong> を選び、選んだAPIだけを呼べるようにします。発行後も「アクセスを変更」から変更できます。1週間使わないと自動で失効します。
+      </p>
 
-      <div className="space-y-4 rounded-xl border border-line bg-side p-4">
+      <div className="space-y-4 rounded-lg bg-side p-4">
         <div>
           <p className="label mb-1.5">許可するアクセス <span className="text-xs font-normal text-ink-3">（1つ以上）</span></p>
           <ScopePicker selected={scopes} onToggle={toggleScope} idPrefix="api-token-new" isUnavailable={isUnavailable} />
@@ -243,7 +240,7 @@ export default function ApiTokenSection() {
         </div>
         {error && <p className="rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-sm text-alert" role="alert">{error}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <button onClick={issue} disabled={busy || !name.trim() || scopes.length === 0} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">
+          <button onClick={issue} disabled={busy || !name.trim() || scopes.length === 0} className="btn btn-primary btn-sm max-md:min-h-10">
             {busy ? '発行中…' : '発行する'}
           </button>
           <span className="text-[11px] text-ink-3">発行時にパスワードの確認を求めることがあります</span>
@@ -251,12 +248,12 @@ export default function ApiTokenSection() {
       </div>
 
       {issued && (
-        <div className="space-y-2 rounded-xl border border-wait-line bg-wait-soft p-4" role="status">
+        <div className="space-y-2 rounded-lg bg-wait-soft p-4" role="status">
           <p className="text-sm font-medium text-wait">トークンを発行しました。このページを離れると、二度と表示できません。</p>
           <p className="text-xs text-wait">許可したアクセス: {issued.scopes.map(s => API_TOKEN_SCOPES[s]?.label ?? s).join('、')}</p>
           <code data-testid="issued-token" className="block break-all rounded-lg border border-wait-line bg-panel px-2.5 py-2 text-xs">{issued.token}</code>
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={copy} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">{copied ? 'コピーしました' : 'コピー'}</button>
+            <button onClick={copy} className="btn btn-secondary btn-sm max-md:min-h-10">{copied ? 'コピーしました' : 'コピー'}</button>
             <span role="status" aria-live="polite" className="text-[11px] text-wait">{copied ? 'クリップボードにコピーしました' : 'トークンは安全な場所に保管し、会話や文書に貼らないでください'}</span>
           </div>
           <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-primary p-2.5 text-[11px] leading-relaxed text-gray-100">{`curl -H "Authorization: Bearer $TOKEN" ${origin}/api/token/${exampleScope}`}</pre>
@@ -271,19 +268,19 @@ export default function ApiTokenSection() {
       {loading ? (
         <p className="text-sm text-ink-3">読み込み中…</p>
       ) : loadError ? (
-        <div className="rounded-xl border border-alert-line bg-alert-soft px-3 py-3 text-sm text-alert">
+        <div className="rounded-lg bg-alert-soft px-3 py-3 text-sm text-alert">
           <p>{loadError}</p>
-          <button type="button" onClick={() => { setLoading(true); void load(); }} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10 max-md:h-10">再読み込み</button>
+          <button type="button" onClick={() => { setLoading(true); void load(); }} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10">再読み込み</button>
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-line py-6 text-center">
+        <div className="border-y border-line py-8 text-center">
           <p className="text-sm text-ink-3">発行したトークンはありません</p>
           <p className="mt-1 text-xs text-ink-3">上のフォームから、必要なアクセスだけを許可して発行できます。</p>
         </div>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="rows">
           {items.map(t => (
-            <li key={t.id} className="rounded-xl border border-line bg-panel p-3.5">
+            <li key={t.id} className="row">
               <div className="flex flex-wrap items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium text-ink">{t.name}</p>
@@ -292,8 +289,8 @@ export default function ApiTokenSection() {
                 <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLE[t.status]}`}>{STATUS_LABEL[t.status]}</span>
               </div>
               {editingId === t.id ? (
-                <div className="mt-2.5 space-y-3 rounded-xl border border-mark-line bg-mark-soft p-3">
-                  <p className="text-xs font-semibold text-mark">許可するアクセスを変更</p>
+                <div className="mt-2.5 space-y-3 rounded-lg bg-soft p-3">
+                  <p className="text-xs font-semibold text-ink">許可するアクセスを変更</p>
                   <ScopePicker
                     selected={editScopes}
                     onToggle={toggleEditScope}
@@ -305,8 +302,8 @@ export default function ApiTokenSection() {
                   <p className="text-[11px] text-ink-3">変更はすぐに反映されます。トークン本体と有効期限は変わりません。</p>
                   {editError && <p role="alert" className="rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-xs text-alert">{editError}</p>}
                   <div className="flex flex-wrap justify-end gap-2">
-                    <button type="button" onClick={cancelEdit} disabled={editBusy} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">キャンセル</button>
-                    <button type="button" onClick={() => saveEdit(t)} disabled={editBusy || editScopes.length === 0} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">
+                    <button type="button" onClick={cancelEdit} disabled={editBusy} className="btn btn-secondary btn-sm max-md:min-h-10">キャンセル</button>
+                    <button type="button" onClick={() => saveEdit(t)} disabled={editBusy || editScopes.length === 0} className="btn btn-primary btn-sm max-md:min-h-10">
                       {editBusy ? '変更中…' : '変更を保存'}
                     </button>
                   </div>
@@ -315,7 +312,7 @@ export default function ApiTokenSection() {
                 <>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {t.scopes.map(s => (
-                      <span key={s} className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${isUnavailable(s) ? 'bg-soft text-ink-3' : 'bg-mark-soft text-mark'}`}>{API_TOKEN_SCOPES[s]?.label ?? s}</span>
+                      <span key={s} className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${isUnavailable(s) ? 'bg-soft text-ink-3' : 'bg-soft text-ink-2'}`}>{API_TOKEN_SCOPES[s]?.label ?? s}</span>
                     ))}
                   </div>
                   {t.status === 'active' && t.scopes.some(s => isUnavailable(s)) && (
@@ -329,8 +326,8 @@ export default function ApiTokenSection() {
                   </dl>
                   {t.status === 'active' && (
                     <div className="mt-2.5 flex flex-wrap justify-end gap-2 border-t border-line pt-2.5">
-                      <button type="button" onClick={() => startEdit(t)} disabled={editingId !== null || editBusy} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">アクセスを変更</button>
-                      <button type="button" onClick={() => revoke(t.id)} disabled={editingId !== null || editBusy} className="btn btn-sm max-md:min-h-10 max-md:h-10 rounded-lg border border-alert-line bg-panel px-3 py-1 text-xs text-alert hover:bg-alert-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark disabled:opacity-50">取り消す</button>
+                      <button type="button" onClick={() => startEdit(t)} disabled={editingId !== null || editBusy} className="btn btn-secondary btn-sm max-md:min-h-10">アクセスを変更</button>
+                      <button type="button" onClick={() => revoke(t.id)} disabled={editingId !== null || editBusy} className="btn btn-sm max-md:min-h-10 rounded-lg border border-alert-line bg-panel px-3 py-1 text-xs text-alert hover:bg-alert-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark disabled:opacity-50">取り消す</button>
                     </div>
                   )}
                 </>

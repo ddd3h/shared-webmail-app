@@ -62,7 +62,7 @@ export default function FreeeSettingsCard() {
   if (!st) return null;
   const rows: [string, string][] = [...Object.entries(st.kinds), ...st.expense_categories.map(c => [`expense:${c}`, `　経費: ${c}（個別に指定する場合）`] as [string, string])];
   return (
-    <FoldCard title="freee連携" label="freee連携" badge={st.ready ? '連携中' : st.connected ? '設定中' : '未接続'} className="card p-6" bodyClass="">
+    <FoldCard title="freee連携" label="freee連携" badge={st.ready ? '連携中' : st.connected ? '設定中' : '未接続'} bodyClass="">
       <div className="space-y-5">
         <p className="text-xs text-ink-3">支払い済みの給与・業務委託費・役員報酬・振込申請・経費の立替金を、実際に払った金額と日付で、freeeの「支出の取引（銀行口座からの支払）」として登録します。1件ずつ1回だけ送り、送れなかったものは「振込データ › freee連携」で確認・再送できます。</p>
 
@@ -104,7 +104,7 @@ export default function FreeeSettingsCard() {
                 <div className="hidden sm:grid grid-cols-[16rem_1fr_6rem] gap-2 text-[11px] text-ink-3"><span>お金の種類</span><span>freeeの勘定科目</span><span className="text-right">税区分コード</span></div>
                 {rows.map(([k, label]) => (
                   <div key={k} className="grid grid-cols-[1fr_auto_5rem] items-center gap-2 sm:grid-cols-[16rem_1fr_6rem]">
-                    <label className="text-xs text-ink-2" htmlFor={`fm-${k}`}>{label}</label>
+                    <label className="label" htmlFor={`fm-${k}`}>{label}</label>
                     <select id={`fm-${k}`} className="input" value={map[k]?.account_item_id ?? ''} onChange={e => setM(k, 'account_item_id', e.target.value)} disabled={!st.company}>
                       <option value="">{k.startsWith('expense:') ? '（経費の立替金と同じ）' : '選んでください'}</option>{opts.account_items.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
                     </select>

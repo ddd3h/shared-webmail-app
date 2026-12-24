@@ -57,15 +57,15 @@ export default function TwoFactorSection() {
 
   if (!status) return null;
   return (
-    <FoldCard title="2段階認証" label="2段階認証" className="card rounded-2xl p-5" bodyClass="space-y-4">
+    <FoldCard title="2段階認証" label="2段階認証" bodyClass="space-y-4">
       <div>
         <p className="text-xs text-ink-3 mt-0.5">パスワードでログインするときに、認証アプリの6桁のコードも入力します。パスキーでのログインには不要です。</p>
       </div>
-      {notice && <p className="rounded-lg bg-ok-soft border border-ok-line px-3 py-2 text-sm text-ok" role="status">{notice}</p>}
+      {notice && <p className="rounded-lg bg-ok-soft px-3 py-2 text-sm text-ok" role="status">{notice}</p>}
 
       {mode === 'idle' && (
         <div className="flex flex-wrap items-center gap-3">
-          <span className={`rounded-sm px-2 py-0.5 text-xs font-medium ${status.enabled ? 'bg-ok-soft text-ok' : 'bg-wait-soft text-wait'}`}>{status.enabled ? '有効' : '未設定'}</span>
+          <span className={`badge ${status.enabled ? 'bg-ok-soft text-ok' : 'bg-wait-soft text-wait'}`}>{status.enabled ? '有効' : '未設定'}</span>
           {status.enabled && <span className="text-xs text-ink-3">回復コードの残り {status.recovery_remaining} 個{status.recovery_remaining <= 2 ? '（少なくなっています）' : ''}</span>}
           {!status.enabled && status.required && status.passkeys === 0 && <span className="text-xs text-wait">未設定のままでも、次回のログイン時に設定を求められます</span>}
           <div className="flex-1" />
@@ -81,7 +81,7 @@ export default function TwoFactorSection() {
       {(mode === 'password' || mode === 'regenerate' || mode === 'disable') && (
         <form onSubmit={e => mode === 'password' ? start(e) : mode === 'regenerate' ? manage(e, '/api/security/mfa/recovery-codes', d => { setCodes(d.recovery_codes ?? []); setMode('codes'); }) : manage(e, '/api/security/mfa/disable', () => { reset(); setNotice('2段階認証を解除しました。他の端末はログアウトされました'); })} className="space-y-3 max-w-sm">
           <p className="text-sm text-ink-2">{mode === 'disable' ? '解除すると、パスワードでログインするには設定し直す必要があります。' : '本人確認のため、パスワードを入力してください。'}</p>
-          {error && <div className="rounded-lg bg-alert-soft border border-alert-line p-3 text-sm text-alert" role="alert">{error}</div>}
+          {error && <div className="rounded-lg bg-alert-soft p-3 text-sm text-alert" role="alert">{error}</div>}
           <div><label className="label" htmlFor="mfa-pw">パスワード</label><input id="mfa-pw" type="password" className="input" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" required /></div>
           {status.enabled && <div><label className="label" htmlFor="mfa-cur">現在の認証コード（または回復コード）</label><input id="mfa-cur" className="input" value={code} onChange={e => setCode(e.target.value)} autoComplete="one-time-code" required /></div>}
           <div className="flex gap-2"><button type="submit" className="btn btn-primary btn-sm max-md:min-h-10" disabled={busy}>{busy ? '確認中…' : mode === 'disable' ? '解除する' : '次へ'}</button><button type="button" className="btn btn-secondary btn-sm max-md:min-h-10" onClick={reset}>キャンセル</button></div>

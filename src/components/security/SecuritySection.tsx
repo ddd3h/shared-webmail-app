@@ -36,17 +36,17 @@ export default function SecuritySection() {
 
   const others = (sessions ?? []).filter(s => !s.current).length;
   return (
-    <FoldCard title="ログイン中の端末" label="セキュリティ" className="card rounded-2xl p-5" bodyClass="space-y-5">
+    <FoldCard title="ログイン中の端末" label="セキュリティ" bodyClass="space-y-5">
       <div>
         <p className="text-xs text-ink-3 mt-0.5">いま、あなたのアカウントにログインしている端末です。心当たりのない端末があれば終了し、パスワードを変更してください。</p>
       </div>
-      {msg && <p className="rounded-lg bg-ok-soft border border-ok-line px-3 py-2 text-sm text-ok" role="status">{msg}</p>}
+      {msg && <p className="rounded-lg bg-ok-soft px-3 py-2 text-sm text-ok" role="status">{msg}</p>}
       {sessions === null ? <p className="text-sm text-ink-3">読み込み中…</p> : (
-        <ul className="space-y-2">
+        <ul className="rows">
           {sessions.map(s => (
-            <li key={s.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-3 py-2.5 ${s.current ? 'border-mark-line bg-mark-soft' : 'border-line'}`}>
+            <li key={s.id} className={`row flex flex-wrap items-center gap-x-3 gap-y-1 ${s.current ? 'bg-side' : ''}`}>
               <div className="min-w-48 flex-1">
-                <div className="text-sm font-medium text-ink">{s.device}{s.current && <span className="ml-2 rounded-sm bg-mark-soft px-1.5 py-0.5 text-[10px] font-semibold text-mark">この端末</span>}</div>
+                <div className="text-sm font-medium text-ink">{s.device}{s.current && <span className="ml-2 rounded-sm bg-soft px-1.5 py-0.5 text-[10px] font-semibold text-ink-2">この端末</span>}</div>
                 <div className="text-xs text-ink-3">{s.place ?? '場所不明'} ・ {s.ip}{NETWORK[s.network_type] ? ` ・ ${NETWORK[s.network_type]}` : ''}</div>
                 <div className="text-xs text-ink-3">最後の操作 {when(s.last_activity_at)} ・ ログイン {when(s.created_at)}</div>
               </div>
@@ -64,7 +64,7 @@ export default function SecuritySection() {
           <ul className="divide-y divide-line text-sm">
             {history.map(l => (
               <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2">
-                <span className={`rounded-sm px-1.5 py-0.5 text-[11px] font-medium ${l.success ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>{l.success ? '成功' : '失敗'}</span>
+                <span className={`badge ${l.success ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>{l.success ? '成功' : '失敗'}</span>
                 <span className="text-ink-2">{when(l.at)}</span>
                 <span className="text-ink-3">{l.device}</span>
                 <span className="text-ink-3">{l.place ?? '場所不明'} ・ {l.ip}</span>

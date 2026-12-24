@@ -39,7 +39,7 @@ export default function MileageSettingsCard() {
 
   if (!st) return null;
   return (
-    <FoldCard title="経費（自家用車）" label="経費（自家用車）" className="card p-6" bodyClass="">
+    <FoldCard title="経費（自家用車）" label="経費（自家用車）" bodyClass="">
       <div className="space-y-5">
         <div className="max-w-xs">
           <label className="label" htmlFor="mileage-rate">1kmあたりの単価（円）</label>
@@ -53,7 +53,7 @@ export default function MileageSettingsCard() {
         <fieldset className="space-y-2">
           <legend className="label">距離の調べ方</legend>
           {OPTIONS.map(o => (
-            <label key={o.value} className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${st.route_provider === o.value ? 'border-mark bg-mark-soft' : 'border-line'}`}>
+            <label key={o.value} className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${st.route_provider === o.value ? 'border-ink bg-side' : 'border-line'}`}>
               <input type="radio" name="route-provider" className="mt-1" checked={st.route_provider === o.value} disabled={saving}
                 onChange={() => save({ route_provider: o.value }, `距離の調べ方を「${o.label.split('（')[0]}」にしました`)} />
               <span><span className="font-medium text-ink">{o.label}</span><span className="block text-xs text-ink-3">{o.help}</span></span>

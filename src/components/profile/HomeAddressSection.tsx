@@ -42,17 +42,17 @@ export default function HomeAddressSection() {
   }
 
   return (
-    <FoldCard id="home" title="自宅" label="自宅" badge={loaded && !loadError ? (saved ? '登録済' : '未登録') : undefined} className="card rounded-2xl p-5" bodyClass="space-y-3">
+    <FoldCard id="home" title="自宅" label="自宅" badge={loaded && !loadError ? (saved ? '登録済' : '未登録') : undefined} bodyClass="space-y-3">
       {!loaded ? <p className="text-sm text-ink-3">読み込み中…</p> : loadError ? (
-        <div className="rounded-xl border border-line bg-panel px-4 py-6 text-center" role="alert">
+        <div className="border-y border-line px-4 py-10 text-center" role="alert">
           <p className="text-sm text-alert">自宅の住所を読み込めませんでした。時間をおいてもう一度お試しください。</p>
-          <button type="button" onClick={() => { setLoaded(false); void load(); }} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10 max-md:h-10">再読み込み</button>
+          <button type="button" onClick={() => { setLoaded(false); void load(); }} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10">再読み込み</button>
         </div>
       ) : (
         <>
           <p className="text-xs text-ink-3">自家用車で出かけたときの経費（ガソリン代などの走行距離）を、ここから行き先までの往復で計算します。住所は本人だけが編集でき、経費申請で自宅から出発した申請には出発地として承認者・経理担当にも表示されます。</p>
           <div>
-            <label className="text-xs text-ink-2" htmlFor="home-address">自宅の住所</label>
+            <label className="label" htmlFor="home-address">自宅の住所</label>
             <input id="home-address" className={`${inp} max-md:min-h-10`} placeholder="例: 東京都新宿区西新宿2-8-1" maxLength={300} value={value} onChange={e => setValue(e.target.value)} />
           </div>
           <div role="status" aria-live="polite"><Notice msg={msg} /></div>
