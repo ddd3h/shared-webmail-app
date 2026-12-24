@@ -100,29 +100,29 @@ export default function ScheduleSendModal({ initialValue, initialError, onConfir
   const minDate = toLocalInput(new Date()).split('T')[0];
 
   return (
-    <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs" onClick={onClose}>
+    <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-ink/30" onClick={onClose}>
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="schedule-send-title"
-        className="relative bg-panel rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden focus:outline-hidden"
+        className="relative bg-panel rounded-xl shadow-xl w-full max-w-sm overflow-hidden focus:outline-hidden"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-center justify-between pl-5 pr-3 py-3 bg-linear-to-r from-blue-600 to-indigo-600">
-          <div className="flex items-center gap-2 text-white">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <div className="flex items-center justify-between pl-5 pr-3 py-2 border-b border-line">
+          <div className="flex items-center gap-2 text-ink">
+            <svg className="w-4.5 h-4.5 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <h2 id="schedule-send-title" className="font-semibold text-sm">送信日時を指定</h2>
+            <h2 id="schedule-send-title" className="font-semibold text-base">送信日時を指定</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="閉じる"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-3 hover:text-ink hover:bg-soft transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -140,7 +140,7 @@ export default function ScheduleSendModal({ initialValue, initialError, onConfir
                   key={opt.label}
                   type="button"
                   onClick={() => applyQuick(opt.get)}
-                  className="min-h-10 sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-full text-xs font-medium bg-mark-soft text-mark hover:bg-soft transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1"
+                  className="min-h-10 sm:min-h-0 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-lg border border-line text-xs font-medium text-ink-2 hover:bg-soft hover:text-ink transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1"
                 >
                   {opt.label}
                 </button>
@@ -158,7 +158,7 @@ export default function ScheduleSendModal({ initialValue, initialError, onConfir
                 value={date}
                 min={minDate}
                 onChange={e => setDate(e.target.value)}
-                className="w-full min-h-10 min-w-0 sm:min-h-0 rounded-lg border border-edge bg-panel px-3 py-2 text-base sm:text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-mark focus:border-mark"
+                className="input w-full min-w-0"
               />
             </div>
             <div className="min-w-0">
@@ -168,13 +168,13 @@ export default function ScheduleSendModal({ initialValue, initialError, onConfir
                 type="time"
                 value={time}
                 onChange={e => setTime(e.target.value)}
-                className="w-full min-h-10 min-w-0 sm:min-h-0 rounded-lg border border-edge bg-panel px-3 py-2 text-base sm:text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-mark focus:border-mark"
+                className="input w-full min-w-0"
               />
             </div>
           </div>
 
           {value && !error && (
-            <p aria-live="polite" className="text-sm text-center font-medium text-mark bg-mark-soft rounded-lg py-2.5 px-2">
+            <p aria-live="polite" className="text-sm text-center font-medium text-ink bg-soft rounded-lg py-2.5 px-2">
               {new Date(value).toLocaleString('ja-JP', {
                 year: 'numeric', month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit',
               })} に送信
@@ -184,7 +184,7 @@ export default function ScheduleSendModal({ initialValue, initialError, onConfir
         </div>
 
         {/* Footer */}
-        <div className="flex flex-col gap-2 px-5 py-3 bg-side border-t border-line">
+        <div className="flex flex-col gap-2 px-5 py-3 border-t border-line">
           {onClear && (
             <button type="button" onClick={onClear} className="inline-flex items-center self-start min-h-10 sm:min-h-0 text-xs text-ink-2 hover:text-ink px-2 py-1 -mx-2 rounded-md hover:bg-soft transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark">
               予約を解除

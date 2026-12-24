@@ -707,8 +707,8 @@ export default function ComposeForm({
                 type="button"
                 onClick={() => setShowCc(true)}
                 className={!isModal
-                  ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-mark hover:bg-side transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs sm:font-normal sm:text-ink-3 sm:hover:text-ink-2 sm:hover:bg-soft'
-                  : 'text-sm sm:text-xs font-medium text-mark hover:underline shrink-0 inline-flex items-center min-h-10 px-2 -my-2 sm:min-h-0 sm:my-0 sm:px-0 sm:pt-2'}
+                  ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-ink-2 hover:bg-soft transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs sm:font-normal sm:text-ink-3 sm:hover:text-ink-2 sm:hover:bg-soft'
+                  : 'text-sm sm:text-xs font-medium text-ink-2 hover:bg-soft hover:text-ink rounded-md shrink-0 inline-flex items-center min-h-10 px-2 -my-2 sm:min-h-7 sm:my-0'}
               >
                 CC
               </button>
@@ -718,8 +718,8 @@ export default function ComposeForm({
                 type="button"
                 onClick={() => setShowBcc(true)}
                 className={!isModal
-                  ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-mark hover:bg-side transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs sm:font-normal sm:text-ink-3 sm:hover:text-ink-2 sm:hover:bg-soft'
-                  : 'text-sm sm:text-xs font-medium text-mark hover:underline shrink-0 inline-flex items-center min-h-10 px-2 -my-2 sm:min-h-0 sm:my-0 sm:px-0 sm:pt-2'}
+                  ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-ink-2 hover:bg-soft transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs sm:font-normal sm:text-ink-3 sm:hover:text-ink-2 sm:hover:bg-soft'
+                  : 'text-sm sm:text-xs font-medium text-ink-2 hover:bg-soft hover:text-ink rounded-md shrink-0 inline-flex items-center min-h-10 px-2 -my-2 sm:min-h-7 sm:my-0'}
               >
                 BCC
               </button>
@@ -745,7 +745,7 @@ export default function ComposeForm({
             title="CCを削除"
             onClick={() => { setShowCc(false); setCcChips([]); }}
             className={!isModal
-              ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-mark bg-mark-soft hover:bg-soft transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs'
+              ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-ink bg-soft hover:bg-line transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs'
               : 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 -my-1 rounded-lg text-base sm:min-w-6 sm:min-h-6 sm:my-1 sm:p-0 sm:text-sm text-ink-3 hover:text-ink-2 hover:bg-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark'}
           >
             {isModal ? '×' : (<><span className="sm:hidden text-base leading-none">×</span><span className="hidden sm:inline">CC</span></>)}
@@ -770,7 +770,7 @@ export default function ComposeForm({
             title="BCCを削除"
             onClick={() => { setShowBcc(false); setBccChips([]); }}
             className={!isModal
-              ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-mark bg-mark-soft hover:bg-soft transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs'
+              ? 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 px-2 rounded-lg text-sm font-medium text-ink bg-soft hover:bg-line transition-colors sm:min-w-0 sm:min-h-0 sm:px-1.5 sm:py-0.5 sm:rounded-sm sm:text-xs'
               : 'shrink-0 inline-flex items-center justify-center min-w-10 min-h-10 -my-1 rounded-lg text-base sm:min-w-6 sm:min-h-6 sm:my-1 sm:p-0 sm:text-sm text-ink-3 hover:text-ink-2 hover:bg-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark'}
           >
             {isModal ? '×' : (<><span className="sm:hidden text-base leading-none">×</span><span className="hidden sm:inline">BCC</span></>)}
@@ -851,7 +851,7 @@ export default function ComposeForm({
 
   const hasSigOptions = isTeam && replyUsers.length > 0;
   const signatureSection = (signature || hasSigOptions) ? (
-    <div className={`border-t border-dashed border-line pt-2 pb-2 ${px} mx-0`}>
+    <div className={`border-t border-line pt-2 pb-2 ${px} mx-0`}>
       <div className="flex items-start justify-between gap-2">
         {sigVisible && signature
           ? <p className="text-sm text-ink whitespace-pre-wrap break-words flex-1">{'\n'}{signature}</p>
@@ -868,7 +868,7 @@ export default function ComposeForm({
             }}
             title="署名を選択"
             aria-label="署名を選択"
-            className={`inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1 rounded-lg transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mark ${(sigVisible && signature) ? 'text-mark hover:text-mark hover:bg-side' : 'text-ink-3 hover:text-ink-2 hover:bg-soft'}`}
+            className={`inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1 rounded-lg transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mark ${(sigVisible && signature) ? 'text-ink-2 hover:text-ink hover:bg-soft' : 'text-ink-3 hover:text-ink-2 hover:bg-soft'}`}
           >
             <svg className="w-4 h-4 sm:w-3.5 sm:h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
@@ -881,7 +881,7 @@ export default function ComposeForm({
                   key={u.id}
                   type="button"
                   onClick={() => { syncSignature(u.signature, true); setShowSigPicker(false); }}
-                  className={`w-full text-left px-3 py-2.5 sm:py-1.5 min-h-10 sm:min-h-0 text-sm hover:bg-side flex items-center gap-2 ${selectedSigUser?.id === u.id && sigVisible ? 'text-mark font-medium' : 'text-ink-2'}`}
+                  className={`w-full text-left px-3 py-2.5 sm:py-1.5 min-h-10 sm:min-h-0 text-sm hover:bg-side flex items-center gap-2 ${selectedSigUser?.id === u.id && sigVisible ? 'text-ink font-semibold' : 'text-ink-2'}`}
                 >
                   {selectedSigUser?.id === u.id && sigVisible && (
                     <svg className="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
@@ -893,7 +893,7 @@ export default function ComposeForm({
                 <button
                   type="button"
                   onClick={() => { syncSignature(null, false); setShowSigPicker(false); }}
-                  className={`w-full text-left px-3 py-2.5 sm:py-1.5 min-h-10 sm:min-h-0 text-sm hover:bg-side flex items-center gap-2 ${!sigVisible ? 'text-mark font-medium' : 'text-ink-3'}`}
+                  className={`w-full text-left px-3 py-2.5 sm:py-1.5 min-h-10 sm:min-h-0 text-sm hover:bg-side flex items-center gap-2 ${!sigVisible ? 'text-ink font-semibold' : 'text-ink-3'}`}
                 >
                   {!sigVisible && (
                     <svg className="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" /></svg>
@@ -968,7 +968,7 @@ export default function ComposeForm({
       onClick={handleAI}
       disabled={aiLoading}
       title="AIで本文を作成"
-      className="inline-flex items-center gap-1 px-2.5 min-h-10 sm:min-h-0 sm:px-2 sm:py-1.5 rounded-lg text-xs font-medium border border-line bg-soft text-ink-2 hover:bg-soft disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ink-2 focus-visible:ring-offset-1"
+      className="inline-flex items-center gap-1 px-2.5 min-h-10 sm:min-h-0 sm:px-2 sm:py-1.5 rounded-lg text-xs font-medium border border-line bg-panel text-ink-2 hover:bg-soft disabled:opacity-50 disabled:cursor-not-allowed transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ink-2 focus-visible:ring-offset-1"
     >
       {aiLoading
         ? <svg className="w-3.5 h-3.5 animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" /></svg>
@@ -1027,13 +1027,13 @@ export default function ComposeForm({
   ) : null;
 
   const dragOverlay = isDragging && (
-    <div className="absolute inset-0 z-50 bg-mark-soft border-2 border-dashed border-mark rounded-xl flex items-center justify-center pointer-events-none">
+    <div className="absolute inset-0 z-50 bg-mark-soft border-2 border-dashed border-mark rounded-lg flex items-center justify-center pointer-events-none">
       <p className="text-mark font-semibold text-sm">ファイルをドロップして添付</p>
     </div>
   );
 
   const fileInput = (
-    <label className={`cursor-pointer inline-flex items-center justify-center gap-1 text-xs font-medium text-ink-2 hover:text-ink min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1.5 rounded-lg hover:bg-line transition-colors focus-within:ring-2 focus-within:ring-mark focus-within:ring-offset-1 ${isModal ? 'border border-line bg-panel' : ''}`} title="ファイル添付">
+    <label className={`cursor-pointer inline-flex items-center justify-center gap-1 text-xs font-medium text-ink-2 hover:text-ink min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:px-2.5 sm:py-1.5 rounded-lg hover:bg-soft transition-colors focus-within:ring-2 focus-within:ring-mark focus-within:ring-offset-1 border border-line bg-panel`} title="ファイル添付">
       <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
       </svg>
@@ -1063,15 +1063,14 @@ export default function ComposeForm({
   // for reply/forward when expanded to fullscreen — instead of maintaining
   // two near-duplicate layouts. Only the inline reply/forward card (the
   // default, non-fullscreen reply/forward view) has its own lighter chrome.
-  const accent = mode === 'reply' ? 'border-mark-line' : mode === 'forward' ? 'border-ok-line' : 'border-line';
   const modalTitle = mode === 'compose' ? (draftId ? '下書きを編集' : '新規メール作成') : mode === 'reply' ? '返信を作成' : '転送';
   const modalSub = mode === 'reply' ? (toChips[0] || '') : mode === 'forward' ? `Fw: ${subject}` : '';
   const modalIcon = mode === 'reply' ? (
-    <svg className="w-4 h-4 text-mark shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
     </svg>
   ) : mode === 'forward' ? (
-    <svg className="w-4 h-4 text-ok shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 9l3 3m0 0l-3 3m3-3H8m13 0a9 9 0 11-18 0 9 9 0 0118 0z" />
     </svg>
   ) : null;
@@ -1079,11 +1078,11 @@ export default function ComposeForm({
   // reply/forward's inline card (light header, colored icon) uses its own
   // theme-matching icon color instead of the modal shell's dark-bg variant.
   const inlineIcon = mode === 'reply' ? (
-    <svg className="w-4 h-4 text-mark shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
     </svg>
   ) : (
-    <svg className="w-4 h-4 text-ok shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <svg className="w-4 h-4 text-ink-3 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 9l3 3m0 0l-3 3m3-3H8m13 0a9 9 0 11-18 0 9 9 0 0118 0z" />
     </svg>
   );
@@ -1097,7 +1096,7 @@ export default function ComposeForm({
   }
 
   const minimizeBtn = !isInline ? (
-    <button onClick={() => setMinimized(true)} aria-label="最小化" className="inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1.5 rounded-lg text-edge hover:text-white hover:bg-primary-hover transition-colors" title="最小化">
+    <button onClick={() => setMinimized(true)} aria-label="最小化" className="inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1.5 rounded-lg text-ink-3 hover:text-ink hover:bg-soft transition-colors" title="最小化">
       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" /></svg>
     </button>
   ) : null;
@@ -1109,7 +1108,7 @@ export default function ComposeForm({
       title={isFullscreen ? '元のサイズに戻す' : 'フルスクリーンで開く'}
       aria-label={isFullscreen ? '元のサイズに戻す' : 'フルスクリーンで開く'}
       className={isFullscreen
-        ? 'inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1.5 rounded-lg text-edge hover:text-white hover:bg-primary-hover transition-colors'
+        ? 'inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1.5 rounded-lg text-ink-3 hover:text-ink hover:bg-soft transition-colors'
         : 'inline-flex items-center justify-center w-10 h-10 sm:w-auto sm:h-auto sm:p-1 rounded-lg text-ink-3 hover:text-ink-2 hover:bg-line transition-colors'}
     >
       {isFullscreen ? (
@@ -1125,17 +1124,17 @@ export default function ComposeForm({
   ) : null;
 
   const modalHeaderBar = (
-    <div className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-3 border-b border-line shrink-0 bg-primary sm:rounded-t-2xl">
+    <div className="flex items-center justify-between px-3 sm:px-5 py-2 sm:py-3 border-b border-line shrink-0">
       <div className="flex items-center gap-2 min-w-0">
         {modalIcon}
-        <h2 className="font-semibold text-white text-sm shrink-0">{modalTitle}</h2>
-        {modalSub && <span className="text-edge text-xs truncate">→ {modalSub}</span>}
+        <h2 className="font-semibold text-ink text-base shrink-0">{modalTitle}</h2>
+        {modalSub && <span className="text-ink-3 text-xs truncate">→ {modalSub}</span>}
       </div>
       <div className="flex items-center gap-0.5 sm:gap-1 shrink-0">
         {presenceAvatars}
         {minimizeBtn}
         {fullscreenToggleBtn}
-        <button onClick={onCancel} aria-label="閉じる" className="inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1.5 rounded-lg text-edge hover:text-white hover:bg-primary-hover transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mark" title="閉じる">
+        <button onClick={onCancel} aria-label="閉じる" className="inline-flex items-center justify-center min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:p-1.5 rounded-lg text-ink-3 hover:text-ink hover:bg-soft transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mark" title="閉じる">
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
           </svg>
@@ -1145,7 +1144,7 @@ export default function ComposeForm({
   );
 
   const inlineHeaderBar = (
-    <div className="flex items-center justify-between px-4 py-2.5 bg-side border-b border-line shrink-0">
+    <div className="flex items-center justify-between px-4 py-2 border-b border-line shrink-0">
       <div className="flex items-center gap-2 text-sm text-ink-2 min-w-0">
         {inlineIcon}
         <span className="font-medium shrink-0">{modalTitle}</span>
@@ -1175,7 +1174,7 @@ export default function ComposeForm({
   );
 
   const footerBar = (
-    <div className="bg-side border-t border-line shrink-0" style={isModal ? { paddingBottom: 'env(safe-area-inset-bottom)' } : undefined}>
+    <div className="border-t border-line shrink-0" style={isModal ? { paddingBottom: 'env(safe-area-inset-bottom)' } : undefined}>
       <div className="flex items-center justify-between gap-2 px-3 pt-2 pb-0 md:hidden">
         <p className="text-xs font-medium text-wait flex items-center gap-1">
           <svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -1203,14 +1202,14 @@ export default function ComposeForm({
 
   const errorBanner = error && (
     <div className="px-3 sm:px-5 py-2 shrink-0 border-t border-alert-line bg-alert-soft" role="alert">
-      <p className="text-sm text-alert bg-alert-soft border border-alert-line rounded-lg px-3 py-2">{error}</p>
+      <p className="text-sm text-alert">{error}</p>
     </div>
   );
 
   if (isModal) {
     if (minimized) {
       return (
-        <div className="fixed bottom-0 right-6 z-110 w-80 shadow-2xl rounded-t-xl overflow-hidden">
+        <div className="fixed bottom-0 right-6 z-110 w-80 shadow-xl rounded-t-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2.5 bg-primary text-white cursor-pointer hover:bg-primary-hover transition-colors" onClick={() => setMinimized(false)}>
             <span className="text-sm font-medium truncate">{modalTitle}</span>
             <div className="flex items-center gap-1.5 ml-2 shrink-0" onClick={e => e.stopPropagation()}>
@@ -1228,7 +1227,7 @@ export default function ComposeForm({
 
     return (
       <div className="fixed inset-0 z-110 flex flex-col sm:items-center sm:justify-center sm:p-4">
-        <div className="absolute inset-0 bg-black/30 backdrop-blur-xs" onClick={requestCollapse} />
+        <div className="absolute inset-0 bg-ink/30" onClick={requestCollapse} />
         {newContactsPrompt}
         {overlay}
         {scheduleModal}
@@ -1236,7 +1235,7 @@ export default function ComposeForm({
           role="dialog"
           aria-modal="true"
           aria-label={modalTitle}
-          className={`relative w-full h-full sm:h-auto sm:max-w-5xl sm:max-h-[94vh] bg-panel sm:rounded-2xl sm:shadow-2xl border ${accent} flex flex-col overflow-hidden`}
+          className={`relative w-full h-full sm:h-auto sm:max-w-5xl sm:max-h-[94vh] bg-panel sm:rounded-xl sm:shadow-xl sm:border sm:border-line flex flex-col overflow-hidden`}
           {...dragHandlers}
         >
           {dragOverlay}
@@ -1255,7 +1254,7 @@ export default function ComposeForm({
 
   // ── Inline reply/forward card (default, non-fullscreen) ──────────────
   return (
-    <div className={`relative card overflow-hidden shadow-lg ${accent}`} {...dragHandlers}>
+    <div className={`relative card overflow-hidden`} {...dragHandlers}>
       {dragOverlay}
       {newContactsPrompt}
       {overlay}
@@ -1306,8 +1305,8 @@ function NewContactsPrompt({ emails, onDone }: { emails: string[]; onDone: () =>
   }
 
   return (
-    <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-black/40">
-      <div role="dialog" aria-modal="true" aria-labelledby="new-contacts-title" className="bg-panel rounded-2xl shadow-2xl w-full max-w-sm p-6">
+    <div className="fixed inset-0 z-300 flex items-center justify-center p-4 bg-ink/30">
+      <div role="dialog" aria-modal="true" aria-labelledby="new-contacts-title" className="bg-panel rounded-xl shadow-xl w-full max-w-sm p-6">
         <h3 id="new-contacts-title" className="font-semibold text-ink mb-1">連絡先に追加</h3>
         <p className="text-xs text-ink-3 mb-4">
           未登録のアドレスに名前を入力してください。空欄はスキップします。

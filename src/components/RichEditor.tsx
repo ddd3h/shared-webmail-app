@@ -379,7 +379,7 @@ const RichEditor = forwardRef<RichEditorHandle, Props>(
               <>
                 {/* On phones the palette can reach the fixed bottom bar; catch the first outside tap instead of following it. */}
                 <div aria-hidden="true" className="fixed inset-0 z-50 sm:hidden" onMouseDown={e => e.stopPropagation()} onClick={() => setColorOpen(false)} />
-                <div className="absolute top-full right-0 sm:left-0 sm:right-auto mt-1 z-[60] bg-panel border border-line rounded-xl shadow-xl p-3 w-64 sm:w-56">
+                <div className="absolute top-full right-0 sm:left-0 sm:right-auto mt-1 z-[60] bg-panel border border-line rounded-lg shadow-lg p-3 w-64 sm:w-56">
                   <p className="text-xs text-ink-3 mb-2 font-medium">文字色</p>
                   <div className="grid grid-cols-5 gap-1.5 mb-2">
                     {PALETTE_COLORS.map(c => (

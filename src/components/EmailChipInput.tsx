@@ -112,22 +112,22 @@ export default function EmailChipInput({ chips, onChange, placeholder }: Props) 
           return (
             <span
               key={i}
-              className={`inline-flex items-center gap-1 pl-2.5 pr-1 py-2 sm:py-0.5 rounded-full text-xs font-medium border max-w-[240px] sm:max-w-[200px] ${
+              className={`inline-flex items-center gap-1 pl-2.5 pr-1 py-2 sm:py-0.5 rounded-md text-xs font-medium border max-w-[240px] sm:max-w-[200px] ${
                 valid
-                  ? 'bg-mark-soft text-mark border-mark-line'
+                  ? 'bg-soft text-ink border-soft'
                   : 'bg-alert-soft text-alert border-alert-line'
               }`}
             >
               <span className="truncate">
                 {name ? <span className="mr-1">{name}</span> : null}
-                {name ? <span className="opacity-50 font-normal">&lt;{email}&gt;</span> : email}
+                {name ? <span className="opacity-70 font-normal">&lt;{email}&gt;</span> : email}
               </span>
               <button
                 type="button"
                 aria-label={`${chip} を削除`}
                 title="削除"
                 onClick={e => { e.stopPropagation(); onChange(chips.filter((_, j) => j !== i)); }}
-                className="w-10 h-10 sm:w-5 sm:h-5 -my-2 sm:my-0 rounded-full inline-flex items-center justify-center text-xl sm:text-sm opacity-70 hover:opacity-100 hover:bg-black/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark transition-opacity leading-none shrink-0"
+                className="w-10 h-10 sm:w-5 sm:h-5 -my-2 sm:my-0 rounded-md inline-flex items-center justify-center text-xl sm:text-sm opacity-70 hover:opacity-100 hover:bg-black/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark transition-opacity leading-none shrink-0"
               >
                 ×
               </button>
@@ -156,7 +156,7 @@ export default function EmailChipInput({ chips, onChange, placeholder }: Props) 
       </div>
 
       {open && suggestions.length > 0 && (
-        <ul className="absolute left-0 top-full mt-1 z-50 w-full max-h-60 overflow-y-auto rounded-lg border border-mark-line bg-panel shadow-xl ring-1 ring-black/5 py-1">
+        <ul className="absolute left-0 top-full mt-1 z-50 w-full max-h-60 overflow-y-auto rounded-lg border border-line bg-panel shadow-lg py-1">
           {suggestions.map((s, i) => (
             <li key={s.email}>
               <button
@@ -164,7 +164,7 @@ export default function EmailChipInput({ chips, onChange, placeholder }: Props) 
                 onMouseDown={e => e.preventDefault()}
                 onClick={() => selectSuggestion(s)}
                 className={`w-full text-left px-3 py-2.5 sm:py-1.5 min-h-10 sm:min-h-0 text-sm sm:text-xs flex items-baseline gap-2 transition-colors ${
-                  i === activeIdx ? 'bg-mark-soft text-mark' : 'text-ink-2 hover:bg-side'
+                  i === activeIdx ? 'bg-soft text-ink' : 'text-ink-2 hover:bg-soft'
                 }`}
               >
                 {s.name && <span className="font-medium truncate">{s.name}</span>}

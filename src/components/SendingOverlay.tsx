@@ -40,11 +40,11 @@ export default function SendingOverlay({ onConfirm, onCancel }: Props) {
   const progress = (DELAY_MS - remaining) / DELAY_MS;
 
   return (
-    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sending-overlay-title" className="fixed inset-0 z-300 flex flex-col items-center justify-center bg-white/95 backdrop-blur-xs p-4 text-center focus:outline-hidden">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="sending-overlay-title" className="fixed inset-0 z-300 flex flex-col items-center justify-center bg-panel/95 p-4 text-center focus:outline-hidden">
       {/* Paper plane flight lane */}
       <div aria-hidden="true" className="relative w-full h-24 overflow-hidden mb-8 flex items-center">
         <div className="animate-plane-fly motion-reduce:animate-none absolute left-0 top-1/2 -translate-y-1/2">
-          <svg width="64" height="64" viewBox="0 0 24 24" className="text-mark drop-shadow-md" fill="currentColor">
+          <svg width="64" height="64" viewBox="0 0 24 24" className="text-ink" fill="currentColor">
             <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
           </svg>
         </div>
@@ -64,7 +64,7 @@ export default function SendingOverlay({ onConfirm, onCancel }: Props) {
         className="w-56 max-w-full h-1.5 bg-soft rounded-full overflow-hidden mb-6"
       >
         <div
-          className="h-full bg-mark rounded-full"
+          className="h-full bg-ink rounded-full"
           style={{ width: `${progress * 100}%`, transition: 'width 50ms linear' }}
         />
       </div>
@@ -73,7 +73,7 @@ export default function SendingOverlay({ onConfirm, onCancel }: Props) {
       <button
         type="button"
         onClick={cancel}
-        className="min-h-11 px-8 py-2.5 rounded-full text-sm font-semibold bg-primary text-white hover:bg-primary-hover active:scale-95 transition-all focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-2"
+        className="min-h-11 px-8 py-2.5 rounded-lg text-sm font-semibold bg-primary text-white hover:bg-primary-hover transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-2"
       >
         送信をキャンセル
       </button>
