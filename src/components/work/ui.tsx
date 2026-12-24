@@ -62,7 +62,7 @@ export function MonthNav({ month, onChange }: { month: string; onChange: (m: str
 
 /** The figures at the top of a panel: side by side, without boxes, with one line under all of them. */
 export function Stats({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`tab-fade grid auto-cols-fr grid-flow-col grid-rows-[auto_auto_auto] gap-x-4 border-b border-line pb-4 sm:flex sm:flex-wrap sm:gap-x-12 sm:gap-y-3 ${className}`}>{children}</div>;
+  return <div className={`tab-fade grid auto-cols-fr grid-flow-col grid-rows-[auto_auto_auto] gap-x-4 border-b border-line pb-4 sm:flex sm:flex-wrap sm:gap-x-12 sm:gap-y-3 [&:has(+.rows)]:border-b-0 [&:has(+.rows)]:pb-1 ${className}`}>{children}</div>;
 }
 
 /** What stands in for the figures while a panel is loading: the same size, so nothing jumps when the real ones arrive. */

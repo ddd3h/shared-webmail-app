@@ -594,7 +594,7 @@ export default function ProfilePage() {
               aria-labelledby={`profile-tab-${t.key}`}
               hidden={tab !== t.key}
               tabIndex={tab === t.key ? 0 : undefined}
-              className={`${tab === t.key ? 'tab-fade' : ''} min-w-0 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-8`}
+              className={`${tab === t.key ? 'tab-fade' : ''} min-w-0 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-8 md:max-lg:pt-6`}
             >
               {visited.includes(t.key) && (
                 <>
