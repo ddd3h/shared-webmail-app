@@ -5,6 +5,7 @@ import { startAuthentication } from '@simplewebauthn/browser';
 import { safeFrom } from '@/lib/safe-redirect';
 import { CodeStep, RecoveryCodesView, SetupStep } from '@/components/security/TwoFactorParts';
 import { createDeviceKey, deviceKeySupported, forgetDeviceLogin, isStandalone, rememberFlag, resumeWithDeviceKey, setRememberFlag } from '@/lib/device-key';
+import Icon from '@/components/ui/Icon';
 
 // credentials → (code | setup → codes): the second step only appears for a password login; passkeys skip it
 type Step = 'credentials' | 'code' | 'setup' | 'codes';
@@ -184,35 +185,35 @@ export default function LoginForm() {
   }
 
   if (resuming) {
-    return <div className="card p-8 shadow-xl text-center text-sm text-gray-500" role="status">ログインしています…</div>;
+    return <div className="text-sm text-ink-3" role="status">ログインしています…</div>;
   }
 
   return (
-    <div className="card p-8 shadow-xl">
-      <h2 className="text-lg font-semibold text-gray-900 mb-6">{step === 'credentials' ? 'ログイン' : step === 'code' ? '2段階認証' : step === 'setup' ? '2段階認証の設定' : '回復コード'}</h2>
+    <div>
+      <h2 className="mb-5 text-xl font-bold text-ink">{step === 'credentials' ? 'ログイン' : step === 'code' ? '2段階認証' : step === 'setup' ? '2段階認証の設定' : '回復コード'}</h2>
 
       {step === 'code' && <CodeStep onSubmit={submitCode} onCancel={backToStart} trustDays={trustDays} busy={loading} error={error} />}
       {step === 'setup' && setup && (
         <>
-          <p className="mb-4 rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-900">パスワードでログインするには、2段階認証（認証アプリ）の設定が必要です。パスキーを使う場合は不要です。</p>
+          <p className="mb-4 rounded-lg bg-soft p-3 text-sm text-ink-2">パスワードでログインするには、2段階認証（認証アプリ）の設定が必要です。パスキーを使う場合は不要です。</p>
           <SetupStep qr={setup.qr} secret={setup.secret} onSubmit={submitSetupCode} onCancel={backToStart} busy={loading} error={error} />
         </>
       )}
       {step === 'codes' && <RecoveryCodesView codes={codes} onDone={redirect} doneLabel="ログインを続ける" />}
 
       {step === 'credentials' && !error && searchParams.get('reason') === 'expired' && (
-        <div role="status" data-testid="session-expired" className="mb-4 rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-800">
+        <div role="status" data-testid="session-expired" className="mb-4 rounded-lg bg-soft p-3 text-sm text-ink-2">
           ログインの有効期限が切れたため、ログアウトしました。もう一度ログインしてください（ログインすると、元の画面に戻ります。入力の途中だった内容は、保存されていないことがあります）。
         </div>
       )}
       {step === 'credentials' && !error && searchParams.get('reason') === 'idle' && (
-        <div role="status" className="mb-4 rounded-lg bg-blue-50 border border-blue-200 p-3 text-sm text-blue-800">
+        <div role="status" className="mb-4 rounded-lg bg-soft p-3 text-sm text-ink-2">
           しばらく操作がなかったため、自動的にログアウトしました。もう一度ログインしてください。
         </div>
       )}
 
       {step === 'credentials' && error && (
-        <div role="alert" className="mb-4 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700">
+        <div role="alert" className="mb-4 rounded-lg bg-alert-soft p-3 text-sm text-alert">
           {error}
         </div>
       )}
@@ -249,7 +250,7 @@ export default function LoginForm() {
               onClick={() => setShowPassword(v => !v)}
               aria-label={showPassword ? '入力内容を隠す' : '入力内容を表示'}
               aria-pressed={showPassword}
-              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
+              className="absolute right-1 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-ink-3 hover:bg-soft hover:text-ink-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -260,14 +261,14 @@ export default function LoginForm() {
           </div>
         </div>
         {installed && (
-          <label className="flex items-start gap-2 text-sm text-gray-700">
+          <label className="flex items-start gap-2 text-sm text-ink-2">
             <input type="checkbox" className="mt-1" checked={keepLogin} onChange={e => setKeepLogin(e.target.checked)} />
-            <span>このアプリでログインを維持する<span className="block text-xs text-gray-500">この端末の鍵で確認します。しばらく使わないと、自動でログアウトします。</span></span>
+            <span>このアプリでログインを維持する<span className="block text-xs text-ink-3">この端末の鍵で確認します。しばらく使わないと、自動でログアウトします。</span></span>
           </label>
         )}
         <button
           type="submit"
-          className="btn btn-primary w-full justify-center py-2.5"
+          className="btn btn-primary min-h-11 w-full"
           disabled={loading || passkeyLoading}
         >
           {loading ? 'ログイン中…' : 'ログイン'}
@@ -277,28 +278,26 @@ export default function LoginForm() {
       {step === 'credentials' && mounted && passkeySupported && (
         <>
           <div className="flex items-center gap-3 my-4">
-            <div className="flex-1 border-t border-gray-200" />
-            <span className="text-xs text-gray-500">または</span>
-            <div className="flex-1 border-t border-gray-200" />
+            <div className="flex-1 border-t border-line" />
+            <span className="text-xs text-ink-3">または</span>
+            <div className="flex-1 border-t border-line" />
           </div>
           <button
             type="button"
             onClick={loginWithPasskey}
             disabled={loading || passkeyLoading}
-            className="btn btn-secondary w-full justify-center py-2.5 gap-2"
+            className="btn btn-secondary min-h-11 w-full"
           >
-            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-            </svg>
+            <Icon name="key" className="h-4 w-4 shrink-0" />
             {passkeyLoading ? '認証中…' : 'パスキーでログイン'}
           </button>
-          <p className="mt-2 text-xs text-center text-gray-500">
+          <p className="mt-2 text-center text-xs text-ink-3">
             Touch ID・Face ID・セキュリティキーでログインできます
           </p>
         </>
       )}
 
-      <p className="mt-5 text-xs text-center text-gray-500">
+      <p className="mt-8 border-t border-line pt-4 text-xs text-ink-3">
         社内専用システムです。権限のある方のみ利用できます。
       </p>
     </div>

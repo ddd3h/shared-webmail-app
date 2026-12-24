@@ -129,7 +129,7 @@ test('共有メール（共同編集サーバーにつながらない）: 文字
 async function openReply(browser: Browser, role: 'sato' | 'admin', opts: { blockCollab?: boolean } = {}) {
   const o = await openPage(browser, role, opts);
   await o.page.goto(`/threads/${threadId}`);
-  await o.page.getByText('返信を入力…').click();
+  await o.page.getByText(/返信を書く$/).click();
   await editorOf(o.page).waitFor();
   if (!opts.blockCollab) await o.synced;
   return o;
@@ -267,7 +267,7 @@ for (const kind of ['個人の新規', '共有の新規', '共有の返信'] as 
     });
     if (kind === '共有の返信') {
       await page.goto(`/threads/${threadId}`);
-      await page.getByText('返信を入力…').click();
+      await page.getByText(/返信を書く$/).click();
     } else {
       await page.goto('/threads?compose=someone@example.com');
     }
@@ -407,7 +407,7 @@ test.describe('From の切り替え・下書きを開き直す・転送・送信
   test('共有メールの転送: 転送する本文が残り、その上に打った文も保存される', async ({ browser }) => {
     const { ctx, page } = await openPage(browser, 'sato');
     await page.goto(`/threads/${threadId}`);
-    await page.getByTitle('転送').click();
+    await page.getByRole('button', { name: '転送', exact: true }).click();
     await editorOf(page).waitFor();
     const bodyText = () => editorOf(page).evaluate(el => el.textContent ?? '');
     await expect.poll(bodyText).toContain('こんにちは'); // the forwarded message

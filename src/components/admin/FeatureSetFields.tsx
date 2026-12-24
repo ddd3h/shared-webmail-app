@@ -33,7 +33,7 @@ export default function FeatureSetFields({ value, onChange, idPrefix }: {
   }
 
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-3 sm:col-span-2">
+    <div className="border-t border-line pt-4 sm:col-span-2">
       <label className="label" htmlFor={`${idPrefix}-preset`}>利用できる機能</label>
       <select
         id={`${idPrefix}-preset`}
@@ -45,22 +45,22 @@ export default function FeatureSetFields({ value, onChange, idPrefix }: {
       </select>
 
       <fieldset className="mt-3">
-        <legend className="text-xs font-medium text-gray-600">使う機能（チェックを外すと、その画面とAPIを使えなくなります）</legend>
+        <legend className="text-[0.8125rem] text-ink-2">使う機能（チェックを外すと、その画面とAPIを使えなくなります）</legend>
         <div className="mt-1 grid grid-cols-1 gap-0.5 sm:grid-cols-2">
           {FEATURE_IDS.map(f => {
             const id = `${idPrefix}-${f}`;
             return (
-              <label key={f} htmlFor={id} className="flex min-h-10 cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-gray-50">
+              <label key={f} htmlFor={id} className="flex min-h-10 cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 hover:bg-side">
                 <input
                   id={id}
                   type="checkbox"
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-edge focus:ring-mark"
                   checked={!value.disabled.includes(f)}
                   onChange={() => toggle(f)}
                 />
                 <span className="min-w-0">
-                  <span className="block text-sm text-gray-800">{FEATURE_LABEL[f]}</span>
-                  <span className="block text-[11px] leading-relaxed text-gray-500">{FEATURE_HINT[f]}</span>
+                  <span className="block text-sm text-ink">{FEATURE_LABEL[f]}</span>
+                  <span className="block text-[11px] leading-relaxed text-ink-3">{FEATURE_HINT[f]}</span>
                 </span>
               </label>
             );
@@ -68,7 +68,7 @@ export default function FeatureSetFields({ value, onChange, idPrefix }: {
         </div>
       </fieldset>
 
-      <p className="mt-2 text-xs leading-relaxed text-gray-500">
+      <p className="mt-2 text-xs leading-relaxed text-ink-3">
         メール・連絡帳・通知・プロフィールは、どの設定でも利用できます。管理者は「管理」も利用できます。
       </p>
     </div>

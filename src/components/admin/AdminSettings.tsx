@@ -2,7 +2,11 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import FoldCard from '@/components/mobile/FoldCard';
-import { useFocusTrap, useModalLayer } from '@/components/Modal';
+import Modal from '@/components/Modal';
+import Icon from '@/components/ui/Icon';
+import PageHeader from '@/components/ui/PageHeader';
+import Segmented from '@/components/ui/Segmented';
+import { modalFooter } from '@/components/work/ui';
 import MileageSettingsCard from '@/components/admin/MileageSettingsCard';
 import FreeeSettingsCard from '@/components/admin/FreeeSettingsCard';
 import MattermostChannelsCard from '@/components/admin/MattermostChannelsCard';
@@ -190,9 +194,6 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
   const [mbModalId, setMbModalId] = useState<string | null>(null);
   const [mbForm, setMbForm] = useState<MbForm>(DEFAULT_MB_FORM);
   const [mbSaving, setMbSaving] = useState(false);
-  const mbDialogRef = useRef<HTMLDivElement>(null);
-  useModalLayer(showMbModal, () => setShowMbModal(false));
-  useFocusTrap(mbDialogRef, showMbModal);
 
   // New user form
   const [showUserForm, setShowUserForm] = useState(false);
@@ -447,7 +448,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
     }
   }
 
-  if (loading) return <div className="flex items-center justify-center h-64 text-sm text-gray-500">読み込み中…</div>;
+  if (loading) return <div className="flex items-center justify-center h-64 text-sm text-ink-3">読み込み中…</div>;
 
   async function loadMailboxes() {
     setMbLoading(true);
@@ -599,23 +600,29 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
   return (
     <div className="space-y-6">
       {msg && (
-        <div role="status" aria-live="polite" className={`fixed top-4 left-4 right-4 sm:left-auto z-50 rounded-lg px-4 py-3 text-sm font-medium shadow-lg ${msg.type === 'success' ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}>
+        <div role="status" aria-live="polite" className={`fixed top-4 left-4 right-4 sm:left-auto z-50 rounded-lg px-4 py-3 text-sm font-medium shadow-lg ${msg.type === 'success' ? 'bg-ok text-white' : 'bg-alert text-white'}`}>
           {msg.text}
         </div>
       )}
 
-      <div>
-        <h1 className="text-xl font-bold text-gray-900">{HEADING[tab][0]}</h1>
-        <p className="hidden md:block text-xs text-gray-500 mt-0.5">{HEADING[tab][1]}</p>
-      </div>
+      <PageHeader title={HEADING[tab][0]} hint={HEADING[tab][1]} actions={
+        tab === 'mailboxes' ? (
+          <>
+            <button onClick={loadMailboxes} disabled={mbLoading} className="btn btn-secondary btn-sm max-md:min-h-10">{mbLoading ? '更新中…' : '更新'}</button>
+            <button onClick={() => openMailboxModal(null)} className="btn btn-primary btn-sm max-md:min-h-10"><Icon name="plus" className="h-4 w-4" />追加</button>
+          </>
+        ) : tab === 'users' ? (
+          <button onClick={() => { setShowUserForm(true); setEditingId(null); }} className="btn btn-primary btn-sm max-md:min-h-10"><Icon name="plus" className="h-4 w-4" />ユーザー追加</button>
+        ) : undefined
+      } />
 
       {/* Sticky save bar for system settings */}
       {tab === 'system' && (
-        <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+96px)] md:bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-sm border-t border-gray-200 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]">
-          <div className="mx-auto max-w-7xl px-2 sm:px-6 lg:px-8">
-            <div className="max-w-2xl py-3 flex items-center gap-4">
-              <p className="text-xs text-gray-500 hidden lg:block flex-1">一部の設定（NEXT_PUBLIC_APP_URL など）はサーバー再起動・再ビルド後に反映されます</p>
-              <button onClick={save} className="btn btn-primary px-6 w-full md:w-auto md:ml-auto max-md:min-h-10">設定を保存</button>
+        <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+71px)] mb-0! md:bottom-0 left-0 right-0 z-30 border-t border-line bg-panel md:left-14 lg:left-54">
+          <div className="px-4 lg:px-8">
+            <div className="flex items-center gap-4 py-3">
+              <p className="text-xs text-ink-3 hidden flex-1 lg:block">一部の設定（NEXT_PUBLIC_APP_URL など）はサーバー再起動・再ビルド後に反映されます</p>
+              <button onClick={save} className="btn btn-primary w-full px-6 max-md:min-h-10 md:ml-auto md:w-auto">設定を保存</button>
             </div>
           </div>
         </div>
@@ -623,19 +630,19 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
 
       {/* System Settings */}
       {tab === 'system' && (
-        <div className="space-y-4 md:space-y-6 max-w-2xl pb-20">
+        <div className="max-w-2xl pb-20">
           <MileageSettingsCard />
 
           <MattermostChannelsCard />
 
           <FreeeSettingsCard />
 
-          <FoldCard title="アプリ基本設定" className="card p-6" bodyClass="">
+          <FoldCard title="アプリ基本設定" bodyClass="">
             <div className="space-y-4">
               <div>
                 <label className="label">アプリURL（NEXT_PUBLIC_APP_URL）</label>
                 <input className="input" value={getVal('NEXT_PUBLIC_APP_URL')} onChange={e => setVal('NEXT_PUBLIC_APP_URL', e.target.value)} placeholder="https://mail.example.com" />
-                <p className="text-xs text-gray-500 mt-1">Web Push通知・OAuthコールバックなどで使用。変更後は再ビルドが必要です。</p>
+                <p className="text-xs text-ink-3 mt-1">Web Push通知・OAuthコールバックなどで使用。変更後は再ビルドが必要です。</p>
               </div>
               <div>
                 <label className="label">同期間隔（秒）</label>
@@ -644,17 +651,17 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
               <div>
                 <label className="label">迷惑メール ML 判定閾値（delta/n）</label>
                 <input type="number" step="0.1" min="0" className="input" value={getVal('SPAM_DELTA_THRESHOLD')} onChange={e => setVal('SPAM_DELTA_THRESHOLD', e.target.value)} placeholder="0.5" />
-                <p className="text-xs text-gray-500 mt-1">1トークンあたりの平均 log-odds 差。大きいほど保守的（誤検知が減る）。デフォルト: 0.5</p>
+                <p className="text-xs text-ink-3 mt-1">1トークンあたりの平均 log-odds 差。大きいほど保守的（誤検知が減る）。デフォルト: 0.5</p>
               </div>
               <div>
                 <label className="label">署名テンプレート</label>
                 <textarea className="input min-h-[100px] font-mono text-xs" value={getVal('DEFAULT_SIGNATURE_TEMPLATE')} onChange={e => setVal('DEFAULT_SIGNATURE_TEMPLATE', e.target.value)} placeholder="───────────────\n{{name}}\n\nEmail: {{email}}\n───────────────" />
-                <p className="text-xs text-gray-500 mt-1">{"{{name}} と {{email}} が使えます。"}</p>
+                <p className="text-xs text-ink-3 mt-1">{"{{name}} と {{email}} が使えます。"}</p>
               </div>
             </div>
           </FoldCard>
 
-          <FoldCard title={<span className="flex items-center gap-2 text-red-900"><svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m0 0v2m0-2h2m-2 0H10m11-3V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2h11l4 4V12z" /></svg>セキュリティ設定</span>} className="card p-6 border-red-100 bg-red-50/10" bodyClass="">
+          <FoldCard title="セキュリティ設定" bodyClass="">
             <div className="space-y-4">
               <div>
                 <label className="label">SESSION_SECRET</label>
@@ -663,7 +670,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
               <div>
                 <label className="label">ENCRYPTION_KEY_HEX (32 bytes HEX)</label>
                 <input type="password" className="input font-mono text-xs" value={getVal('ENCRYPTION_KEY_HEX')} onChange={e => setVal('ENCRYPTION_KEY_HEX', e.target.value, true)} placeholder="64 characters HEX" />
-                <p className="text-xs text-red-500 mt-1 italic">※注意: これを変更すると既存の保存済みメールパスワードが復号できなくなります。</p>
+                <p className="text-xs text-alert mt-1 italic">※注意: これを変更すると既存の保存済みメールパスワードが復号できなくなります。</p>
               </div>
               <div>
                 <label className="label">CRON_SECRET</label>
@@ -672,12 +679,12 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
               <div>
                 <label className="label">大量削除の承認閾値 (0.0〜1.0)</label>
                 <input type="number" step="0.1" min="0" max="1" className="input font-mono text-xs" value={getVal('BULK_DELETE_THRESHOLD')} onChange={e => setVal('BULK_DELETE_THRESHOLD', e.target.value)} placeholder="0.3 (30%)" />
-                <p className="text-[10px] text-gray-500 mt-1">共有メールにおいて、メールボックスの何割以上を一度に削除する場合に管理者の承認を必要とするかを指定します。デフォルトは 0.3 (30%) です。</p>
+                <p className="text-[10px] text-ink-3 mt-1">共有メールにおいて、メールボックスの何割以上を一度に削除する場合に管理者の承認を必要とするかを指定します。デフォルトは 0.3 (30%) です。</p>
               </div>
             </div>
           </FoldCard>
 
-          <FoldCard title="インフラ設定" className="card p-6" bodyClass="">
+          <FoldCard title="インフラ設定" bodyClass="">
             <div className="space-y-4">
               <div>
                 <label className="label">REDIS_URL (キュー管理用)</label>
@@ -690,10 +697,10 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="アカウント追加時のデフォルト" className="card p-6" bodyClass="">
+          <FoldCard title="アカウント追加時のデフォルト" bodyClass="">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="space-y-3">
-                <h3 className="text-xs font-bold text-gray-500 uppercase">IMAP (受信)</h3>
+                <h3 className="text-xs font-bold text-ink-3 uppercase">IMAP (受信)</h3>
                 <div>
                   <label className="label text-[10px]">デフォルトホスト</label>
                   <input className="input text-sm" value={getVal('NEXT_PUBLIC_DEFAULT_IMAP_HOST')} onChange={e => setVal('NEXT_PUBLIC_DEFAULT_IMAP_HOST', e.target.value)} />
@@ -705,14 +712,14 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                   </div>
                   <div className="pt-6">
                     <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="checkbox" checked={getVal('NEXT_PUBLIC_DEFAULT_IMAP_SECURE') === 'true'} onChange={e => setVal('NEXT_PUBLIC_DEFAULT_IMAP_SECURE', String(e.target.checked))} className="h-4 w-4 rounded-sm border-gray-300 text-blue-600" />
+                      <input type="checkbox" checked={getVal('NEXT_PUBLIC_DEFAULT_IMAP_SECURE') === 'true'} onChange={e => setVal('NEXT_PUBLIC_DEFAULT_IMAP_SECURE', String(e.target.checked))} className="h-4 w-4 rounded-sm border-edge text-mark" />
                       <span className="text-xs">SSL/TLS</span>
                     </label>
                   </div>
                 </div>
               </div>
               <div className="space-y-3">
-                <h3 className="text-xs font-bold text-gray-500 uppercase">SMTP (送信)</h3>
+                <h3 className="text-xs font-bold text-ink-3 uppercase">SMTP (送信)</h3>
                 <div>
                   <label className="label text-[10px]">デフォルトホスト</label>
                   <input className="input text-sm" value={getVal('NEXT_PUBLIC_DEFAULT_SMTP_HOST')} onChange={e => setVal('NEXT_PUBLIC_DEFAULT_SMTP_HOST', e.target.value)} />
@@ -724,7 +731,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                   </div>
                   <div className="pt-6">
                     <label className="flex items-center gap-2 cursor-pointer">
-                      <input type="checkbox" checked={getVal('NEXT_PUBLIC_DEFAULT_SMTP_SECURE') === 'true'} onChange={e => setVal('NEXT_PUBLIC_DEFAULT_SMTP_SECURE', String(e.target.checked))} className="h-4 w-4 rounded-sm border-gray-300 text-blue-600" />
+                      <input type="checkbox" checked={getVal('NEXT_PUBLIC_DEFAULT_SMTP_SECURE') === 'true'} onChange={e => setVal('NEXT_PUBLIC_DEFAULT_SMTP_SECURE', String(e.target.checked))} className="h-4 w-4 rounded-sm border-edge text-mark" />
                       <span className="text-xs">SSL/TLS</span>
                     </label>
                   </div>
@@ -733,7 +740,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="管理者通知設定 (SMTP)" className="card p-6" bodyClass="">
+          <FoldCard title="管理者通知設定 (SMTP)" bodyClass="">
             <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="md:col-span-2">
@@ -747,7 +754,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
               </div>
               <div className="flex items-center gap-2">
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={getVal('NOTIFY_SMTP_SECURE') === 'true'} onChange={e => setVal('NOTIFY_SMTP_SECURE', String(e.target.checked))} className="h-4 w-4 rounded-sm border-gray-300 text-blue-600" />
+                  <input type="checkbox" checked={getVal('NOTIFY_SMTP_SECURE') === 'true'} onChange={e => setVal('NOTIFY_SMTP_SECURE', String(e.target.checked))} className="h-4 w-4 rounded-sm border-edge text-mark" />
                   <span className="text-sm">SSL/TLS</span>
                 </label>
               </div>
@@ -773,13 +780,13 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                 <div>
                   <label className="label">X-Mailer 組織名 (MAILER_ORG_NAME)</label>
                   <input className="input" value={getVal('MAILER_ORG_NAME')} onChange={e => setVal('MAILER_ORG_NAME', e.target.value)} placeholder="Chart Inc." />
-                  <p className="text-xs text-gray-500 mt-1">送信メールの X-Mailer ヘッダーに付加されます（例: shared-webmail-app for Chart Inc.）</p>
+                  <p className="text-xs text-ink-3 mt-1">送信メールの X-Mailer ヘッダーに付加されます（例: shared-webmail-app for Chart Inc.）</p>
                 </div>
               </div>
             </div>
           </FoldCard>
 
-          <FoldCard title="Web Push (VAPID)" className="card p-6" bodyClass="">
+          <FoldCard title="Web Push (VAPID)" bodyClass="">
             <div className="space-y-3">
               <div>
                 <label className="label">VAPID 公開鍵</label>
@@ -793,11 +800,11 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                 <label className="label">VAPID Subject</label>
                 <input className="input" value={getVal('VAPID_SUBJECT')} onChange={e => setVal('VAPID_SUBJECT', e.target.value)} placeholder="mailto:admin@example.com" />
               </div>
-              <button onClick={generateVapid} className="btn btn-secondary btn-sm max-md:min-h-10">🔑 VAPID鍵を自動生成</button>
+              <button onClick={generateVapid} className="btn btn-secondary btn-sm max-md:min-h-10">VAPID鍵を自動生成</button>
             </div>
           </FoldCard>
 
-          <FoldCard title="Mattermost" className="card p-6" bodyClass="">
+          <FoldCard title="Mattermost" bodyClass="">
             <div className="space-y-3">
               <div>
                 <label className="label">Base URL</label>
@@ -819,7 +826,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                   onChange={e => setVal('MATTERMOST_PREVIEW_ALLOWED_IPS', e.target.value)}
                   placeholder="例: 192.168.10.20, 10.0.0.0/24"
                 />
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-ink-3 mt-1">
                   Mattermostサーバーがこのアプリにリンクプレビューを取りに来るときの送信元IP（カンマ区切り、/16より狭いCIDR可）。
                   空のときはOGPを出しません。Mattermost側の「リンクプレビュー」も有効にしてください。
                 </p>
@@ -827,15 +834,15 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="同期設定" className="card p-6" bodyClass="">
+          <FoldCard title="同期設定" bodyClass="">
             <div>
               <label className="label">同期間隔（秒）</label>
               <input type="number" className="input" value={getVal('SYNC_DEFAULT_INTERVAL_SEC')} onChange={e => setVal('SYNC_DEFAULT_INTERVAL_SEC', e.target.value)} placeholder="180" />
             </div>
           </FoldCard>
 
-          <FoldCard title="AI返信アシスト" className="card p-6" bodyClass="">
-            <p className="text-xs text-gray-500 mb-4">OpenRouter経由でAIによる返信文生成・校正を利用できます。APIキーは <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">openrouter.ai</a> で取得してください。</p>
+          <FoldCard title="AI返信アシスト" bodyClass="">
+            <p className="text-xs text-ink-3 mb-4">OpenRouter経由でAIによる返信文生成・校正を利用できます。APIキーは <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="text-mark hover:underline">openrouter.ai</a> で取得してください。</p>
             <div className="space-y-3">
               <div>
                 <label className="label">OpenRouter APIキー</label>
@@ -844,7 +851,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
               <div>
                 <label className="label">使用モデル</label>
                 <input className="input font-mono text-xs" value={getVal('OPENROUTER_MODEL')} onChange={e => setVal('OPENROUTER_MODEL', e.target.value)} placeholder="anthropic/claude-3.5-haiku" />
-                <p className="text-xs text-gray-500 mt-1">例: anthropic/claude-3.5-haiku、openai/gpt-4o-mini</p>
+                <p className="text-xs text-ink-3 mt-1">例: anthropic/claude-3.5-haiku、openai/gpt-4o-mini</p>
               </div>
               <div>
                 <label className="label">追加プロンプト（任意）</label>
@@ -854,13 +861,13 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                   onChange={e => setVal('AI_REPLY_EXTRA_PROMPT', e.target.value)}
                   placeholder="例: 文末は「よろしくお願いいたします。」で統一してください。"
                 />
-                <p className="text-xs text-gray-500 mt-1">システムプロンプトの末尾に追加されます。文体・口調・禁止事項などを指定できます。</p>
+                <p className="text-xs text-ink-3 mt-1">システムプロンプトの末尾に追加されます。文体・口調・禁止事項などを指定できます。</p>
               </div>
             </div>
           </FoldCard>
 
-          <FoldCard title="Google OAuth" className="card p-6" bodyClass="">
-            <p className="text-xs text-gray-500 mb-4">Google連絡帳同期に必要なOAuthクライアント認証情報です。<a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">Google Cloud Console</a> で取得してください。</p>
+          <FoldCard title="Google OAuth" bodyClass="">
+            <p className="text-xs text-ink-3 mb-4">Google連絡帳同期に必要なOAuthクライアント認証情報です。<a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noreferrer" className="text-mark hover:underline">Google Cloud Console</a> で取得してください。</p>
             <div className="space-y-3">
               <div>
                 <label className="label">クライアントID（GOOGLE_CLIENT_ID）</label>
@@ -873,11 +880,11 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="Google 連絡帳" className="card p-6" bodyClass="">
-            <p className="text-xs text-gray-500 mb-4">Googleアカウントを連携し、Google Contactsの連絡先を社内連絡帳に同期します。</p>
+          <FoldCard title="Google 連絡帳" bodyClass="">
+            <p className="text-xs text-ink-3 mb-4">Googleアカウントを連携し、Google Contactsの連絡先を社内連絡帳に同期します。</p>
             <div className="flex items-center gap-3 flex-wrap">
-              <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${googleLinked ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${googleLinked ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+              <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full ${googleLinked ? 'bg-ok-soft text-ok' : 'bg-soft text-ink-3'}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${googleLinked ? 'bg-ok' : 'bg-ink-3'}`} />
                 {googleLinked ? '連携済み' : '未連携'}
               </span>
               {googleLinked ? (
@@ -888,7 +895,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                     </svg>
                     {googleSyncing ? '同期中…' : '今すぐ同期'}
                   </button>
-                  <button onClick={disconnectGoogle} className="btn btn-secondary btn-sm text-red-600 hover:bg-red-50 border-red-100 max-md:min-h-10">
+                  <button onClick={disconnectGoogle} className="btn btn-secondary btn-sm text-alert hover:bg-alert-soft border-alert-line max-md:min-h-10">
                     連携を解除
                   </button>
                 </div>
@@ -906,30 +913,30 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="PWA アイコン" className="card p-6" bodyClass="">
-            <p className="text-xs text-gray-500 mb-4">ホーム画面に追加したときに表示されるアイコンです。正方形のPNG画像（512×512px以上推奨）をアップロードしてください。</p>
+          <FoldCard title="PWA アイコン" bodyClass="">
+            <p className="text-xs text-ink-3 mb-4">ホーム画面に追加したときに表示されるアイコンです。正方形のPNG画像（512×512px以上推奨）をアップロードしてください。</p>
             <div className="flex items-start gap-5 flex-wrap">
               <div className="flex flex-col items-center gap-1.5">
-                <span className="text-xs text-gray-500">現在のアイコン</span>
+                <span className="text-xs text-ink-3">現在のアイコン</span>
                 <img
                   key={iconTs}
                   src={`/icon-192.png?t=${iconTs}`}
                   alt="現在のPWAアイコン"
-                  className="w-20 h-20 rounded-2xl border border-gray-200 shadow-xs object-cover bg-gray-50"
+                  className="w-20 h-20 rounded-2xl border border-line shadow-xs object-cover bg-side"
                 />
               </div>
               {iconPreview && (
                 <div className="flex flex-col items-center gap-1.5">
-                  <span className="text-xs text-gray-500">アップロード後</span>
+                  <span className="text-xs text-ink-3">アップロード後</span>
                   <img
                     src={iconPreview}
                     alt="新アイコンプレビュー"
-                    className="w-20 h-20 rounded-2xl border-2 border-blue-400 shadow-xs object-cover"
+                    className="w-20 h-20 rounded-2xl border-2 border-mark shadow-xs object-cover"
                   />
                 </div>
               )}
               <div className="flex flex-col gap-2">
-                <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors text-sm text-gray-700 font-medium border border-gray-200">
+                <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-soft hover:bg-line transition-colors text-sm text-ink-2 font-medium border border-line">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
@@ -954,7 +961,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                   </button>
                 )}
                 {iconMsg && (
-                  <p className={`text-xs ${iconMsg.includes('失敗') || iconMsg.includes('すぎ') || iconMsg.includes('のみ') ? 'text-red-600' : 'text-emerald-600'}`}>
+                  <p className={`text-xs ${iconMsg.includes('失敗') || iconMsg.includes('すぎ') || iconMsg.includes('のみ') ? 'text-alert' : 'text-ok'}`}>
                     {iconMsg}
                   </p>
                 )}
@@ -962,33 +969,33 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
           </FoldCard>
 
-          <FoldCard title="通知バッジアイコン" className="card p-6" bodyClass="">
-            <p className="text-xs text-gray-500 mb-4">
+          <FoldCard title="通知バッジアイコン" bodyClass="">
+            <p className="text-xs text-ink-3 mb-4">
               Android通知のステータスバーに表示される小さいアイコンです。透過PNG（背景なし・白いシルエットのみ）を使ってください。
               通常のPWAアイコンをそのまま使うと、透過が無いため塗りつぶした四角（■）で表示されてしまいます。
             </p>
             <div className="flex items-start gap-5 flex-wrap">
               <div className="flex flex-col items-center gap-1.5">
-                <span className="text-xs text-gray-500">現在のバッジアイコン</span>
+                <span className="text-xs text-ink-3">現在のバッジアイコン</span>
                 <img
                   key={badgeTs}
                   src={`/icon-badge.png?t=${badgeTs}`}
                   alt="現在の通知バッジアイコン"
-                  className="w-20 h-20 rounded-2xl border border-gray-200 shadow-xs object-contain bg-gray-800 p-2"
+                  className="w-20 h-20 rounded-2xl border border-line shadow-xs object-contain bg-primary p-2"
                 />
               </div>
               {badgePreview && (
                 <div className="flex flex-col items-center gap-1.5">
-                  <span className="text-xs text-gray-500">アップロード後</span>
+                  <span className="text-xs text-ink-3">アップロード後</span>
                   <img
                     src={badgePreview}
                     alt="新バッジアイコンプレビュー"
-                    className="w-20 h-20 rounded-2xl border-2 border-blue-400 shadow-xs object-contain bg-gray-800 p-2"
+                    className="w-20 h-20 rounded-2xl border-2 border-mark shadow-xs object-contain bg-primary p-2"
                   />
                 </div>
               )}
               <div className="flex flex-col gap-2">
-                <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 transition-colors text-sm text-gray-700 font-medium border border-gray-200">
+                <label className="cursor-pointer inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-soft hover:bg-line transition-colors text-sm text-ink-2 font-medium border border-line">
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
@@ -1018,7 +1025,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                   </button>
                 </div>
                 {badgeMsg && (
-                  <p className={`text-xs ${badgeMsg.includes('失敗') || badgeMsg.includes('すぎ') || badgeMsg.includes('のみ') ? 'text-red-600' : 'text-emerald-600'}`}>
+                  <p className={`text-xs ${badgeMsg.includes('失敗') || badgeMsg.includes('すぎ') || badgeMsg.includes('のみ') ? 'text-alert' : 'text-ok'}`}>
                     {badgeMsg}
                   </p>
                 )}
@@ -1032,61 +1039,40 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
       {/* Mailbox Management */}
       {tab === 'mailboxes' && (
         <div className="space-y-4">
-          <div className="flex items-center justify-end gap-4 sm:justify-between">
-            <p className="hidden text-sm text-gray-500 sm:block">全メールアカウントの設定・同期状態・担当ユーザー管理</p>
-            <div className="flex shrink-0 flex-nowrap gap-2">
-              <button onClick={loadMailboxes} disabled={mbLoading} className="btn btn-secondary btn-sm whitespace-nowrap max-md:min-h-10">
-                {mbLoading ? '更新中…' : '更新'}
-              </button>
-              <button onClick={() => openMailboxModal(null)} className="btn btn-primary btn-sm whitespace-nowrap max-md:min-h-10">+ 追加</button>
-            </div>
-          </div>
-
           {mbLoading && mailboxes.length === 0 ? (
-            <div role="status" className="text-center py-12 text-sm text-gray-500">読み込み中…</div>
+            <div role="status" className="text-center py-12 text-sm text-ink-3">読み込み中…</div>
           ) : mailboxes.length === 0 ? (
-            <div className="text-center py-12 text-sm text-gray-500">メールアカウントがありません</div>
+            <div className="text-center py-12 text-sm text-ink-3">メールアカウントがありません</div>
           ) : (
-            <div className="space-y-3">
+            <div className="rows">
               {mailboxes.map(mb => {
                 const ss = mb.sync_state;
                 const status = ss?.status ?? 'none';
-                const statusColor = status === 'idle' ? 'bg-emerald-100 text-emerald-700' : status === 'running' ? 'bg-blue-100 text-blue-700' : status === 'error' ? 'bg-red-100 text-red-700' : 'bg-gray-100 text-gray-500';
+                const statusColor = status === 'idle' ? 'bg-ok-soft text-ok' : status === 'error' ? 'bg-alert-soft text-alert' : 'bg-soft text-ink-2';
                 const statusLabel = status === 'idle' ? '正常' : status === 'running' ? '同期中' : status === 'error' ? 'エラー' : '未同期';
                 const fmt = (d: string | null) => d ? new Date(d).toLocaleString('ja-JP', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
                 const tr = testResults[mb.id];
                 const isPermsOpen = expandedPerms === mb.id;
 
                 return (
-                  <div key={mb.id} className="card overflow-hidden">
-                    <div className="p-4">
+                  <div key={mb.id} className="row !py-4">
+                    <div>
                       {/* Header row */}
                       <div className="flex items-start gap-3 flex-wrap">
-                        <div className="flex items-center gap-2 shrink-0 mt-0.5">
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusColor}`}>
-                            {status === 'running' && <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse mr-1.5" />}
-                            {statusLabel}
-                          </span>
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ring-1 ring-inset ${mb.type === 'team' ? 'bg-purple-50 text-purple-700 ring-purple-200' : 'bg-sky-50 text-sky-700 ring-sky-200'}`}>
-                            {mb.type === 'team' ? 'チーム' : '個人'}
-                          </span>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-semibold text-gray-900 text-sm">{mb.display_name}</p>
-                          <p className="text-xs text-gray-500">{mb.email_address}</p>
-                          {mb.credentials?.imap_host && (
-                            <p className="text-xs text-gray-500">IMAP: {mb.credentials.imap_host}</p>
-                          )}
-                          <span className={`inline-flex items-center gap-1 text-xs px-1.5 py-0.5 rounded-sm font-medium ${mb.sync_mode === 'idle' ? 'bg-blue-50 text-blue-700' : 'bg-gray-100 text-gray-600'}`}>
-                            {mb.sync_mode === 'idle' ? (
-                              <><span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />IDLE</>
-                            ) : 'ポーリング'}
-                          </span>
+                        <div className="min-w-0 flex-1 basis-60">
+                          <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="text-sm font-semibold text-ink">{mb.display_name}</span>
+                            <span className={`badge ${statusColor}`}>{statusLabel}</span>
+                          </p>
+                          <p className="mt-0.5 break-words text-[0.8125rem] text-ink-2">{mb.email_address}</p>
+                          <p className="mt-0.5 text-xs text-ink-3">
+                            {mb.type === 'team' ? 'チーム' : '個人'} ・ {mb.sync_mode === 'idle' ? 'IDLE' : 'ポーリング'}{mb.credentials?.imap_host ? ` ・ IMAP: ${mb.credentials.imap_host}` : ''}
+                          </p>
                         </div>
                         {/* Action buttons */}
                         <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
                           {tr && (
-                            <span className={`text-xs px-2 py-0.5 rounded-sm ${tr.ok ? 'text-emerald-600 bg-emerald-50' : 'text-red-600 bg-red-50'}`}>
+                            <span className={`text-xs ${tr.ok ? 'text-ok' : 'text-alert'}`}>
                               {tr.msg}
                             </span>
                           )}
@@ -1109,14 +1095,14 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                       </div>
 
                       {/* Sync timing */}
-                      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-gray-500">
+                      <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-ink-3">
                         <span>最終成功: {fmt(ss?.last_success_at ?? null)}</span>
                         <span>最終開始: {fmt(ss?.last_sync_started_at ?? null)}</span>
                       </div>
 
                       {/* Error */}
                       {ss?.last_error && (
-                        <div className="mt-2 px-3 py-2 bg-red-50 border border-red-100 rounded-sm text-xs text-red-600 font-mono break-all">
+                        <div className="mt-2 px-3 py-2 bg-alert-soft rounded-lg text-xs text-alert font-mono break-all">
                           {ss.last_error}
                         </div>
                       )}
@@ -1124,7 +1110,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                       {/* Personal: owner assignment */}
                       {mb.type === 'personal' && (
                         <div className="mt-3 flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-                          <span className="text-xs text-gray-600 shrink-0">担当ユーザー:</span>
+                          <span className="text-xs text-ink-2 shrink-0">担当ユーザー:</span>
                           <select
                             className="select text-sm w-full sm:max-w-xs"
                             value={mb.owner_user_id ?? ''}
@@ -1143,11 +1129,9 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                         <div className="mt-3">
                           <button
                             onClick={() => isPermsOpen ? setExpandedPerms(null) : openPerms(mb)}
-                            className="inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-xs font-medium text-blue-700 hover:text-blue-800 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
+                            className="-ml-1 inline-flex min-h-10 items-center gap-1 rounded-md px-1 text-[0.8125rem] font-medium text-ink-2 hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark"
                           >
-                            <svg className={`w-3.5 h-3.5 transition-transform ${isPermsOpen ? 'rotate-90' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                            </svg>
+                            <Icon name="right" className={`h-3.5 w-3.5 transition-transform ${isPermsOpen ? 'rotate-90' : ''}`} />
                             アクセス権限を管理
                           </button>
                         </div>
@@ -1156,12 +1140,12 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
 
                     {/* Permissions panel (team) */}
                     {isPermsOpen && mb.type === 'team' && (
-                      <div className="border-t border-gray-100 bg-gray-50 px-4 py-3">
-                        <p className="text-xs font-medium text-gray-500 mb-3">ユーザーごとのアクセス権限</p>
-                        <div className="mb-3 overflow-hidden rounded-lg border border-gray-200 bg-white">
+                      <div className="mt-2 max-w-2xl">
+                        <p className="mb-2 text-[0.8125rem] font-semibold text-ink">ユーザーごとのアクセス権限</p>
+                        <div className="mb-3 border-y border-line">
                           {/* Header */}
-                          <div className="grid grid-cols-[minmax(0,1fr)_44px_44px_60px] border-b border-gray-200 bg-gray-50 text-[10px] font-medium tracking-wider text-gray-600 sm:grid-cols-[1fr_60px_60px_72px]">
-                            <div className="px-3 py-2">ユーザー</div>
+                          <div className="grid grid-cols-[minmax(0,1fr)_44px_44px_60px] border-b border-line text-xs text-ink-3 sm:grid-cols-[1fr_60px_60px_72px]">
+                            <div className="px-2 py-2">ユーザー</div>
                             <div className="py-2 text-center">閲覧</div>
                             <div className="py-2 text-center">返信</div>
                             <div className="py-2 text-center">担当変更</div>
@@ -1170,11 +1154,11 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                           {users.map((u, i) => (
                             <div
                               key={u.id}
-                              className={`grid grid-cols-[minmax(0,1fr)_44px_44px_60px] items-center transition-colors hover:bg-blue-50/40 sm:grid-cols-[1fr_60px_60px_72px] ${i !== 0 ? 'border-t border-gray-100' : ''}`}
+                              className={`grid grid-cols-[minmax(0,1fr)_44px_44px_60px] items-center transition-colors hover:bg-side sm:grid-cols-[1fr_60px_60px_72px] ${i !== 0 ? 'border-t border-line' : ''}`}
                             >
-                              <div className="min-w-0 px-3 py-2">
-                                <p className="truncate text-sm font-medium text-gray-800">{u.name}</p>
-                                <p className="truncate text-[10px] text-gray-500">{u.email}</p>
+                              <div className="min-w-0 px-2 py-2">
+                                <p className="truncate text-sm font-medium text-ink">{u.name}</p>
+                                <p className="truncate text-xs text-ink-3">{u.email}</p>
                               </div>
                               {(['can_view', 'can_reply', 'can_assign'] as const).map(key => (
                                 <div key={key} className="flex items-center justify-center py-2">
@@ -1186,7 +1170,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                                         ...prev,
                                         [u.id]: { ...prev[u.id], [key]: e.target.checked }
                                       }))}
-                                      className="h-4 w-4 cursor-pointer rounded-sm border-gray-300 text-blue-600 focus:ring-blue-500"
+                                      className="h-4 w-4 cursor-pointer rounded-sm border-edge focus:ring-mark"
                                     />
                                   </label>
                                 </div>
@@ -1213,16 +1197,9 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
       {/* User Management */}
       {tab === 'users' && (
         <div className="space-y-4">
-          <div className="flex justify-end">
-            <button onClick={() => { setShowUserForm(v => !v); setEditingId(null); }} className="btn btn-primary btn-sm max-md:min-h-10">
-              {showUserForm ? 'キャンセル' : '+ ユーザー追加'}
-            </button>
-          </div>
-
           {/* New user form */}
           {showUserForm && (
-            <div className="card p-5 border-blue-200 bg-blue-50/30">
-              <h2 className="font-semibold text-gray-900 mb-4">新規ユーザー</h2>
+            <Modal title="ユーザーを追加" size="lg" onClose={() => setShowUserForm(false)}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="label">名前</label>
@@ -1249,17 +1226,16 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                 </div>
                 <FeatureSetFields idPrefix="new-user" value={newUser.features} onChange={features => setNewUser({ ...newUser, features })} />
               </div>
-              <div className="flex gap-3 mt-4">
-                <button onClick={createUser} className="btn btn-primary btn-sm max-md:min-h-10">作成</button>
-                <button onClick={() => setShowUserForm(false)} className="btn btn-secondary btn-sm max-md:min-h-10">キャンセル</button>
+              <div className={modalFooter}>
+                <button onClick={() => setShowUserForm(false)} className="btn btn-secondary max-md:min-h-10">キャンセル</button>
+                <button onClick={createUser} className="btn btn-primary max-md:min-h-10">作成</button>
               </div>
-            </div>
+            </Modal>
           )}
 
           {/* Edit user form */}
           {editingId && (
-            <div className="card p-5 border-amber-200 bg-amber-50/30">
-              <h2 className="font-semibold text-gray-900 mb-4">ユーザー編集</h2>
+            <Modal title="ユーザーを編集" size="lg" onClose={() => setEditingId(null)}>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="label">名前</label>
@@ -1286,75 +1262,67 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                 </div>
                 <FeatureSetFields idPrefix="edit-user" value={editForm.features} onChange={features => setEditForm({ ...editForm, features })} />
               </div>
-              <div className="flex gap-3 mt-4">
-                <button onClick={saveEdit} className="btn btn-primary btn-sm max-md:min-h-10">保存</button>
-                <button onClick={() => setEditingId(null)} className="btn btn-secondary btn-sm max-md:min-h-10">キャンセル</button>
+              <div className={modalFooter}>
+                <button onClick={() => setEditingId(null)} className="btn btn-secondary max-md:min-h-10">キャンセル</button>
+                <button onClick={saveEdit} className="btn btn-primary max-md:min-h-10">保存</button>
               </div>
-            </div>
+            </Modal>
           )}
 
           {/* Users list: one compact row per person on a wide screen, a readable card row on a phone */}
-          <div className="card overflow-hidden">
-            <table className="block w-full text-sm md:table">
+          <div className="max-md:-mx-4 max-md:border-t max-md:border-line">
+            <table className="block w-full border-b border-line text-sm md:table">
               <thead className="hidden md:table-header-group">
-                <tr className="border-b border-gray-100 bg-gray-50">
-                  <th className="px-4 py-3 text-left font-medium text-gray-500 whitespace-nowrap">名前</th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-500 whitespace-nowrap">メール</th>
-                  <th className="px-4 py-3 text-left font-medium text-gray-500 whitespace-nowrap">権限</th>
-                  <th className="hidden px-4 py-3 text-left font-medium text-gray-500 whitespace-nowrap md:table-cell">Mattermost ID</th>
-                  <th className="px-4 py-3" />
+                <tr className="border-b border-line text-[0.8125rem]">
+                  <th className="px-2 py-2 text-left font-normal text-ink-3 whitespace-nowrap">名前</th>
+                  <th className="px-2 py-2 text-left font-normal text-ink-3 whitespace-nowrap">メール</th>
+                  <th className="px-2 py-2 text-left font-normal text-ink-3 whitespace-nowrap">権限</th>
+                  <th className="hidden px-2 py-2 text-left font-normal text-ink-3 whitespace-nowrap md:table-cell">Mattermost ID</th>
+                  <th className="px-2 py-2" />
                 </tr>
               </thead>
-              <tbody className="block divide-y divide-gray-100 md:table-row-group">
+              <tbody className="block divide-y divide-line md:table-row-group">
                 {users.map(u => (
                   <tr
                     key={u.id}
-                    className={`grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-0.5 px-4 py-3 transition-colors md:table-row md:px-0 md:py-0 md:hover:bg-gray-50 ${editingId === u.id ? 'bg-amber-50' : ''}`}
+                    className={`grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-0.5 px-4 py-3 transition-colors md:table-row md:px-0 md:py-0 md:hover:bg-side ${editingId === u.id ? 'bg-side' : ''}`}
                   >
-                    <td className="col-start-1 row-start-1 block min-w-0 break-words px-0 py-0 font-medium text-gray-900 md:table-cell md:px-4 md:py-3 md:whitespace-nowrap">{u.name}</td>
-                    <td className="col-span-2 col-start-1 row-start-2 block min-w-0 break-words px-0 py-0 text-xs text-gray-500 md:table-cell md:px-4 md:py-3 md:text-sm">{u.email}</td>
-                    <td className="col-start-2 row-start-1 block justify-self-start px-0 py-0 md:table-cell md:px-4 md:py-3">
+                    <td className="col-start-1 row-start-1 block min-w-0 break-words px-0 py-0 font-semibold text-ink md:table-cell md:px-2 md:py-2 md:whitespace-nowrap">{u.name}</td>
+                    <td className="col-span-2 col-start-1 row-start-2 block min-w-0 break-words px-0 py-0 text-xs text-ink-3 md:table-cell md:px-2 md:py-2 md:text-sm">{u.email}</td>
+                    <td className="col-start-2 row-start-1 block justify-self-start px-0 py-0 md:table-cell md:px-2 md:py-2">
                       <span className="inline-flex flex-wrap items-center gap-1">
-                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
-                          u.role === 'admin'
-                            ? 'bg-purple-50 text-purple-700 ring-purple-200'
-                            : 'bg-gray-100 text-gray-600 ring-gray-200'
-                        }`}>
+                        <span className={u.role === 'admin' ? 'badge bg-soft text-ink' : 'text-[0.8125rem] text-ink-2'}>
                           {u.role === 'admin' ? '管理者' : '一般'}
                         </span>
                         {u.feature_preset && u.feature_preset !== 'all' && isFeaturePreset(u.feature_preset) && (
-                          <span className="inline-flex items-center rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-inset ring-sky-200">
+                          <span className="badge bg-soft text-ink-2">
                             {PRESET_LABEL[u.feature_preset]}
                           </span>
                         )}
                       </span>
                     </td>
-                    <td className="hidden px-4 py-3 text-xs text-gray-500 whitespace-nowrap md:table-cell">
+                    <td className="hidden px-2 py-2 text-xs text-ink-3 whitespace-nowrap md:table-cell">
                       {u.mattermost_user_id ? `@${u.mattermost_user_id}` : '—'}
                     </td>
-                    <td className="col-start-3 row-span-2 row-start-1 block px-0 py-0 text-right md:table-cell md:px-4 md:py-3">
+                    <td className="col-start-3 row-span-2 row-start-1 block px-0 py-0 text-right md:table-cell md:px-2 md:py-2">
                       <div className="flex items-center justify-end gap-1">
                         <button
                           type="button"
                           onClick={() => editingId === u.id ? setEditingId(null) : openEdit(u)}
                           aria-label={`${u.name}を編集`}
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-blue-50 hover:text-blue-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 md:h-8 md:w-8"
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-soft hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:h-8 md:w-8"
                           title="編集"
                         >
-                          <svg aria-hidden className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                          </svg>
+                          <Icon name="pen" className="h-4 w-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => deleteUser(u)}
                           aria-label={`${u.name}を削除`}
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-500 md:h-8 md:w-8"
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-alert-soft hover:text-alert focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:h-8 md:w-8"
                           title="削除"
                         >
-                          <svg aria-hidden className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                          </svg>
+                          <Icon name="trash" className="h-4 w-4" />
                         </button>
                       </div>
                     </td>
@@ -1369,29 +1337,17 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
       {/* Spam Management */}
       {tab === 'spam' && (
         <div className="space-y-6 max-w-3xl">
-          {/* Sub-tabs */}
-          <div className="flex gap-1 bg-gray-100 rounded-lg p-1 w-fit">
-            {(['blocklist', 'whitelist'] as const).map(t => (
-              <button
-                key={t}
-                onClick={() => { setSpamTab(t); setSpamPage(1); setSpamError(''); }}
-                aria-pressed={spamTab === t}
-                className={`min-h-10 rounded-md px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 sm:min-h-0 ${spamTab === t ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600 hover:text-gray-900'}`}
-              >
-                {t === 'blocklist' ? 'ブロックリスト' : 'ホワイトリスト'}
-              </button>
-            ))}
-          </div>
+          <Segmented label="一覧の種類" value={spamTab} onChange={t => { setSpamTab(t); setSpamPage(1); setSpamError(''); }}
+            options={[{ k: 'blocklist', l: 'ブロックリスト' }, { k: 'whitelist', l: 'ホワイトリスト' }]} />
 
-          <p className="text-sm text-gray-500 -mt-2">
+          <p className="text-sm text-ink-2">
             {spamTab === 'blocklist'
               ? 'このリストのアドレス・ドメインからのメールは自動で迷惑メール扱いになります。'
               : 'このリストのアドレス・ドメインは迷惑メール判定をスキップします。Spamhausに登録されていても無視されます。'}
           </p>
 
           {/* Add form */}
-          <form onSubmit={handleSpamAdd} className="card p-4">
-            <h3 className="text-sm font-semibold text-gray-700 mb-3">追加</h3>
+          <form onSubmit={handleSpamAdd}>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_10rem_auto]">
               <input
                 type="text"
@@ -1417,39 +1373,39 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                 {spamAdding ? '追加中…' : '追加'}
               </button>
             </div>
-            {spamError && <p className="text-sm text-red-600 mt-2" role="alert">{spamError}</p>}
+            {spamError && <p className="text-sm text-alert mt-2" role="alert">{spamError}</p>}
           </form>
 
           {/* List */}
           {(() => {
             const filtered = spamSenders.filter(s => s.type === spamTab); // the page read for the other list is not shown while this one loads
             return filtered.length === 0 ? (
-              <p className="text-sm text-gray-500 text-center py-8">登録なし</p>
+              <p className="text-sm text-ink-3 text-center py-8">登録なし</p>
             ) : (
-              <div className="card overflow-hidden">
-                <p className="px-4 py-2 text-xs text-gray-500 sm:hidden">表は横にスワイプできます</p>
+              <div className="border-y border-line">
+                <p className="py-2 text-xs text-ink-3 sm:hidden">表は横にスワイプできます</p>
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm min-w-[400px]">
-                    <thead className="bg-gray-50 border-b border-gray-200">
+                    <thead className="border-b border-line">
                       <tr>
-                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 whitespace-nowrap">アドレス / ドメイン</th>
-                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 whitespace-nowrap">メモ</th>
-                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 whitespace-nowrap">登録者</th>
-                        <th className="text-left px-4 py-2.5 text-xs font-semibold text-gray-500 whitespace-nowrap">日時</th>
+                        <th className="text-left px-2 py-2 text-[0.8125rem] font-normal text-ink-3 whitespace-nowrap">アドレス / ドメイン</th>
+                        <th className="text-left px-2 py-2 text-[0.8125rem] font-normal text-ink-3 whitespace-nowrap">メモ</th>
+                        <th className="text-left px-2 py-2 text-[0.8125rem] font-normal text-ink-3 whitespace-nowrap">登録者</th>
+                        <th className="text-left px-2 py-2 text-[0.8125rem] font-normal text-ink-3 whitespace-nowrap">日時</th>
                         <th />
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-gray-100">
+                    <tbody className="divide-y divide-line">
                       {filtered.map(item => (
-                        <tr key={item.id} className="hover:bg-gray-50 transition-colors">
-                          <td className="px-4 py-3 font-mono text-gray-900 text-xs whitespace-nowrap">{item.address}</td>
-                          <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">{item.note || '—'}</td>
-                          <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">{item.creator?.name ?? 'ML'}</td>
-                          <td className="px-4 py-3 text-gray-500 text-xs whitespace-nowrap">{new Date(item.created_at).toLocaleDateString('ja-JP')}</td>
-                          <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <tr key={item.id} className="hover:bg-side transition-colors">
+                          <td className="px-2 py-2.5 font-mono text-ink text-xs whitespace-nowrap">{item.address}</td>
+                          <td className="px-2 py-2.5 text-ink-3 text-xs whitespace-nowrap">{item.note || '—'}</td>
+                          <td className="px-2 py-2.5 text-ink-3 text-xs whitespace-nowrap">{item.creator?.name ?? 'ML'}</td>
+                          <td className="px-2 py-2.5 text-ink-3 text-xs whitespace-nowrap">{new Date(item.created_at).toLocaleDateString('ja-JP')}</td>
+                          <td className="px-2 py-2.5 text-right whitespace-nowrap">
                             <button
                               onClick={() => handleSpamDelete(item.id)}
-                              className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs text-red-600 transition-colors hover:bg-red-50 hover:text-red-700 sm:min-h-0"
+                              className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs text-alert transition-colors hover:bg-alert-soft hover:text-alert sm:min-h-0"
                             >
                               削除
                             </button>
@@ -1459,15 +1415,15 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                     </tbody>
                   </table>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 px-4 py-2.5 text-xs text-gray-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-2 py-2.5 text-xs text-ink-3">
                   <span>全{spamTotal}件（{spamPage} / {spamPages} ページ）</span>
                   {spamPages > 1 && (
                     <nav className="flex flex-wrap items-center gap-1" aria-label="ページ">
                       <button className="btn btn-secondary btn-sm max-md:min-h-10" onClick={() => setSpamPage(spamPage - 1)} disabled={spamPage <= 1}>前へ</button>
                       {pageNumbers(spamPage, spamPages).map((p, i) => p === '…'
-                        ? <span key={`gap${i}`} className="px-1 text-gray-500">…</span>
+                        ? <span key={`gap${i}`} className="px-1 text-ink-3">…</span>
                         : <button key={p} onClick={() => setSpamPage(p)} aria-current={p === spamPage ? 'page' : undefined}
-                            className={`min-w-8 rounded-md px-2 py-1.5 text-sm ${p === spamPage ? 'bg-gray-900 font-semibold text-white' : 'text-gray-600 hover:bg-gray-100'}`}>{p}</button>)}
+                            className={`min-w-8 rounded-md px-2 py-1.5 text-sm ${p === spamPage ? 'bg-primary font-semibold text-white' : 'text-ink-2 hover:bg-soft'}`}>{p}</button>)}
                       <button className="btn btn-secondary btn-sm max-md:min-h-10" onClick={() => setSpamPage(spamPage + 1)} disabled={spamPage >= spamPages}>次へ</button>
                     </nav>
                   )}
@@ -1477,42 +1433,42 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
           })()}
 
           {/* ML Spam Classifier */}
-          <div className="card p-5 mt-2 space-y-4">
+          <div className="space-y-4 border-t border-line pt-6">
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 mb-1">MLスパム分類器</h3>
+              <h3 className="text-sm font-semibold text-ink-2 mb-1">MLスパム分類器</h3>
             </div>
             {mlStats ? (
-              <div className="text-xs text-gray-500 space-y-0.5">
+              <div className="text-xs text-ink-3 space-y-0.5">
                 <p>最終学習: {new Date(mlStats.trained_at).toLocaleString('ja-JP')}</p>
                 <p>学習サンプル: spam {mlStats.spam_count}件 / ham {mlStats.ham_count}件</p>
               </div>
             ) : (
-              <p className="text-xs text-gray-500">未学習</p>
+              <p className="text-xs text-ink-3">未学習</p>
             )}
 
             {/* Step 1: Export */}
-            <div className="border border-gray-100 rounded-lg p-3 space-y-1">
-              <p className="text-xs font-medium text-gray-600">ステップ 1 — 学習データをエクスポート</p>
+            <div className="space-y-1.5">
+              <p className="text-[0.8125rem] font-semibold text-ink">ステップ 1 — 学習データをエクスポート</p>
               <button onClick={handleMlExport} className="btn btn-sm btn-secondary max-md:min-h-10">
                 training-data.json.gz をダウンロード
               </button>
             </div>
 
             {/* Step 2: Local training instruction */}
-            <div className="border border-gray-100 rounded-lg p-3 space-y-1">
-              <p className="text-xs font-medium text-gray-600">ステップ 2 — ローカルPCで学習</p>
-              <pre className="text-xs bg-gray-50 rounded-sm px-3 py-2 text-gray-700 overflow-x-auto">python3 scripts/train-spam-model.py training-data.json.gz</pre>
-              <p className="text-xs text-gray-500">→ model.json が生成されます</p>
+            <div className="space-y-1.5">
+              <p className="text-[0.8125rem] font-semibold text-ink">ステップ 2 — ローカルPCで学習</p>
+              <pre className="text-xs bg-side rounded-sm px-3 py-2 text-ink-2 overflow-x-auto">python3 scripts/train-spam-model.py training-data.json.gz</pre>
+              <p className="text-xs text-ink-3">→ model.json が生成されます</p>
             </div>
 
             {/* Step 3: Upload */}
-            <div className="border border-gray-100 rounded-lg p-3 space-y-2">
-              <p className="text-xs font-medium text-gray-600">ステップ 3 — model.json をアップロード</p>
+            <div className="space-y-2">
+              <p className="text-[0.8125rem] font-semibold text-ink">ステップ 3 — model.json をアップロード</p>
               <input
                 type="file"
                 accept=".json"
                 onChange={e => setMlFile(e.target.files?.[0] ?? null)}
-                className="text-xs text-gray-600 file:mr-2 file:text-xs file:px-3 file:py-1.5 file:rounded-lg file:border file:border-gray-300 file:bg-white file:text-gray-700 file:cursor-pointer hover:file:bg-gray-50"
+                className="text-xs text-ink-2 file:mr-2 file:text-xs file:px-3 file:py-1.5 file:rounded-lg file:border file:border-edge file:bg-panel file:text-ink-2 file:cursor-pointer hover:file:bg-side"
               />
               <div>
                 <button
@@ -1526,32 +1482,14 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
             </div>
 
             {mlMsg && (
-              <p className={`text-xs ${mlMsg.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>{mlMsg.text}</p>
+              <p className={`text-xs ${mlMsg.type === 'success' ? 'text-ok' : 'text-alert'}`}>{mlMsg.text}</p>
             )}
           </div>
         </div>
       )}
-
-      {/* Login Logs Tab */}
       {/* Mailbox Settings Modal */}
       {showMbModal && (
-        <div className="fixed inset-0 z-70 flex items-end sm:items-center justify-center sm:p-4">
-          <div className="absolute inset-0 bg-black/40" onClick={() => setShowMbModal(false)} />
-          <div ref={mbDialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="mb-modal-title" className="relative bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto overscroll-contain focus:outline-hidden">
-            <div className="sticky top-0 z-10 bg-white border-b border-gray-100 rounded-t-2xl">
-              <div aria-hidden className="mx-auto mt-2 h-1 w-10 rounded-full bg-gray-300 sm:hidden" />
-              <div className="px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
-                <h2 id="mb-modal-title" className="font-semibold text-gray-900">
-                  {mbModalId ? 'メールアカウントを編集' : '新規メールアカウント'}
-                </h2>
-                <button type="button" onClick={() => setShowMbModal(false)} aria-label="閉じる" className="-mr-2 inline-flex h-10 w-10 items-center justify-center rounded-lg text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500">
-                  <svg aria-hidden className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-            </div>
-            <div className="p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:p-6">
+        <Modal title={mbModalId ? 'メールアカウントを編集' : '新規メールアカウント'} size="lg" onClose={() => setShowMbModal(false)}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="label">種別</label>
@@ -1567,7 +1505,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                 <div>
                   <label className="label">
                     表示名（送信者名）
-                    <span className="text-xs text-gray-500 ml-1">（メール送信時のFromに使用）</span>
+                    <span className="text-xs text-ink-3 ml-1">（メール送信時のFromに使用）</span>
                   </label>
                   <input type="text" className="input" value={mbForm.sender_name} onChange={e => setMbForm(f => ({ ...f, sender_name: e.target.value }))} placeholder={mbForm.display_name || '山田太郎'} />
                 </div>
@@ -1577,7 +1515,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                 </div>
                 <div>
                   <label className="label">
-                    パスワード{mbModalId && <span className="text-xs text-gray-500 ml-1">（変更する場合のみ入力）</span>}
+                    パスワード{mbModalId && <span className="text-xs text-ink-3 ml-1">（変更する場合のみ入力）</span>}
                   </label>
                   <input type="password" className="input" value={mbForm.password} onChange={e => setMbForm(f => ({ ...f, password: e.target.value }))} placeholder={mbModalId ? '変更しない場合は空欄' : ''} />
                 </div>
@@ -1585,7 +1523,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                   <div className="md:col-span-2">
                     <label className="label">
                       Mattermost チャンネルID
-                      <span className="text-xs text-gray-500 ml-1">（議論機能で使用）</span>
+                      <span className="text-xs text-ink-3 ml-1">（議論機能で使用）</span>
                     </label>
                     <input type="text" className="input font-mono text-sm" value={mbForm.mattermost_channel_id} onChange={e => setMbForm(f => ({ ...f, mattermost_channel_id: e.target.value }))} placeholder="例: s6ftom3jypgcuq7him9knzfo1a" />
                   </div>
@@ -1593,20 +1531,20 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                 <div>
                   <label className="label">
                     受信同期モード
-                    <span className="text-xs text-gray-500 ml-1">（IMAP IDLE対応サーバー推奨）</span>
+                    <span className="text-xs text-ink-3 ml-1">（IMAP IDLE対応サーバー推奨）</span>
                   </label>
                   <select value={mbForm.sync_mode} onChange={e => setMbForm(f => ({ ...f, sync_mode: e.target.value }))} className="select">
                     <option value="poll">ポーリング（定期確認）</option>
                     <option value="idle">IMAP IDLE（プッシュ通知）</option>
                   </select>
                   {mbForm.sync_mode === 'idle' && (
-                    <p className="mt-1 text-xs text-blue-600">
+                    <p className="mt-1 text-xs text-ink-3">
                       サーバーから即時プッシュされます。IMAPサーバーがIDLEに対応している必要があります。
                     </p>
                   )}
                 </div>
                 <div className="md:col-span-2">
-                  <p className="text-sm font-semibold text-gray-700 mb-2">IMAP（受信）設定</p>
+                  <p className="text-sm font-semibold text-ink-2 mb-2">IMAP（受信）設定</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="label">ホスト</label>
@@ -1618,14 +1556,14 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                     </div>
                     <div className="flex items-end pb-2">
                       <label className="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" checked={mbForm.imap_secure} onChange={e => setMbForm(f => ({ ...f, imap_secure: e.target.checked }))} className="h-4 w-4 rounded-sm border-gray-300 text-blue-600 focus:ring-blue-500" />
-                        <span className="text-sm text-gray-700">SSL/TLS</span>
+                        <input type="checkbox" checked={mbForm.imap_secure} onChange={e => setMbForm(f => ({ ...f, imap_secure: e.target.checked }))} className="h-4 w-4 rounded-sm border-edge focus:ring-mark" />
+                        <span className="text-sm text-ink-2">SSL/TLS</span>
                       </label>
                     </div>
                   </div>
                 </div>
                 <div className="md:col-span-2">
-                  <p className="text-sm font-semibold text-gray-700 mb-2">SMTP（送信）設定</p>
+                  <p className="text-sm font-semibold text-ink-2 mb-2">SMTP（送信）設定</p>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="label">ホスト</label>
@@ -1637,34 +1575,28 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
                     </div>
                     <div className="flex items-end pb-2">
                       <label className="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" checked={mbForm.smtp_secure} onChange={e => setMbForm(f => ({ ...f, smtp_secure: e.target.checked }))} className="h-4 w-4 rounded-sm border-gray-300 text-blue-600 focus:ring-blue-500" />
-                        <span className="text-sm text-gray-700">SSL/TLS</span>
+                        <input type="checkbox" checked={mbForm.smtp_secure} onChange={e => setMbForm(f => ({ ...f, smtp_secure: e.target.checked }))} className="h-4 w-4 rounded-sm border-edge focus:ring-mark" />
+                        <span className="text-sm text-ink-2">SSL/TLS</span>
                       </label>
                     </div>
                   </div>
                 </div>
               </div>
-              <div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-6 flex items-center justify-between gap-3 border-t border-gray-100 bg-white px-4 py-3 sm:-mx-6 sm:-mb-6 sm:px-6 sm:py-4">
-                <div>
-                  {mbModalId && (
-                    <button
-                      onClick={() => { const mb = mailboxes.find(m => m.id === mbModalId); if (mb) deleteMailboxModal(mb); }}
-                      className="btn btn-sm border border-red-200 text-red-600 hover:bg-red-50 max-md:min-h-10"
-                    >
-                      削除
-                    </button>
-                  )}
-                </div>
-                <div className="flex gap-2 sm:gap-3">
-                  <button onClick={() => setShowMbModal(false)} className="btn btn-secondary btn-sm max-md:min-h-10">キャンセル</button>
-                  <button onClick={saveMailboxModal} disabled={mbSaving} className="btn btn-primary btn-sm max-md:min-h-10">
-                    {mbSaving ? '保存中…' : mbModalId ? '変更を保存' : '作成する'}
+              <div className={modalFooter}>
+                {mbModalId && (
+                  <button
+                    onClick={() => { const mb = mailboxes.find(m => m.id === mbModalId); if (mb) deleteMailboxModal(mb); }}
+                    className="btn btn-ghost mr-auto text-alert max-md:min-h-10"
+                  >
+                    削除
                   </button>
-                </div>
+                )}
+                <button onClick={() => setShowMbModal(false)} className="btn btn-secondary max-md:min-h-10">キャンセル</button>
+                <button onClick={saveMailboxModal} disabled={mbSaving} className="btn btn-primary max-md:min-h-10">
+                  {mbSaving ? '保存中…' : mbModalId ? '変更を保存' : '作成する'}
+                </button>
               </div>
-            </div>
-          </div>
-        </div>
+        </Modal>
       )}
     </div>
   );
@@ -1672,7 +1604,7 @@ function AdminSettingsContent({ tab }: { tab: AdminTab }) {
 
 export default function AdminSettings({ tab }: { tab: AdminTab }) {
   return (
-    <Suspense fallback={<div className="flex items-center justify-center min-h-[200px] text-gray-500">読み込み中…</div>}>
+    <Suspense fallback={<div className="flex items-center justify-center min-h-[200px] text-ink-3">読み込み中…</div>}>
       <AdminSettingsContent tab={tab} />
     </Suspense>
   );

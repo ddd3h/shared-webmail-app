@@ -96,10 +96,10 @@ export default function IdleLogout() {
 
   if (secondsLeft === null) return null;
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" role="alertdialog" aria-modal="true" aria-labelledby="idle-title" aria-describedby="idle-desc">
-      <div ref={dialogRef} tabIndex={-1} className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl focus:outline-hidden">
-        <h2 id="idle-title" className="text-base font-semibold text-gray-900">まもなくログアウトします</h2>
-        <p id="idle-desc" className="mt-2 text-sm text-gray-600">しばらく操作がないため、あと <strong className="tabular-nums">{secondsLeft}</strong> 秒で自動的にログアウトします。</p>
+    <div className="fixed inset-0 z-[100] m-0! flex items-center justify-center bg-ink/40 p-4" role="alertdialog" aria-modal="true" aria-labelledby="idle-title" aria-describedby="idle-desc">
+      <div ref={dialogRef} tabIndex={-1} className="w-full max-w-sm rounded-2xl bg-panel p-5 shadow-xl focus:outline-hidden">
+        <h2 id="idle-title" className="text-base font-semibold text-ink">まもなくログアウトします</h2>
+        <p id="idle-desc" className="mt-2 text-sm text-ink-2">しばらく操作がないため、あと <strong className="tabular-nums">{secondsLeft}</strong> 秒で自動的にログアウトします。</p>
         <button type="button" className="btn btn-primary mt-4 w-full justify-center py-2.5" onClick={() => { lastInput.current = Date.now(); writeShared(lastInput.current); setSecondsLeft(null); void fetch('/api/auth/activity', { method: 'POST' }); }}>
           ログインを続ける
         </button>

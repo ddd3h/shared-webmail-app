@@ -38,29 +38,29 @@ export default function HrActions({ detail, onChanged, setMsg, preview }: { deta
   }
 
   return (
-    <section aria-label="人事の操作" className="space-y-3 rounded-xl border border-violet-200 bg-violet-50/50 p-3">
-      <h4 className="text-xs font-semibold text-violet-800">人事の操作</h4>
+    <section aria-label="人事の操作" className="space-y-3 rounded-lg bg-side p-3">
+      <h4 className="text-xs font-semibold text-ink-2">人事の操作</h4>
       <div className="flex flex-wrap items-center gap-2">
-        <label className="text-xs text-gray-600">評価者</label>
-        <select className={`${inp} max-w-48 max-md:min-h-10`} aria-label="評価者" value={detail.evaluator?.id ?? ''} onChange={e => call('evaluator', 'PUT', { evaluator_id: e.target.value || null }, '評価者を変更しました')}>
+        <label className="label">評価者</label>
+        <select className={`${inp} max-w-48`} aria-label="評価者" value={detail.evaluator?.id ?? ''} onChange={e => call('evaluator', 'PUT', { evaluator_id: e.target.value || null }, '評価者を変更しました')}>
           <option value="">（未設定）</option>
           {candidates.filter(c => c.id !== detail.user.id).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
-        {detail.self_submitted_at && <button className={`${btn} max-md:min-h-10`} onClick={() => confirm('本人に自己評価を差し戻します（上長評価も未提出に戻ります）') && call('reopen', 'POST', { side: 'self' }, '自己評価を差し戻しました')}>自己評価を差し戻す</button>}
-        {detail.manager_submitted_at && <button className={`${btn} max-md:min-h-10`} onClick={() => call('reopen', 'POST', { side: 'manager' }, '上長評価を差し戻しました')}>上長評価を差し戻す</button>}
+        {detail.self_submitted_at && <button className={btn} onClick={() => confirm('本人に自己評価を差し戻します（上長評価も未提出に戻ります）') && call('reopen', 'POST', { side: 'self' }, '自己評価を差し戻しました')}>自己評価を差し戻す</button>}
+        {detail.manager_submitted_at && <button className={btn} onClick={() => call('reopen', 'POST', { side: 'manager' }, '上長評価を差し戻しました')}>上長評価を差し戻す</button>}
       </div>
       {detail.manager_submitted_at && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="text-xs text-gray-600">確定する等級</label>
-            <select className={`${inp} max-w-56 max-md:min-h-10`} aria-label="確定する等級" value={grade} onChange={e => setGrade(e.target.value as Grade | '')}>
+            <label className="label">確定する等級</label>
+            <select className={`${inp} max-w-56`} aria-label="確定する等級" value={grade} onChange={e => setGrade(e.target.value as Grade | '')}>
               <option value="">{computed ? `自動（${computed}）` : '自動'}</option>
               {GRADES.map(g => <option key={g} value={g}>{g}: {GRADE_LABEL[g]}</option>)}
             </select>
           </div>
           <textarea className={inp} rows={2} placeholder="コメント（等級を変えるときは理由が必須。本人に表示されます）" aria-label="確定コメント" value={finalComment} onChange={e => setFinalComment(e.target.value)} />
           <div className="flex justify-end">
-            <button className={`${btnPrimary} max-md:min-h-10`} onClick={() => confirm('確定すると結果が本人に公開され、変更できなくなります。確定しますか？') && call('finalize', 'POST', { ...(grade ? { grade } : {}), final_comment: finalComment || null }, '確定しました')}>結果を確定して公開</button>
+            <button className={btnPrimary} onClick={() => confirm('確定すると結果が本人に公開され、変更できなくなります。確定しますか？') && call('finalize', 'POST', { ...(grade ? { grade } : {}), final_comment: finalComment || null }, '確定しました')}>結果を確定して公開</button>
           </div>
         </div>
       )}

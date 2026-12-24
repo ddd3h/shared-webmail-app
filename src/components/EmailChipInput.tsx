@@ -112,22 +112,22 @@ export default function EmailChipInput({ chips, onChange, placeholder }: Props) 
           return (
             <span
               key={i}
-              className={`inline-flex items-center gap-1 pl-2.5 pr-1 py-2 sm:py-0.5 rounded-full text-xs font-medium border max-w-[240px] sm:max-w-[200px] ${
+              className={`inline-flex items-center gap-1 pl-2.5 pr-1 py-2 sm:py-0.5 rounded-md text-xs font-medium border max-w-[240px] sm:max-w-[200px] ${
                 valid
-                  ? 'bg-blue-50 text-blue-700 border-blue-200'
-                  : 'bg-red-50 text-red-700 border-red-200'
+                  ? 'bg-soft text-ink border-soft'
+                  : 'bg-alert-soft text-alert border-alert-line'
               }`}
             >
               <span className="truncate">
                 {name ? <span className="mr-1">{name}</span> : null}
-                {name ? <span className="opacity-50 font-normal">&lt;{email}&gt;</span> : email}
+                {name ? <span className="opacity-70 font-normal">&lt;{email}&gt;</span> : email}
               </span>
               <button
                 type="button"
                 aria-label={`${chip} を削除`}
                 title="削除"
                 onClick={e => { e.stopPropagation(); onChange(chips.filter((_, j) => j !== i)); }}
-                className="w-10 h-10 sm:w-5 sm:h-5 -my-2 sm:my-0 rounded-full inline-flex items-center justify-center text-xl sm:text-sm opacity-70 hover:opacity-100 hover:bg-black/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 transition-opacity leading-none shrink-0"
+                className="w-10 h-10 sm:w-5 sm:h-5 -my-2 sm:my-0 rounded-md inline-flex items-center justify-center text-xl sm:text-sm opacity-70 hover:opacity-100 hover:bg-black/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark transition-opacity leading-none shrink-0"
               >
                 ×
               </button>
@@ -151,12 +151,12 @@ export default function EmailChipInput({ chips, onChange, placeholder }: Props) 
             }, 150);
           }}
           placeholder={chips.length === 0 ? placeholder : ''}
-          className="flex-1 min-w-[140px] min-h-10 sm:min-h-0 bg-transparent border-0 outline-hidden text-base sm:text-xs text-gray-700 placeholder-gray-400 py-1 sm:py-0.5"
+          className="flex-1 min-w-[140px] min-h-10 sm:min-h-0 bg-transparent border-0 outline-hidden text-base sm:text-xs text-ink-2 placeholder-ink-3 py-1 sm:py-0.5"
         />
       </div>
 
       {open && suggestions.length > 0 && (
-        <ul className="absolute left-0 top-full mt-1 z-50 w-full max-h-60 overflow-y-auto rounded-lg border border-blue-200 bg-white shadow-xl ring-1 ring-black/5 py-1">
+        <ul className="absolute left-0 top-full mt-1 z-50 w-full max-h-60 overflow-y-auto rounded-lg border border-line bg-panel shadow-lg py-1">
           {suggestions.map((s, i) => (
             <li key={s.email}>
               <button
@@ -164,11 +164,11 @@ export default function EmailChipInput({ chips, onChange, placeholder }: Props) 
                 onMouseDown={e => e.preventDefault()}
                 onClick={() => selectSuggestion(s)}
                 className={`w-full text-left px-3 py-2.5 sm:py-1.5 min-h-10 sm:min-h-0 text-sm sm:text-xs flex items-baseline gap-2 transition-colors ${
-                  i === activeIdx ? 'bg-blue-50 text-blue-700' : 'text-gray-700 hover:bg-gray-50'
+                  i === activeIdx ? 'bg-soft text-ink' : 'text-ink-2 hover:bg-soft'
                 }`}
               >
                 {s.name && <span className="font-medium truncate">{s.name}</span>}
-                <span className={`truncate ${s.name ? 'text-gray-500' : 'font-medium'}`}>{s.email}</span>
+                <span className={`truncate ${s.name ? 'text-ink-3' : 'font-medium'}`}>{s.email}</span>
               </button>
             </li>
           ))}

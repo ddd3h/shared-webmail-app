@@ -25,9 +25,9 @@ const ERRORS: Record<string, string> = {
 const day = (s: string) => new Date(s).toLocaleDateString('ja-JP');
 const STATUS_LABEL: Record<Item['status'], string> = { active: '有効', expired: '失効', revoked: '取り消し済み' };
 const STATUS_STYLE: Record<Item['status'], string> = {
-  active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  expired: 'bg-amber-50 text-amber-700 border-amber-200',
-  revoked: 'bg-gray-100 text-gray-500 border-gray-200',
+  active: 'bg-ok-soft text-ok border-ok-line',
+  expired: 'bg-wait-soft text-wait border-wait-line',
+  revoked: 'bg-soft text-ink-3 border-line',
 };
 
 function ScopePicker({ selected, onToggle, idPrefix, groupLabel = '許可するアクセス', disabled = false, isUnavailable }: {
@@ -43,10 +43,10 @@ function ScopePicker({ selected, onToggle, idPrefix, groupLabel = '許可する�
         const off = disabled || blocked;
         return (
           <label key={s.scope}
-            className={`flex items-start gap-2.5 rounded-xl border p-3 transition-colors ${checked ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500' : 'border-gray-200 bg-white hover:border-gray-300'} ${off ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
+            className={`flex items-start gap-2.5 rounded-lg border p-3 transition-colors ${checked ? 'border-ink bg-side' : 'border-line bg-panel hover:border-edge'} ${off ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}>
             <input
               type="checkbox"
-              className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-edge text-mark focus:ring-mark"
               checked={checked}
               disabled={off}
               onChange={() => onToggle(s.scope)}
@@ -54,8 +54,8 @@ function ScopePicker({ selected, onToggle, idPrefix, groupLabel = '許可する�
               aria-describedby={`${idPrefix}-${s.scope}`}
             />
             <span className="min-w-0">
-              <span className="block text-sm font-medium text-gray-900">{s.label}{blocked && <span className="ml-1.5 text-[11px] font-normal text-gray-500">（このアカウントでは利用できません）</span>}</span>
-              <span id={`${idPrefix}-${s.scope}`} className="block text-[11px] leading-relaxed text-gray-500">{s.description}</span>
+              <span className="block text-sm font-medium text-ink">{s.label}{blocked && <span className="ml-1.5 text-[11px] font-normal text-ink-3">（このアカウントでは利用できません）</span>}</span>
+              <span id={`${idPrefix}-${s.scope}`} className="block text-[11px] leading-relaxed text-ink-3">{s.description}</span>
             </span>
           </label>
         );
@@ -208,28 +208,25 @@ export default function ApiTokenSection() {
       title="APIトークン"
       label="APIトークン"
       defaultOpen
-      className="card rounded-2xl p-5"
       bodyClass="space-y-4"
       action={
         <Link href="/profile/api-docs" aria-label="APIドキュメントを開く" title="APIドキュメント"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-xs font-bold text-gray-500 transition-colors hover:border-blue-400 hover:text-blue-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 md:h-7 md:w-7">
+          className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-panel text-xs font-bold text-ink-3 transition-colors hover:border-edge hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:h-7 md:w-7">
           i
         </Link>
       }
     >
-      <div className="rounded-xl border border-blue-100 bg-blue-50/60 px-4 py-3">
-        <p className="text-xs leading-relaxed text-blue-900">
-          AIエージェントやスクリプトから、本人として操作するための鍵です。発行時に <strong>許可するアクセス</strong> を選び、選んだAPIだけを呼べるようにします。発行後も「アクセスを変更」から変更できます。1週間使わないと自動で失効します。
-        </p>
-      </div>
+      <p className="text-[0.8125rem] leading-relaxed text-ink-2">
+        AIエージェントやスクリプトから、本人として操作するための鍵です。発行時に <strong>許可するアクセス</strong> を選び、選んだAPIだけを呼べるようにします。発行後も「アクセスを変更」から変更できます。1週間使わないと自動で失効します。
+      </p>
 
-      <div className="space-y-4 rounded-xl border border-gray-200 bg-gray-50/70 p-4">
+      <div className="space-y-4 rounded-lg bg-side p-4">
         <div>
-          <p className="label mb-1.5">許可するアクセス <span className="text-xs font-normal text-gray-500">（1つ以上）</span></p>
+          <p className="label mb-1.5">許可するアクセス <span className="text-xs font-normal text-ink-3">（1つ以上）</span></p>
           <ScopePicker selected={scopes} onToggle={toggleScope} idPrefix="api-token-new" isUnavailable={isUnavailable} />
-          <p className="mt-1.5 text-[11px] text-gray-500">複数選ぶと、1本のトークンで両方のAPIを利用できます。選ばなかったAPIにはアクセスできません。発行後も変更できます。</p>
+          <p className="mt-1.5 text-[11px] text-ink-3">複数選ぶと、1本のトークンで両方のAPIを利用できます。選ばなかったAPIにはアクセスできません。発行後も変更できます。</p>
           {API_TOKEN_SCOPE_LIST.some(s => isUnavailable(s.scope)) && (
-            <p className="mt-1.5 text-[11px] text-gray-600">このアカウントでは「経費・出張」の機能が利用できない設定のため、経費・出張のAPIは選べません。</p>
+            <p className="mt-1.5 text-[11px] text-ink-2">このアカウントでは「経費・出張」の機能が利用できない設定のため、経費・出張のAPIは選べません。</p>
           )}
         </div>
         <div>
@@ -239,61 +236,61 @@ export default function ApiTokenSection() {
         <div>
           <label className="label" htmlFor="api-token-ips">接続元（任意）</label>
           <textarea id="api-token-ips" className="input font-mono text-sm" rows={2} placeholder={'203.0.113.5\n203.0.113.0/24'} value={ips} onChange={e => setIps(e.target.value)} />
-          <p className="mt-1 text-xs text-gray-500">1行に1つ。空のままなら、どこからでも使えます。</p>
+          <p className="mt-1 text-xs text-ink-3">1行に1つ。空のままなら、どこからでも使えます。</p>
         </div>
-        {error && <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+        {error && <p className="rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-sm text-alert" role="alert">{error}</p>}
         <div className="flex flex-wrap items-center gap-3">
-          <button onClick={issue} disabled={busy || !name.trim() || scopes.length === 0} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">
+          <button onClick={issue} disabled={busy || !name.trim() || scopes.length === 0} className="btn btn-primary btn-sm max-md:min-h-10">
             {busy ? '発行中…' : '発行する'}
           </button>
-          <span className="text-[11px] text-gray-500">発行時にパスワードの確認を求めることがあります</span>
+          <span className="text-[11px] text-ink-3">発行時にパスワードの確認を求めることがあります</span>
         </div>
       </div>
 
       {issued && (
-        <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4" role="status">
-          <p className="text-sm font-medium text-amber-900">トークンを発行しました。このページを離れると、二度と表示できません。</p>
-          <p className="text-xs text-amber-800">許可したアクセス: {issued.scopes.map(s => API_TOKEN_SCOPES[s]?.label ?? s).join('、')}</p>
-          <code data-testid="issued-token" className="block break-all rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-xs">{issued.token}</code>
+        <div className="space-y-2 rounded-lg bg-wait-soft p-4" role="status">
+          <p className="text-sm font-medium text-wait">トークンを発行しました。このページを離れると、二度と表示できません。</p>
+          <p className="text-xs text-wait">許可したアクセス: {issued.scopes.map(s => API_TOKEN_SCOPES[s]?.label ?? s).join('、')}</p>
+          <code data-testid="issued-token" className="block break-all rounded-lg border border-wait-line bg-panel px-2.5 py-2 text-xs">{issued.token}</code>
           <div className="flex flex-wrap items-center gap-2">
-            <button onClick={copy} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">{copied ? 'コピーしました' : 'コピー'}</button>
-            <span role="status" aria-live="polite" className="text-[11px] text-amber-700">{copied ? 'クリップボードにコピーしました' : 'トークンは安全な場所に保管し、会話や文書に貼らないでください'}</span>
+            <button onClick={copy} className="btn btn-secondary btn-sm max-md:min-h-10">{copied ? 'コピーしました' : 'コピー'}</button>
+            <span role="status" aria-live="polite" className="text-[11px] text-wait">{copied ? 'クリップボードにコピーしました' : 'トークンは安全な場所に保管し、会話や文書に貼らないでください'}</span>
           </div>
-          <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-gray-900 p-2.5 text-[11px] leading-relaxed text-gray-100">{`curl -H "Authorization: Bearer $TOKEN" ${origin}/api/token/${exampleScope}`}</pre>
+          <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-primary p-2.5 text-[11px] leading-relaxed text-white">{`curl -H "Authorization: Bearer $TOKEN" ${origin}/api/token/${exampleScope}`}</pre>
         </div>
       )}
 
       <div className="flex items-center justify-between pt-1">
-        <h3 className="text-sm font-semibold text-gray-900">発行済みのトークン</h3>
-        {!loading && !loadError && <span className="text-xs text-gray-500">有効 {activeCount}本 / 5本</span>}
+        <h3 className="text-sm font-semibold text-ink">発行済みのトークン</h3>
+        {!loading && !loadError && <span className="text-xs text-ink-3">有効 {activeCount}本 / 5本</span>}
       </div>
-      {notice && <p role="status" aria-live="polite" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{notice}</p>}
+      {notice && <p role="status" aria-live="polite" className="rounded-lg border border-ok-line bg-ok-soft px-3 py-2 text-xs text-ok">{notice}</p>}
       {loading ? (
-        <p className="text-sm text-gray-500">読み込み中…</p>
+        <p className="text-sm text-ink-3">読み込み中…</p>
       ) : loadError ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700">
+        <div className="rounded-lg bg-alert-soft px-3 py-3 text-sm text-alert">
           <p>{loadError}</p>
-          <button type="button" onClick={() => { setLoading(true); void load(); }} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10 max-md:h-10">再読み込み</button>
+          <button type="button" onClick={() => { setLoading(true); void load(); }} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10">再読み込み</button>
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gray-200 py-6 text-center">
-          <p className="text-sm text-gray-500">発行したトークンはありません</p>
-          <p className="mt-1 text-xs text-gray-500">上のフォームから、必要なアクセスだけを許可して発行できます。</p>
+        <div className="border-y border-line py-8 text-center">
+          <p className="text-sm text-ink-3">発行したトークンはありません</p>
+          <p className="mt-1 text-xs text-ink-3">上のフォームから、必要なアクセスだけを許可して発行できます。</p>
         </div>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="rows">
           {items.map(t => (
-            <li key={t.id} className="rounded-xl border border-gray-200 bg-white p-3.5">
+            <li key={t.id} className="row">
               <div className="flex flex-wrap items-start gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-gray-900">{t.name}</p>
-                  <p className="mt-0.5 font-mono text-xs text-gray-500">{t.prefix}…</p>
+                  <p className="truncate text-sm font-medium text-ink">{t.name}</p>
+                  <p className="mt-0.5 font-mono text-xs text-ink-3">{t.prefix}…</p>
                 </div>
                 <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLE[t.status]}`}>{STATUS_LABEL[t.status]}</span>
               </div>
               {editingId === t.id ? (
-                <div className="mt-2.5 space-y-3 rounded-xl border border-blue-200 bg-blue-50/50 p-3">
-                  <p className="text-xs font-semibold text-blue-900">許可するアクセスを変更</p>
+                <div className="mt-2.5 space-y-3 rounded-lg bg-soft p-3">
+                  <p className="text-xs font-semibold text-ink">許可するアクセスを変更</p>
                   <ScopePicker
                     selected={editScopes}
                     onToggle={toggleEditScope}
@@ -302,11 +299,11 @@ export default function ApiTokenSection() {
                     disabled={editBusy}
                     isUnavailable={isUnavailable}
                   />
-                  <p className="text-[11px] text-gray-500">変更はすぐに反映されます。トークン本体と有効期限は変わりません。</p>
-                  {editError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{editError}</p>}
+                  <p className="text-[11px] text-ink-3">変更はすぐに反映されます。トークン本体と有効期限は変わりません。</p>
+                  {editError && <p role="alert" className="rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-xs text-alert">{editError}</p>}
                   <div className="flex flex-wrap justify-end gap-2">
-                    <button type="button" onClick={cancelEdit} disabled={editBusy} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">キャンセル</button>
-                    <button type="button" onClick={() => saveEdit(t)} disabled={editBusy || editScopes.length === 0} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">
+                    <button type="button" onClick={cancelEdit} disabled={editBusy} className="btn btn-secondary btn-sm max-md:min-h-10">キャンセル</button>
+                    <button type="button" onClick={() => saveEdit(t)} disabled={editBusy || editScopes.length === 0} className="btn btn-primary btn-sm max-md:min-h-10">
                       {editBusy ? '変更中…' : '変更を保存'}
                     </button>
                   </div>
@@ -315,22 +312,22 @@ export default function ApiTokenSection() {
                 <>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {t.scopes.map(s => (
-                      <span key={s} className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${isUnavailable(s) ? 'bg-gray-100 text-gray-500' : 'bg-blue-50 text-blue-700'}`}>{API_TOKEN_SCOPES[s]?.label ?? s}</span>
+                      <span key={s} className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${isUnavailable(s) ? 'bg-soft text-ink-3' : 'bg-soft text-ink-2'}`}>{API_TOKEN_SCOPES[s]?.label ?? s}</span>
                     ))}
                   </div>
                   {t.status === 'active' && t.scopes.some(s => isUnavailable(s)) && (
-                    <p className="mt-1.5 text-[11px] text-amber-700">このアカウントでは「経費・出張」の機能が利用できないため、このトークンからはそのAPIを呼べません。</p>
+                    <p className="mt-1.5 text-[11px] text-wait">このアカウントでは「経費・出張」の機能が利用できないため、このトークンからはそのAPIを呼べません。</p>
                   )}
-                  <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-gray-500 sm:grid-cols-4">
-                    <div><dt className="text-gray-500">作成日</dt><dd>{day(t.created_at)}</dd></div>
-                    <div><dt className="text-gray-500">最終使用</dt><dd>{t.last_used_at ? day(t.last_used_at) : 'なし'}</dd></div>
-                    <div><dt className="text-gray-500">有効期限</dt><dd>{day(t.expires_at)}</dd></div>
-                    <div><dt className="text-gray-500">接続元</dt><dd className="break-all">{t.allowed_ips.length > 0 ? t.allowed_ips.join(', ') : 'どこからでも'}</dd></div>
+                  <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-ink-3 sm:grid-cols-4">
+                    <div><dt className="text-ink-3">作成日</dt><dd>{day(t.created_at)}</dd></div>
+                    <div><dt className="text-ink-3">最終使用</dt><dd>{t.last_used_at ? day(t.last_used_at) : 'なし'}</dd></div>
+                    <div><dt className="text-ink-3">有効期限</dt><dd>{day(t.expires_at)}</dd></div>
+                    <div><dt className="text-ink-3">接続元</dt><dd className="break-all">{t.allowed_ips.length > 0 ? t.allowed_ips.join(', ') : 'どこからでも'}</dd></div>
                   </dl>
                   {t.status === 'active' && (
-                    <div className="mt-2.5 flex flex-wrap justify-end gap-2 border-t border-gray-100 pt-2.5">
-                      <button type="button" onClick={() => startEdit(t)} disabled={editingId !== null || editBusy} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">アクセスを変更</button>
-                      <button type="button" onClick={() => revoke(t.id)} disabled={editingId !== null || editBusy} className="btn btn-sm max-md:min-h-10 max-md:h-10 rounded-lg border border-red-200 bg-white px-3 py-1 text-xs text-red-600 hover:bg-red-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-red-400 disabled:opacity-50">取り消す</button>
+                    <div className="mt-2.5 flex flex-wrap justify-end gap-2 border-t border-line pt-2.5">
+                      <button type="button" onClick={() => startEdit(t)} disabled={editingId !== null || editBusy} className="btn btn-secondary btn-sm max-md:min-h-10">アクセスを変更</button>
+                      <button type="button" onClick={() => revoke(t.id)} disabled={editingId !== null || editBusy} className="btn btn-sm max-md:min-h-10 rounded-lg border border-alert-line bg-panel px-3 py-1 text-xs text-alert hover:bg-alert-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark disabled:opacity-50">取り消す</button>
                     </div>
                   )}
                 </>

@@ -34,9 +34,9 @@ export default function VersionNotice({ version = APP_VERSION }: { version?: str
   if (!from) return null;
   return (
     <div role="status" aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-24 z-[55] flex justify-center px-4 md:bottom-8">
-      <div className="tab-fade flex flex-wrap items-center justify-center gap-x-2 rounded-full bg-gray-900/95 px-5 py-3 text-sm text-white shadow-lg">
+      <div className="tab-fade flex flex-wrap items-center justify-center gap-x-2 rounded-full bg-primary/95 px-5 py-3 text-sm text-white shadow-lg">
         <span>アップデートしました。v{version} になりました</span>
-        <span className="text-xs text-gray-300">（v{from} から）</span>
+        <span className="text-xs text-edge">（v{from} から）</span>
       </div>
     </div>
   );

@@ -44,13 +44,13 @@ export default function PayScheduleSettings() {
   const set = (t: string, k: string, v: string) => setForms(f => ({ ...f, [t]: { ...f[t], [k]: v } }));
 
   if (loadError) return <LoadError message={loadError} onRetry={load} />;
-  if (!rows) return <p role="status" className="text-sm text-gray-500">読み込み中…</p>;
+  if (!rows) return <p role="status" className="text-sm text-ink-3">読み込み中…</p>;
   const today = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
   return (
     <div className="space-y-3">
-      <p className="hidden text-xs text-gray-500 md:block">区分ごとに、給与・報酬の締め日と振込日、経費と業務報告書の提出期限を決めます。期限までに出した分はその期間の締めに入り、過ぎた分は次の期間（1回分遅れた支払い）になります。土日の振込日だけ前後に動かせます（祝日は考慮しません）。</p>
+      <p className="hidden text-xs text-ink-3 md:block">区分ごとに、給与・報酬の締め日と振込日、経費と業務報告書の提出期限を決めます。期限までに出した分はその期間の締めに入り、過ぎた分は次の期間（1回分遅れた支払い）になります。土日の振込日だけ前後に動かせます（祝日は考慮しません）。</p>
       <Notice msg={msg} />
-      <div className="space-y-3">
+      <div className="divide-y divide-line border-y border-line">
         {rows.map(r => {
           const f = forms[r.worker_type] ?? toForm(r);
           const s = fromForm(f);
@@ -58,32 +58,32 @@ export default function PayScheduleSettings() {
           const changed = JSON.stringify(f) !== JSON.stringify(toForm(r));
           const reports = usesReports(r.worker_type);
           return (
-            <section key={r.worker_type} aria-label={`${r.label}の締め日・振込日`} className="rounded-xl border border-gray-200 bg-white p-3 space-y-3">
+            <section key={r.worker_type} aria-label={`${r.label}の締め日・振込日`} className="space-y-3 py-4">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-sm font-semibold text-gray-900">{r.label}</h3>
-                <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-600">{r.custom ? '設定済み' : '初期値'}</span>
-                <span className="text-xs text-gray-500">{describeSchedule(s)}</span>
+                <h3 className="text-sm font-semibold text-ink">{r.label}</h3>
+                <span className="rounded-sm bg-soft px-1.5 py-0.5 text-[11px] text-ink-2">{r.custom ? '設定済み' : '初期値'}</span>
+                <span className="text-xs text-ink-3">{describeSchedule(s)}</span>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div><label className="text-xs text-gray-600" htmlFor={`cl-${r.worker_type}`}>締め日</label>
+                <div><label className="label" htmlFor={`cl-${r.worker_type}`}>締め日</label>
                   <select id={`cl-${r.worker_type}`} className={inp} value={f.closing_day} onChange={e => set(r.worker_type, 'closing_day', e.target.value)}><DayOptions /></select></div>
-                <div><label className="text-xs text-gray-600" htmlFor={`po-${r.worker_type}`}>支払月</label>
+                <div><label className="label" htmlFor={`po-${r.worker_type}`}>支払月</label>
                   <select id={`po-${r.worker_type}`} className={inp} value={f.pay_month_offset} onChange={e => set(r.worker_type, 'pay_month_offset', e.target.value)}>{OFFSET_LABEL.map((l, i) => <option key={l} value={i}>{l}</option>)}</select></div>
-                <div><label className="text-xs text-gray-600" htmlFor={`pd-${r.worker_type}`}>振込日</label>
+                <div><label className="label" htmlFor={`pd-${r.worker_type}`}>振込日</label>
                   <select id={`pd-${r.worker_type}`} className={inp} value={f.pay_day} onChange={e => set(r.worker_type, 'pay_day', e.target.value)}><DayOptions /></select></div>
-                <div><label className="text-xs text-gray-600" htmlFor={`ps-${r.worker_type}`}>土日のとき</label>
+                <div><label className="label" htmlFor={`ps-${r.worker_type}`}>土日のとき</label>
                   <select id={`ps-${r.worker_type}`} className={inp} value={f.pay_day_shift} onChange={e => set(r.worker_type, 'pay_day_shift', e.target.value)}>{(Object.keys(SHIFT_LABEL) as PayDayShift[]).map(k => <option key={k} value={k}>{SHIFT_LABEL[k]}</option>)}</select></div>
               </div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div><label className="text-xs text-gray-600" htmlFor={`ed-${r.worker_type}`}>経費の申請期限（締め日の何日後まで）</label>
+                <div><label className="label" htmlFor={`ed-${r.worker_type}`}>経費の申請期限（締め日の何日後まで）</label>
                   <input id={`ed-${r.worker_type}`} type="number" min={0} max={31} className={`${inp} text-right`} value={f.expense_deadline_days} onChange={e => set(r.worker_type, 'expense_deadline_days', e.target.value)} /></div>
                 {reports
-                  ? <div><label className="text-xs text-gray-600" htmlFor={`rd-${r.worker_type}`}>業務報告書の提出期限（締め日の何日後まで）</label>
+                  ? <div><label className="label" htmlFor={`rd-${r.worker_type}`}>業務報告書の提出期限（締め日の何日後まで）</label>
                       <input id={`rd-${r.worker_type}`} type="number" min={0} max={31} className={`${inp} text-right`} value={f.report_deadline_days} onChange={e => set(r.worker_type, 'report_deadline_days', e.target.value)} /></div>
-                  : <div className="hidden self-end pb-2 text-xs text-gray-500 sm:block">（業務報告書は、この区分では使いません）</div>}
+                  : <div className="hidden self-end pb-2 text-xs text-ink-3 sm:block">（業務報告書は、この区分では使いません）</div>}
               </div>
               <div className="flex flex-wrap items-center gap-3">
-                <p className="flex-1 text-xs text-gray-600" data-testid={`example-${r.worker_type}`}>
+                <p className="flex-1 text-xs text-ink-2" data-testid={`example-${r.worker_type}`}>
                   例: {Number(period.slice(5))}月分は {shortDate(closingDate(period, s))} に締め、{shortDate(payDate(period, s))} に振込
                 </p>
                 <button className={btnPrimary} disabled={!changed || saving === r.worker_type} onClick={() => save(r)}>{saving === r.worker_type ? '保存中…' : '保存'}</button>

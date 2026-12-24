@@ -36,19 +36,19 @@ export default function SecuritySection() {
 
   const others = (sessions ?? []).filter(s => !s.current).length;
   return (
-    <FoldCard title="ログイン中の端末" label="セキュリティ" className="card rounded-2xl p-5" bodyClass="space-y-5">
+    <FoldCard title="ログイン中の端末" label="セキュリティ" bodyClass="space-y-5">
       <div>
-        <p className="text-xs text-gray-500 mt-0.5">いま、あなたのアカウントにログインしている端末です。心当たりのない端末があれば終了し、パスワードを変更してください。</p>
+        <p className="text-xs text-ink-3 mt-0.5">いま、あなたのアカウントにログインしている端末です。心当たりのない端末があれば終了し、パスワードを変更してください。</p>
       </div>
-      {msg && <p className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-sm text-emerald-800" role="status">{msg}</p>}
-      {sessions === null ? <p className="text-sm text-gray-500">読み込み中…</p> : (
-        <ul className="space-y-2">
+      {msg && <p className="rounded-lg bg-ok-soft px-3 py-2 text-sm text-ok" role="status">{msg}</p>}
+      {sessions === null ? <p className="text-sm text-ink-3">読み込み中…</p> : (
+        <ul className="rows">
           {sessions.map(s => (
-            <li key={s.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-3 py-2.5 ${s.current ? 'border-blue-200 bg-blue-50/50' : 'border-gray-200'}`}>
+            <li key={s.id} className={`row flex flex-wrap items-center gap-x-3 gap-y-1 ${s.current ? 'bg-side' : ''}`}>
               <div className="min-w-48 flex-1">
-                <div className="text-sm font-medium text-gray-900">{s.device}{s.current && <span className="ml-2 rounded-sm bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">この端末</span>}</div>
-                <div className="text-xs text-gray-500">{s.place ?? '場所不明'} ・ {s.ip}{NETWORK[s.network_type] ? ` ・ ${NETWORK[s.network_type]}` : ''}</div>
-                <div className="text-xs text-gray-500">最後の操作 {when(s.last_activity_at)} ・ ログイン {when(s.created_at)}</div>
+                <div className="text-sm font-medium text-ink">{s.device}{s.current && <span className="ml-2 rounded-sm bg-soft px-1.5 py-0.5 text-[10px] font-semibold text-ink-2">この端末</span>}</div>
+                <div className="text-xs text-ink-3">{s.place ?? '場所不明'} ・ {s.ip}{NETWORK[s.network_type] ? ` ・ ${NETWORK[s.network_type]}` : ''}</div>
+                <div className="text-xs text-ink-3">最後の操作 {when(s.last_activity_at)} ・ ログイン {when(s.created_at)}</div>
               </div>
               {!s.current && <button onClick={() => end(s.id)} className="btn btn-secondary btn-sm max-md:min-h-10">終了</button>}
             </li>
@@ -57,18 +57,18 @@ export default function SecuritySection() {
       )}
       {others > 0 && <button onClick={endOthers} className="btn btn-secondary btn-sm max-md:min-h-10">他の{others}台をすべてログアウト</button>}
 
-      <div className="border-t border-gray-100 pt-4">
-        <h2 className="font-semibold text-gray-900">最近のログイン履歴</h2>
-        <p className="text-xs text-gray-500 mt-0.5 mb-2">あなたのアカウントへのログイン（失敗した試行を含む）です。</p>
-        {history === null ? <p className="text-sm text-gray-500">読み込み中…</p> : history.length === 0 ? <p className="text-sm text-gray-500">履歴はありません</p> : (
-          <ul className="divide-y divide-gray-100 text-sm">
+      <div className="border-t border-line pt-4">
+        <h2 className="font-semibold text-ink">最近のログイン履歴</h2>
+        <p className="text-xs text-ink-3 mt-0.5 mb-2">あなたのアカウントへのログイン（失敗した試行を含む）です。</p>
+        {history === null ? <p className="text-sm text-ink-3">読み込み中…</p> : history.length === 0 ? <p className="text-sm text-ink-3">履歴はありません</p> : (
+          <ul className="divide-y divide-line text-sm">
             {history.map(l => (
               <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2">
-                <span className={`rounded-sm px-1.5 py-0.5 text-[11px] font-medium ${l.success ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700'}`}>{l.success ? '成功' : '失敗'}</span>
-                <span className="text-gray-700">{when(l.at)}</span>
-                <span className="text-gray-500">{l.device}</span>
-                <span className="text-gray-500">{l.place ?? '場所不明'} ・ {l.ip}</span>
-                {!l.success && l.reason && <span className="text-xs text-red-600">{reasonLabel(l.reason)}</span>}
+                <span className={`badge ${l.success ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>{l.success ? '成功' : '失敗'}</span>
+                <span className="text-ink-2">{when(l.at)}</span>
+                <span className="text-ink-3">{l.device}</span>
+                <span className="text-ink-3">{l.place ?? '場所不明'} ・ {l.ip}</span>
+                {!l.success && l.reason && <span className="text-xs text-alert">{reasonLabel(l.reason)}</span>}
               </li>
             ))}
           </ul>

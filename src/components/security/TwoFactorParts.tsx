@@ -10,8 +10,8 @@ export function CodeStep({ onSubmit, onCancel, trustDays, busy, error }: { onSub
   const [trust, setTrust] = useState(false);
   return (
     <form onSubmit={e => { e.preventDefault(); onSubmit(code, trust && !recovery); }} className="space-y-4">
-      <p className="text-sm text-gray-600">{recovery ? '保存してある回復コードを1つ入力してください。' : '認証アプリに表示されている6桁のコードを入力してください。'}</p>
-      {error && <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700" role="alert">{error}</div>}
+      <p className="text-sm text-ink-2">{recovery ? '保存してある回復コードを1つ入力してください。' : '認証アプリに表示されている6桁のコードを入力してください。'}</p>
+      {error && <div className="rounded-lg bg-alert-soft p-3 text-sm text-alert" role="alert">{error}</div>}
       <div>
         <label className="label" htmlFor="mfa-code">{recovery ? '回復コード' : '認証コード'}</label>
         <input
@@ -20,12 +20,12 @@ export function CodeStep({ onSubmit, onCancel, trustDays, busy, error }: { onSub
         />
       </div>
       {trustDays > 0 && !recovery && (
-        <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" className="mt-1" checked={trust} onChange={e => setTrust(e.target.checked)} />このブラウザを{trustDays}日間信頼する（その間はコードを省略）</label>
+        <label className="flex items-start gap-2 text-sm text-ink-2"><input type="checkbox" className="mt-1" checked={trust} onChange={e => setTrust(e.target.checked)} />このブラウザを{trustDays}日間信頼する（その間はコードを省略）</label>
       )}
-      <button type="submit" className="btn btn-primary w-full justify-center py-2.5" disabled={busy || !code.trim()}>{busy ? '確認中…' : '確認する'}</button>
-      <div className="flex justify-between text-xs">
-        <button type="button" className="text-blue-600 hover:underline" onClick={() => { setRecovery(r => !r); setCode(''); }}>{recovery ? '認証アプリのコードを使う' : '回復コードを使う'}</button>
-        <button type="button" className="text-gray-500 hover:underline" onClick={onCancel}>最初に戻る</button>
+      <button type="submit" className="btn btn-primary min-h-11 w-full" disabled={busy || !code.trim()}>{busy ? '確認中…' : '確認する'}</button>
+      <div className="flex justify-between text-[0.8125rem]">
+        <button type="button" className="text-mark hover:underline" onClick={() => { setRecovery(r => !r); setCode(''); }}>{recovery ? '認証アプリのコードを使う' : '回復コードを使う'}</button>
+        <button type="button" className="text-ink-3 hover:underline" onClick={onCancel}>最初に戻る</button>
       </div>
     </form>
   );
@@ -36,21 +36,21 @@ export function SetupStep({ qr, secret, onSubmit, onCancel, busy, error }: { qr:
   const [code, setCode] = useState('');
   return (
     <form onSubmit={e => { e.preventDefault(); onSubmit(code); }} className="space-y-4">
-      <p className="text-sm text-gray-600">認証アプリ（Google Authenticator・Microsoft Authenticator・1Password など）で、次のQRコードを読み取ってください。</p>
+      <p className="text-sm text-ink-2">認証アプリ（Google Authenticator・Microsoft Authenticator・1Password など）で、次のQRコードを読み取ってください。</p>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={qr} alt="2段階認証の設定用QRコード" width={220} height={220} className="mx-auto rounded-lg border border-gray-200" />
-      <details className="text-xs text-gray-500">
+      <img src={qr} alt="2段階認証の設定用QRコード" width={220} height={220} className="mx-auto rounded-lg border border-line" />
+      <details className="text-xs text-ink-3">
         <summary className="cursor-pointer">QRコードを読み取れないとき</summary>
         <p className="mt-1">アプリに次のキーを手入力してください（時間ベース）。</p>
-        <code className="mt-1 block break-all rounded-sm bg-gray-50 px-2 py-1.5 font-mono text-sm text-gray-800" aria-label="設定キー">{secret.replace(/(.{4})/g, '$1 ').trim()}</code>
+        <code className="mt-1 block break-all rounded-sm bg-side px-2 py-1.5 font-mono text-sm text-ink" aria-label="設定キー">{secret.replace(/(.{4})/g, '$1 ').trim()}</code>
       </details>
-      {error && <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-700" role="alert">{error}</div>}
+      {error && <div className="rounded-lg bg-alert-soft p-3 text-sm text-alert" role="alert">{error}</div>}
       <div>
         <label className="label" htmlFor="mfa-setup-code">アプリに表示された6桁のコード</label>
         <input id="mfa-setup-code" className="input tracking-widest text-center text-lg" value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="123456" required />
       </div>
-      <button type="submit" className="btn btn-primary w-full justify-center py-2.5" disabled={busy || !code.trim()}>{busy ? '確認中…' : '有効にする'}</button>
-      <button type="button" className="w-full text-center text-xs text-gray-500 hover:underline" onClick={onCancel}>キャンセル</button>
+      <button type="submit" className="btn btn-primary min-h-11 w-full" disabled={busy || !code.trim()}>{busy ? '確認中…' : '有効にする'}</button>
+      <button type="button" className="w-full text-center text-xs text-ink-3 hover:underline" onClick={onCancel}>キャンセル</button>
     </form>
   );
 }
@@ -66,14 +66,14 @@ export function RecoveryCodesView({ codes, onDone, doneLabel = '続ける' }: { 
   }
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-700"><b>回復コードを保存してください。</b>スマートフォンを失くしたときに、コード1つにつき1回だけログインに使えます。この画面を閉じると二度と表示されません。</p>
-      <ul className="grid grid-cols-2 gap-2 rounded-lg bg-gray-50 p-3 font-mono text-sm" aria-label="回復コード">{codes.map(c => <li key={c}>{c}</li>)}</ul>
+      <p className="text-sm text-ink-2"><b>回復コードを保存してください。</b>スマートフォンを失くしたときに、コード1つにつき1回だけログインに使えます。この画面を閉じると二度と表示されません。</p>
+      <ul className="grid grid-cols-2 gap-2 rounded-lg bg-side p-3 font-mono text-sm" aria-label="回復コード">{codes.map(c => <li key={c}>{c}</li>)}</ul>
       <div className="flex gap-2">
         <button type="button" className="btn btn-secondary btn-sm max-md:min-h-10" onClick={async () => { await navigator.clipboard?.writeText(text).catch(() => {}); setCopied(true); }}>{copied ? 'コピーしました' : 'コピー'}</button>
         <button type="button" className="btn btn-secondary btn-sm max-md:min-h-10" onClick={download}>ファイルに保存</button>
       </div>
-      <label className="flex items-start gap-2 text-sm text-gray-700"><input type="checkbox" className="mt-1" checked={saved} onChange={e => setSaved(e.target.checked)} />回復コードを安全な場所に保存しました</label>
-      <button type="button" className="btn btn-primary w-full justify-center py-2.5" disabled={!saved} onClick={onDone}>{doneLabel}</button>
+      <label className="flex items-start gap-2 text-sm text-ink-2"><input type="checkbox" className="mt-1" checked={saved} onChange={e => setSaved(e.target.checked)} />回復コードを安全な場所に保存しました</label>
+      <button type="button" className="btn btn-primary min-h-11 w-full" disabled={!saved} onClick={onDone}>{doneLabel}</button>
     </div>
   );
 }

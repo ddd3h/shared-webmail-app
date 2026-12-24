@@ -105,10 +105,10 @@ function ProofDialog({ onDone }: { onDone: (ok: boolean) => void }) {
   return (
     <Modal title="パスワードの確認" onClose={() => onDone(false)}>
       <form onSubmit={submit} className="space-y-3">
-        <p className="text-sm text-gray-600">影響の大きい操作です。安全のため、パスワードをもう一度入れてください。確認できると、続きの操作がそのまま実行されます。</p>
+        <p className="text-sm text-ink-2">影響の大きい操作です。安全のため、パスワードをもう一度入れてください。確認できると、続きの操作がそのまま実行されます。</p>
         <input className="input" type="password" autoComplete="current-password" autoFocus aria-label="パスワード" placeholder="パスワード" value={password} onChange={e => setPassword(e.target.value)} />
         {needCode && <input className="input" inputMode="numeric" autoComplete="one-time-code" aria-label="認証コード" placeholder="認証コード（6桁）" value={code} onChange={e => setCode(e.target.value)} />}
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {error && <p role="alert" className="text-sm text-alert">{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={() => onDone(false)} className="btn btn-secondary">やめる</button>
           <button type="submit" disabled={busy || !password} className="btn btn-primary">確認する</button>
@@ -121,9 +121,9 @@ function ProofDialog({ onDone }: { onDone: (ok: boolean) => void }) {
 /** The address changed: no way past it but the proof (or logging out), so the dialog cannot be dismissed. */
 function AddressDialog({ onDone }: { onDone: (r: AddressResult) => void }) {
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="address-check-title">
-      <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl">
-        <h2 id="address-check-title" className="mb-3 text-base font-semibold text-gray-900">本人確認</h2>
+    <div className="fixed inset-0 z-[100] m-0! flex items-center justify-center bg-ink/40 p-4" role="dialog" aria-modal="true" aria-labelledby="address-check-title">
+      <div className="w-full max-w-sm rounded-xl bg-panel p-5 shadow-xl">
+        <h2 id="address-check-title" className="mb-3 text-base font-semibold text-ink">本人確認</h2>
         <AddressCheck onDone={onDone} />
       </div>
     </div>

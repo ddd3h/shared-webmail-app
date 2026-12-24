@@ -45,30 +45,30 @@ export default function AllowanceSettings({ onChanged }: { onChanged: () => void
 
   return (
     <div className="space-y-4">
-      <p className="hidden text-sm text-gray-600 md:block">出張申請で選べる<b>日当</b>（出張ごとに1つ）と、<b>業務内容による加算金</b>（該当するものを複数）を設定します。金額を変えても、すでに申請された出張の手当は変わりません。</p>
+      <p className="hidden text-sm text-ink-2 md:block">出張申請で選べる<b>日当</b>（出張ごとに1つ）と、<b>業務内容による加算金</b>（該当するものを複数）を設定します。金額を変えても、すでに申請された出張の手当は変わりません。</p>
       <Notice msg={msg} />
       {loadError && <LoadError message={loadError} onRetry={load} />}
       <div className="flex justify-end"><button type="button" className={btnPrimary} onClick={() => { setSaveError(null); setDraft(blank()); }}>＋ 手当を追加</button></div>
       {loadError ? null : !loaded ? (
-        <p role="status" className="rounded-xl border border-gray-200 bg-white px-4 py-8 text-center text-sm text-gray-500">読み込み中…</p>
+        <p role="status" className="rounded-xl border border-line bg-panel px-4 py-8 text-center text-sm text-ink-3">読み込み中…</p>
       ) : (
-        <div className="rounded-xl border border-gray-200 bg-white overflow-hidden md:overflow-x-auto">
+        <div className="rounded-xl border border-line bg-panel overflow-hidden md:overflow-x-auto">
           <table className="block w-full text-sm md:table">
-            <thead className="hidden bg-gray-50 text-xs text-gray-500 md:table-header-group"><tr><th className="px-3 py-2 text-left">名称</th><th className="px-3 py-2 text-left">種類</th><th className="px-3 py-2 text-right">金額</th><th className="px-3 py-2 text-left">単位</th><th className="px-3 py-2 text-left">状態</th><th /></tr></thead>
-            <tbody className="block divide-y divide-gray-100 md:table-row-group">
+            <thead className="hidden bg-side text-xs text-ink-3 md:table-header-group"><tr><th className="px-3 py-2 text-left">名称</th><th className="px-3 py-2 text-left">種類</th><th className="px-3 py-2 text-right">金額</th><th className="px-3 py-2 text-left">単位</th><th className="px-3 py-2 text-left">状態</th><th /></tr></thead>
+            <tbody className="block divide-y divide-line md:table-row-group">
               {loaded && items.length === 0 && !loadError && (
-                <tr className="block md:table-row"><td colSpan={6} className="block px-3 py-8 text-center text-sm text-gray-500 md:table-cell">手当の項目はありません</td></tr>
+                <tr className="block md:table-row"><td colSpan={6} className="block px-3 py-8 text-center text-sm text-ink-3 md:table-cell">手当の項目はありません</td></tr>
               )}
               {items.map(t => (
-                <tr key={t.id} className={`grid grid-cols-12 items-center gap-x-2 gap-y-1.5 p-3 md:table-row md:p-0 ${t.is_active ? '' : 'text-gray-500'}`}>
-                  <td className="col-span-12 min-w-0 md:table-cell md:px-3 md:py-2 md:whitespace-normal md:min-w-40"><div className="font-medium">{t.name}</div>{t.description && <div className="text-[11px] text-gray-500">{t.description}</div>}</td>
+                <tr key={t.id} className={`grid grid-cols-12 items-center gap-x-2 gap-y-1.5 p-3 md:table-row md:p-0 ${t.is_active ? '' : 'text-ink-3'}`}>
+                  <td className="col-span-12 min-w-0 md:table-cell md:px-3 md:py-2 md:whitespace-normal md:min-w-40"><div className="font-medium">{t.name}</div>{t.description && <div className="text-[11px] text-ink-3">{t.description}</div>}</td>
                   <td className="col-span-3 text-xs md:table-cell md:px-3 md:py-2 md:text-sm md:whitespace-nowrap">{KIND_LABEL[t.kind]}</td>
                   <td className="col-span-3 text-xs tabular-nums md:table-cell md:px-3 md:py-2 md:text-right md:text-sm md:whitespace-nowrap">{yen(t.amount)}</td>
                   <td className="col-span-3 text-xs md:table-cell md:px-3 md:py-2 md:text-sm md:whitespace-nowrap">{UNIT_LABEL[t.unit]}</td>
                   <td className="col-span-3 text-xs md:table-cell md:px-3 md:py-2 md:text-sm md:whitespace-nowrap">{t.is_active ? '有効' : '無効'}</td>
-                  <td className="col-span-12 flex justify-end gap-1 border-t border-gray-100 pt-1.5 md:table-cell md:border-0 md:px-3 md:py-2 md:pt-2 md:text-right md:text-xs md:whitespace-nowrap">
-                    <button type="button" className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs font-medium text-blue-600 hover:bg-blue-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500" onClick={() => { setSaveError(null); setDraft({ id: t.id, name: t.name, kind: t.kind, unit: t.unit, amount: String(t.amount), description: t.description || '', sort: String(t.sort), is_active: t.is_active }); }}>編集</button>
-                    <button type="button" className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs font-medium text-red-600 hover:bg-red-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500" onClick={() => remove(t)}>削除</button>
+                  <td className="col-span-12 flex justify-end gap-1 border-t border-line pt-1.5 md:table-cell md:border-0 md:px-3 md:py-2 md:pt-2 md:text-right md:text-xs md:whitespace-nowrap">
+                    <button type="button" className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs font-medium text-mark hover:bg-side focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark" onClick={() => { setSaveError(null); setDraft({ id: t.id, name: t.name, kind: t.kind, unit: t.unit, amount: String(t.amount), description: t.description || '', sort: String(t.sort), is_active: t.is_active }); }}>編集</button>
+                    <button type="button" className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-xs font-medium text-alert hover:bg-alert-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark" onClick={() => remove(t)}>削除</button>
                   </td>
                 </tr>
               ))}
@@ -80,20 +80,20 @@ export default function AllowanceSettings({ onChanged }: { onChanged: () => void
       {draft && (
         <Modal title={draft.id ? '手当を編集' : '手当を追加'} onClose={() => setDraft(null)}>
           <div className="space-y-3">
-            <div><label className="text-xs text-gray-600" htmlFor="allowance-name">名称</label><input id="allowance-name" className={inp} placeholder="例: 現場作業手当" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></div>
+            <div><label className="label" htmlFor="allowance-name">名称</label><input id="allowance-name" className={inp} placeholder="例: 現場作業手当" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></div>
             <div className="grid grid-cols-2 gap-2">
-              <div><label className="text-xs text-gray-600" htmlFor="allowance-kind">種類</label>
+              <div><label className="label" htmlFor="allowance-kind">種類</label>
                 <select id="allowance-kind" className={inp} value={draft.kind} onChange={e => setDraft({ ...draft, kind: e.target.value as 'daily' | 'addon' })}><option value="daily">日当（1つだけ選ぶ）</option><option value="addon">加算金（複数選べる）</option></select></div>
-              <div><label className="text-xs text-gray-600" htmlFor="allowance-unit">単位</label>
+              <div><label className="label" htmlFor="allowance-unit">単位</label>
                 <select id="allowance-unit" className={inp} value={draft.unit} onChange={e => setDraft({ ...draft, unit: e.target.value as Draft['unit'] })}><option value="per_day">1日あたり（日数分）</option><option value="per_night">1泊あたり（泊数分）</option><option value="per_trip">1回あたり（定額）</option></select></div>
-              <div><label className="text-xs text-gray-600" htmlFor="allowance-amount">金額（円）</label><input id="allowance-amount" type="number" min={0} className={`${inp} text-right`} value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} /></div>
-              <div><label className="text-xs text-gray-600" htmlFor="allowance-sort">表示順</label><input id="allowance-sort" type="number" min={0} className={`${inp} text-right`} value={draft.sort} onChange={e => setDraft({ ...draft, sort: e.target.value })} /></div>
+              <div><label className="label" htmlFor="allowance-amount">金額（円）</label><input id="allowance-amount" type="number" min={0} className={`${inp} text-right`} value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} /></div>
+              <div><label className="label" htmlFor="allowance-sort">表示順</label><input id="allowance-sort" type="number" min={0} className={`${inp} text-right`} value={draft.sort} onChange={e => setDraft({ ...draft, sort: e.target.value })} /></div>
             </div>
-            <div><label className="text-xs text-gray-600" htmlFor="allowance-desc">説明（申請画面に表示）</label><input id="allowance-desc" className={inp} placeholder="例: 客先・現場での作業がある場合" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></div>
-            <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg text-sm focus-within:ring-2 focus-within:ring-blue-500"><input type="checkbox" className="h-5 w-5 accent-blue-600 md:h-4 md:w-4" checked={draft.is_active} onChange={e => setDraft({ ...draft, is_active: e.target.checked })} />申請画面で選べるようにする</label>
+            <div><label className="label" htmlFor="allowance-desc">説明（申請画面に表示）</label><input id="allowance-desc" className={inp} placeholder="例: 客先・現場での作業がある場合" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></div>
+            <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg text-sm focus-within:ring-2 focus-within:ring-mark"><input type="checkbox" className="h-5 w-5 accent-primary md:h-4 md:w-4" checked={draft.is_active} onChange={e => setDraft({ ...draft, is_active: e.target.checked })} />申請画面で選べるようにする</label>
           </div>
           <div className={modalFooter}>
-            {saveError && <p role="alert" className="w-full rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{saveError}</p>}
+            {saveError && <p role="alert" className="w-full rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{saveError}</p>}
             <button type="button" className={btn} onClick={() => setDraft(null)}>閉じる</button><button type="button" className={btnPrimary} disabled={!draft.name.trim() || draft.amount === ''} onClick={save}>保存</button>
           </div>
         </Modal>

@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { api, btn, btnPrimary, currentMonth, inp, Notice, TYPE_LABEL, yen, type WorkerType } from '@/components/work/ui';
+import { api, btn, btnPrimary, currentMonth, inp, Notice, TYPE_LABEL, yen, type WorkerType, textAction } from '@/components/work/ui';
 
 type Profile = { birth_date: string | null; health_insured: boolean; employment_insured: boolean; standard_monthly: number | null; dependents: number; resident_tax: number; resident_tax_first: number | null };
 type Person = { id: string; name: string; worker_type: string; withholding_class: 'ko' | 'otsu'; plan: { amount: number; commute_amount: number; starts_month: string; ends_month: string | null } | null; profile: Profile | null };
@@ -62,41 +62,41 @@ export default function DeductionsPanel() {
     setEst(await res.json());
   }
 
-  if (!people) return <p className="text-sm text-gray-400">読み込み中…</p>;
-  const field = 'space-y-1 text-xs text-gray-600';
+  if (!people) return <p className="text-sm text-ink-3">読み込み中…</p>;
+  const field = 'space-y-1 text-xs text-ink-2';
   return (
     <div className="space-y-3 max-w-3xl">
       <Notice msg={msg} />
-      <p className="hidden text-xs text-gray-500 md:block">
+      <p className="hidden text-xs text-ink-3 md:block">
         給与から引く、社会保険料（健康保険・介護・子ども・子育て支援金・厚生年金）・雇用保険料・源泉所得税・住民税を自動で計算するための登録です。ここに登録した人だけ、固定報酬の下書きに控除が入ります（登録がない人は、控除なしで警告つきの下書きになります）。
         生年月日は、介護保険（40〜64歳）と年金・健康保険の年齢の範囲を決めるのに使い、経理と管理者だけが見られます。
       </p>
-      <p className="text-xs text-gray-500 md:hidden">登録した人だけ、固定報酬の下書きに控除が入ります（登録がない人は警告つき）。生年月日は経理と管理者だけが見られます。</p>
-      {enabled === false && <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">「流れの設定」の「控除の自動計算」がOFFです。登録と試算はできますが、下書きには入りません。</p>}
-      <p className="hidden text-xs text-gray-500 md:block">
+      <p className="text-xs text-ink-3 md:hidden">登録した人だけ、固定報酬の下書きに控除が入ります（登録がない人は警告つき）。生年月日は経理と管理者だけが見られます。</p>
+      {enabled === false && <p className="rounded-lg bg-wait-soft px-3 py-2 text-xs text-wait">「流れの設定」の「控除の自動計算」がOFFです。登録と試算はできますが、下書きには入りません。</p>}
+      <p className="hidden text-xs text-ink-3 md:block">
         計算は、協会けんぽの料率（都道府県別）と標準報酬月額の等級表、国税庁の源泉徴収税額表（電算機計算の特例）に基づく概算で、年末調整で精算されます。組合健保・厚生年金基金、産休・育休の免除、賞与の控除は対象外です。標準報酬月額が変わったとき（算定・月額変更）は、ここで更新してください。
       </p>
-      {people.length === 0 ? <p className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-8 text-center text-sm text-gray-400">対象の人がいません（役員・社員・正社員・パート）</p> : (
-        <ul className="space-y-1.5">
+      {people.length === 0 ? <p className="border-y border-line px-4 py-10 text-center text-sm text-ink-3">対象の人がいません（役員・社員・正社員・パート）</p> : (
+        <ul className="rows">
           {people.map(p => (
-            <li key={p.id} className="rounded-xl border border-gray-200 bg-white p-2.5 text-sm space-y-2">
+            <li key={p.id} className="row text-sm space-y-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="font-medium text-gray-900">{p.name}</span>
-                  <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-600">{TYPE_LABEL[p.worker_type as WorkerType] ?? p.worker_type}</span>
-                  <span className={`rounded-sm px-1.5 py-0.5 text-[11px] ${p.profile ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{p.profile ? '登録済み' : '未登録'}</span>
-                  <span className="text-xs text-gray-500">
+                  <span className="font-medium text-ink">{p.name}</span>
+                  <span className="rounded-sm bg-soft px-1.5 py-0.5 text-[11px] text-ink-2">{TYPE_LABEL[p.worker_type as WorkerType] ?? p.worker_type}</span>
+                  <span className={`rounded-sm px-1.5 py-0.5 text-[11px] ${p.profile ? 'bg-ok-soft text-ok' : 'bg-wait-soft text-wait'}`}>{p.profile ? '登録済み' : '未登録'}</span>
+                  <span className="text-xs text-ink-3">
                     {p.plan ? `固定報酬 ${yen(p.plan.amount)}${p.plan.commute_amount > 0 ? `＋通勤手当 ${yen(p.plan.commute_amount)}` : ''}` : '固定報酬なし'}
                     {p.profile && `・${p.withholding_class === 'ko' ? '甲欄' : '乙欄'}・扶養等 ${p.profile.dependents}人`}
                   </span>
                 </div>
                 <div className="inline-flex shrink-0 gap-2">
-                  <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs md:min-h-0 md:!px-2 md:!py-1`} onClick={() => startEdit(p)}>{p.profile ? '変更' : '登録'}</button>
-                  <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs md:min-h-0 md:!px-2 md:!py-1`} onClick={() => { setFormMsg(null); setOpen({ id: p.id, mode: 'estimate' }); setEst(null); }}>試算</button>
+                  <button className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => startEdit(p)}>{p.profile ? '変更' : '登録'}</button>
+                  <button className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => { setFormMsg(null); setOpen({ id: p.id, mode: 'estimate' }); setEst(null); }}>試算</button>
                 </div>
               </div>
               {open?.id === p.id && open.mode === 'edit' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-gray-100 pt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t border-line pt-2">
                   <label className={field}>生年月日<input type="date" className={inp} value={form.birth_date} onChange={e => setForm({ ...form, birth_date: e.target.value })} /></label>
                   <label className={field}>税額表
                     <select className={inp} value={form.withholding_class} onChange={e => setForm({ ...form, withholding_class: e.target.value as 'ko' | 'otsu' })}>
@@ -104,10 +104,10 @@ export default function DeductionsPanel() {
                       <option value="otsu">乙欄（従たる給与）</option>
                     </select>
                   </label>
-                  <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs text-gray-700"><input type="checkbox" className="h-5 w-5 shrink-0 accent-blue-600" checked={form.health_insured} onChange={e => setForm({ ...form, health_insured: e.target.checked })} />健康保険・厚生年金に入っている</label>
-                  <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs text-gray-700"><input type="checkbox" className="h-5 w-5 shrink-0 accent-blue-600" checked={form.employment_insured} onChange={e => setForm({ ...form, employment_insured: e.target.checked })} />雇用保険に入っている</label>
+                  <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs text-ink-2"><input type="checkbox" className="h-5 w-5 shrink-0 accent-primary" checked={form.health_insured} onChange={e => setForm({ ...form, health_insured: e.target.checked })} />健康保険・厚生年金に入っている</label>
+                  <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs text-ink-2"><input type="checkbox" className="h-5 w-5 shrink-0 accent-primary" checked={form.employment_insured} onChange={e => setForm({ ...form, employment_insured: e.target.checked })} />雇用保険に入っている</label>
                   {(p.worker_type === 'executive' || p.worker_type === 'part') && (
-                    <p className="sm:col-span-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                    <p className="sm:col-span-2 rounded-lg bg-wait-soft px-3 py-2 text-xs text-wait">
                       {p.worker_type === 'executive'
                         ? '役員は、原則として雇用保険に入りません（兼務役員で、労働者の性格がある人だけ入ります）。入っていなければ、雇用保険のチェックを外してください。'
                         : 'パートは、週の所定労働時間や勤め先の規模によって、健康保険・厚生年金・雇用保険に入るかどうかが変わります。実際に加入している保険だけにチェックを入れてください。'}
@@ -117,34 +117,34 @@ export default function DeductionsPanel() {
                   <label className={field}>扶養親族等の数（甲欄）／従たる給与の扶養親族等の数（乙欄）<input type="number" min={0} max={20} inputMode="numeric" className={inp} value={form.dependents} onChange={e => setForm({ ...form, dependents: e.target.value })} /></label>
                   <label className={field}>住民税（月額・特別徴収の通知額）<input type="number" min={0} inputMode="numeric" className={inp} value={form.resident_tax} onChange={e => setForm({ ...form, resident_tax: e.target.value })} /></label>
                   <label className={field}>6月に払う給与の住民税（通知書の初回分・空なら月額と同じ）<input type="number" min={0} inputMode="numeric" className={inp} value={form.resident_tax_first} onChange={e => setForm({ ...form, resident_tax_first: e.target.value })} /></label>
-                  {formMsg && <p role="alert" className="sm:col-span-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formMsg}</p>}
+                  {formMsg && <p role="alert" className="sm:col-span-2 rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{formMsg}</p>}
                   <div className="sm:col-span-2 flex gap-2">
-                    <button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={() => save(p)}>保存する</button>
-                    <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setOpen(null)}>やめる</button>
+                    <button className={btnPrimary} onClick={() => save(p)}>保存する</button>
+                    <button className={btn} onClick={() => setOpen(null)}>やめる</button>
                   </div>
                 </div>
               )}
               {open?.id === p.id && open.mode === 'estimate' && (
-                <div className="border-t border-gray-100 pt-2 space-y-2">
+                <div className="border-t border-line pt-2 space-y-2">
                   <div className="flex flex-wrap items-end gap-2">
                     <label className={field}>支給の月（期間の月）<input type="month" className={inp} value={month} onChange={e => setMonth(e.target.value)} /></label>
                     <label className={`${field} flex-1 min-w-40`}>支給額（円・空なら、その月の固定報酬と加算から）<input type="number" min={0} inputMode="numeric" className={inp} value={amount} onChange={e => setAmount(e.target.value)} /></label>
-                    <button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={() => runEstimate(p)}>試算する</button>
-                    <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setOpen(null)}>閉じる</button>
+                    <button className={btnPrimary} onClick={() => runEstimate(p)}>試算する</button>
+                    <button className={btn} onClick={() => setOpen(null)}>閉じる</button>
                   </div>
-                  {formMsg && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formMsg}</p>}
+                  {formMsg && <p role="alert" className="rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{formMsg}</p>}
                   {est && (
-                    <div className="rounded-lg bg-gray-50 p-2.5 text-xs space-y-1.5">
-                      <p className="text-gray-700">{est.month}分・{est.pay_date}払い・支給 {yen(est.earnings_total)}{est.nontaxable > 0 ? `（うち非課税の通勤手当 ${yen(est.nontaxable)}）` : ''}</p>
+                    <div className="rounded-lg bg-side p-2.5 text-xs space-y-1.5">
+                      <p className="text-ink-2">{est.month}分・{est.pay_date}払い・支給 {yen(est.earnings_total)}{est.nontaxable > 0 ? `（うち非課税の通勤手当 ${yen(est.nontaxable)}）` : ''}</p>
                       {est.lines.length > 0 && (
                         <ul className="space-y-0.5">
                           {est.lines.map(l => <li key={l.key} className="flex justify-between"><span>{l.label}</span><span className="tabular-nums">−{yen(l.amount)}</span></li>)}
-                          <li className="flex justify-between border-t border-gray-200 pt-0.5 font-semibold"><span>控除の合計</span><span className="tabular-nums">−{yen(est.deductions)}</span></li>
+                          <li className="flex justify-between border-t border-line pt-0.5 font-semibold"><span>控除の合計</span><span className="tabular-nums">−{yen(est.deductions)}</span></li>
                           <li className="flex justify-between font-semibold"><span>差引支給額</span><span className="tabular-nums">{yen(est.net)}</span></li>
                         </ul>
                       )}
-                      {est.notes.map((n, i) => <p key={i} className="text-gray-500">・{n}</p>)}
-                      {est.warnings.map((w, i) => <p key={i} className="text-amber-700">⚠ {w}</p>)}
+                      {est.notes.map((n, i) => <p key={i} className="text-ink-3">・{n}</p>)}
+                      {est.warnings.map((w, i) => <p key={i} className="text-wait">{w}</p>)}
                     </div>
                   )}
                 </div>

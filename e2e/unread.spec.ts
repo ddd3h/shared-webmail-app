@@ -21,8 +21,7 @@ test.beforeEach(seedUnread);
 test.afterAll(async () => { await db.thread_reads.deleteMany({}); await db.messages.deleteMany({}); await db.threads.deleteMany({}); });
 
 // the number on the 「共有メール」 tab, as people see it ('' = no number)
-const teamBadge = (page: import('@playwright/test').Page) => page.getByRole('button', { name: /共有メール/ }).locator('span.rounded-full');
-// each row is drawn twice (phone layout and wide layout); only one is visible
+const teamBadge = (page: import('@playwright/test').Page) => page.getByTestId('unread-team');
 const subject = (page: import('@playwright/test').Page, text: string) => page.getByText(text).locator('visible=true').first();
 const openTeam = async (page: import('@playwright/test').Page) => {
   await page.goto('/threads');
@@ -65,7 +64,7 @@ test.describe('既読にしたら、未読の数がすぐ変わる（再読み�
     await recordAppBadge(page);
     await openTeam(page);
     await expect(teamBadge(page)).toHaveText('3');
-    const rows = page.locator('div.group').filter({ hasText: SUBJECTS[0] });
+    const rows = page.getByTestId('thread-row').filter({ hasText: SUBJECTS[0] });
     await rows.locator('visible=true').first().hover();
     await rows.locator('visible=true').first().locator('input[type=checkbox]:visible').first().click({ force: true });
     await page.getByRole('button', { name: '既読', exact: true }).locator('visible=true').first().click();
@@ -77,7 +76,8 @@ test.describe('既読にしたら、未読の数がすぐ変わる（再読み�
     await openTeam(page);
     await subject(page, SUBJECTS[2]).click();
     await expect(page.getByText('本文').first()).toBeVisible();
-    await page.getByTitle('未読にする').locator('visible=true').first().click();
+    await page.getByRole('button', { name: 'その他の操作' }).click();
+    await page.getByRole('button', { name: '未読に戻す' }).click();
     await expect(page).toHaveURL(/\/threads(\?|$)/);
     await expect(subject(page, SUBJECTS[1])).toBeVisible();
     await expect(teamBadge(page)).toHaveText('3');

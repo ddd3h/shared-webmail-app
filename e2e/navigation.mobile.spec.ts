@@ -17,17 +17,17 @@ test.describe('スマホの下部タブ', () => {
     await expect(bar.locator('a, button')).toHaveCount(4);
   });
 
-  test('PC用の上部メニューはスマホでは表示されない', async ({ page }) => {
+  test('PC用の左のメニューはスマホでは表示されない', async ({ page }) => {
     await page.goto('/threads');
-    await expect(page.locator('header')).toBeHidden();
+    await expect(page.getByTestId('sidebar')).toBeHidden();
   });
 
-  test('「カレンダー」タブでカレンダーが開き、現在地が青くなる', async ({ page }) => {
+  test('「カレンダー」タブでカレンダーが開き、現在地が強調される', async ({ page }) => {
     await page.goto('/threads');
     await bottomBar(page).getByRole('link', { name: 'カレンダー' }).click();
     await expect(page).toHaveURL(/\/calendar/);
-    await expect(bottomBar(page).getByRole('link', { name: 'カレンダー' })).toHaveClass(/text-blue-600/);
-    await expect(bottomBar(page).getByRole('link', { name: 'メール' })).not.toHaveClass(/text-blue-600/);
+    await expect(bottomBar(page).getByRole('link', { name: 'カレンダー' })).toHaveAttribute('aria-current', 'page');
+    await expect(bottomBar(page).getByRole('link', { name: 'メール' })).not.toHaveAttribute('aria-current', 'page');
   });
 
   test('「連絡先」タブで連絡帳が開く', async ({ page }) => {

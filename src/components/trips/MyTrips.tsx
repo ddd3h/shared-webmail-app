@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Notice, api, btnPrimary, textAction, LoadError } from '@/components/work/ui';
 import TripForm, { draftFromTrip, type TripDraft } from './TripForm';
 import { TripDetail, TripHeader, type RateType, type Trip } from './shared';
+import Empty from '@/components/ui/Empty';
+import { ApplicationHead, ApplicationItem } from '@/components/ui/ApplicationRow';
 import FilterBar from '@/components/mobile/FilterBar';
 
 const FILTERS = [{ k: '', l: 'すべて' }, { k: 'pending', l: '承認待ち' }, { k: 'approved', l: '承認済' }, { k: 'rejected', l: '却下' }, { k: 'cancelled', l: '取消' }];
@@ -56,38 +58,35 @@ export default function MyTrips({ types }: { types: RateType[] }) {
       <FilterBar filters={FILTERS} value={filter} onChange={setFilter} action={{ label: '＋ 出張を申請', className: btnPrimary, onClick: () => setForm({ draft: blank(), resubmit: false }) }} />
 
       {!loaded && !loadError && (
-        <p role="status" className="rounded-xl border border-gray-200 bg-white px-4 py-8 text-center text-sm text-gray-500">読み込み中…</p>
+        <p role="status" className="border-t border-line px-4 py-14 text-center text-sm text-ink-3">読み込み中…</p>
       )}
-      <div className={`space-y-2 ${loaded ? 'tab-fade' : ''}`}>
-        {loaded && items.length === 0 && !loadError && (
-          <div className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-10 text-center">
-            <p className="text-sm font-medium text-gray-700">出張の申請はありません</p>
-            <p className="mt-1 text-xs text-gray-500">「＋」から新しく申請できます</p>
-          </div>
-        )}
+      <div className={loaded ? 'tab-fade' : 'hidden'}>
+        {items.length > 0 && <ApplicationHead date="期間" title="行き先" meta="日数" amount="手当" />}
+        <ul className="rows">
+        {loaded && items.length === 0 && !loadError && <li><Empty icon="trip" title="出張の申請はありません" hint="「＋」から新しく申請できます" /></li>}
         {items.map(t => (
-          <div key={t.id} className="rounded-xl border border-gray-200 bg-white">
-            <button type="button" className="w-full rounded-xl p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-inset" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><TripHeader t={t} /></button>
+          <ApplicationItem key={t.id} open={open === t.id} onToggle={() => setOpen(open === t.id ? null : t.id)} line={<TripHeader t={t} />}>
             {open === t.id && (
-              <div className="border-t border-gray-100 p-3 space-y-3">
+              <>
                 <TripDetail t={t} />
                 <div className="flex flex-wrap gap-1 text-xs">
-                  {t.status === 'approved' && <Link className={`${textAction} text-blue-600`} href={`/expenses?trip=${t.id}`}>＋ この出張の経費を申請</Link>}
+                  {t.status === 'approved' && <Link className={`${textAction} text-ink-2 hover:text-ink`} href={`/expenses?trip=${t.id}`}>＋ この出張の経費を申請</Link>}
                   {(t.status === 'pending' || t.status === 'rejected') && (
                     <>
-                      <button type="button" className={`${textAction} text-blue-600`} onClick={() => setForm({ draft: draftFromTrip(t), resubmit: t.status === 'rejected' })}>{t.status === 'rejected' ? '修正して再申請' : '編集'}</button>
-                      <button type="button" className={`${textAction} text-red-600`} onClick={() => withdraw(t.id)}>取り下げ</button>
+                      <button type="button" className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => setForm({ draft: draftFromTrip(t), resubmit: t.status === 'rejected' })}>{t.status === 'rejected' ? '修正して再申請' : '編集'}</button>
+                      <button type="button" className={`${textAction} text-alert`} onClick={() => withdraw(t.id)}>取り下げ</button>
                     </>
                   )}
                   {t.status === 'approved' && t.can_edit && (
-                    <button type="button" className={`${textAction} text-blue-600`} onClick={() => setForm({ draft: draftFromTrip(t), resubmit: false, approvedEdit: true })}>変更して再承認</button>
+                    <button type="button" className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => setForm({ draft: draftFromTrip(t), resubmit: false, approvedEdit: true })}>変更して再承認</button>
                   )}
-                  {t.status === 'approved' && <button type="button" className={`${textAction} text-red-600`} onClick={() => cancel(t.id)}>出張を取り消す</button>}
+                  {t.status === 'approved' && <button type="button" className={`${textAction} text-alert`} onClick={() => cancel(t.id)}>出張を取り消す</button>}
                 </div>
-              </div>
+              </>
             )}
-          </div>
+          </ApplicationItem>
         ))}
+        </ul>
       </div>
 
       {form && <TripForm initial={form.draft} types={types} resubmit={form.resubmit} approvedEdit={form.approvedEdit} onClose={() => setForm(null)} onSaved={m => { setForm(null); flash('success', m); load(); }} />}

@@ -52,14 +52,14 @@ export default function DesignationsPanel({ data, onChanged }: { data: OrgData; 
   return (
     <div className="space-y-3">
       <div className="min-w-0">
-        <p className="hidden text-xs text-gray-500 md:block">部署ごとに、経費を承認する人と、人事評価の評価者を決めます。<b className="font-medium text-gray-700">人を選ぶとすぐに保存されます</b>（×で外したときも同じです）。指定しない部署は、役職の権限（承認・評価）で決まります。管理者と人事が設定できます。</p>
-        <p className="text-xs text-gray-500 md:hidden">部署ごとに経費の承認者と評価者を決めます。<b className="font-medium text-gray-700">人を選ぶとすぐに保存されます</b>。</p>
+        <p className="hidden text-xs text-ink-3 md:block">部署ごとに、経費を承認する人と、人事評価の評価者を決めます。<b className="font-medium text-ink-2">人を選ぶとすぐに保存されます</b>（×で外したときも同じです）。指定しない部署は、役職の権限（承認・評価）で決まります。管理者と人事が設定できます。</p>
+        <p className="text-xs text-ink-3 md:hidden">部署ごとに経費の承認者と評価者を決めます。<b className="font-medium text-ink-2">人を選ぶとすぐに保存されます</b>。</p>
       </div>
-      {tree.length === 0 && <p className="text-sm text-gray-500">部署がありません</p>}
-      <ul className="space-y-2">
+      {tree.length === 0 && <p className="text-sm text-ink-3">部署がありません</p>}
+      <ul className="rows">
         {tree.map(({ unit, depth }) => (
-          <li key={unit.id} aria-label={unit.name} style={{ marginLeft: `${Math.min(depth, 5) * 1.25}rem` }} className="rounded-xl border border-gray-200 bg-white p-3 space-y-3">
-            <div className="text-sm font-semibold text-gray-900">{unit.name}</div>
+          <li key={unit.id} aria-label={unit.name} className="row"><div style={{ marginLeft: `${Math.min(depth, 5) * 1.25}rem` }} className="space-y-3">
+            <div className="text-sm font-semibold text-ink">{unit.name}</div>
             {KINDS.map(({ k, label, none, help }) => {
               const ids = named(unit.id, k);
               const key = keyOf(unit.id, k);
@@ -67,31 +67,31 @@ export default function DesignationsPanel({ data, onChanged }: { data: OrgData; 
               const saving = st?.state === 'saving';
               return (
                 <div key={k} className="space-y-1.5" data-testid={`designation-${k}`}>
-                  <div className="text-xs font-medium text-gray-700">{label}<span className="ml-2 hidden font-normal text-gray-500 md:inline">{help}</span></div>
+                  <div className="text-xs font-medium text-ink-2">{label}<span className="ml-2 hidden font-normal text-ink-3 md:inline">{help}</span></div>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {ids.length === 0 && <span className="text-xs text-gray-500">{none}</span>}
+                    {ids.length === 0 && <span className="text-xs text-ink-3">{none}</span>}
                     {ids.map((id, i) => (
-                      <span key={id} className="inline-flex items-center gap-1 rounded-full bg-blue-50 py-0.5 pl-2.5 pr-0.5 text-xs text-blue-800">
-                        {k === 'evaluation' && ids.length > 1 && <span className="text-blue-400">{i + 1}.</span>}{nameOf(id)}
-                        <button className="inline-flex h-10 w-10 items-center justify-center rounded-full text-base leading-none text-blue-400 transition-colors hover:bg-blue-100 hover:text-red-600 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-50 md:h-6 md:w-6 md:text-sm" disabled={saving} aria-label={`${unit.name}の${label}から${nameOf(id)}を外す`} onClick={() => save(unit.id, k, ids.filter(x => x !== id))}>×</button>
+                      <span key={id} className="inline-flex items-center gap-1 rounded-md bg-soft py-0.5 pl-2.5 pr-0.5 text-[0.8125rem] text-ink-2">
+                        {k === 'evaluation' && ids.length > 1 && <span className="text-ink-3">{i + 1}.</span>}{nameOf(id)}
+                        <button className="inline-flex h-10 w-10 items-center justify-center rounded-md text-base leading-none text-ink-3 transition-colors hover:bg-soft hover:text-alert focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark disabled:opacity-50 md:h-6 md:w-6 md:text-sm" disabled={saving} aria-label={`${unit.name}の${label}から${nameOf(id)}を外す`} onClick={() => save(unit.id, k, ids.filter(x => x !== id))}>×</button>
                       </span>
                     ))}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <select className={`${inp} w-full max-w-none max-md:min-h-10 sm:max-w-56`} aria-label={`${unit.name}の${label}に加える人`} value="" disabled={saving}
+                    <select className={`${inp} w-full max-w-none sm:max-w-56`} aria-label={`${unit.name}の${label}に加える人`} value="" disabled={saving}
                       onChange={e => { const id = e.target.value; if (id) void save(unit.id, k, [...ids, id]); }}>
                       <option value="">＋ 人を選んで加える</option>
                       {data.members.filter(m => !ids.includes(m.id)).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                     </select>
                     <span role="status" aria-live="polite"
-                      className={`text-xs ${st?.state === 'error' ? 'text-red-600' : st?.state === 'saved' ? 'text-emerald-600' : 'text-gray-500'}`}>
+                      className={`text-xs ${st?.state === 'error' ? 'text-alert' : st?.state === 'saved' ? 'text-ok' : 'text-ink-3'}`}>
                       {st?.text ?? ''}
                     </span>
                   </div>
                 </div>
               );
             })}
-          </li>
+          </div></li>
         ))}
       </ul>
     </div>

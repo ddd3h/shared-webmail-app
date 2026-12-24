@@ -1,8 +1,9 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { Notice, btnPrimary, currentMonth, MonthNav, yen } from '@/components/work/ui';
+import { Notice, btnPrimary, currentMonth, MonthNav, yen, Stat, Stats, textAction } from '@/components/work/ui';
+import Empty from '@/components/ui/Empty';
+import FilterPills from '@/components/ui/FilterPills';
 import { dateLabel } from '@/components/work/ui';
-import { MoneyStat } from '@/components/payments/shared';
 import CreateBatchModal from './CreateBatchModal';
 
 type Ref = { type: 'payslip' | 'payment' | 'expense'; ids: string[] };
@@ -51,6 +52,7 @@ async function fetchMonthlyLines(month: string): Promise<{ lines: Line[]; totals
     })),
   };
 }
+const SLOTS = [{ k: 'all', l: 'すべて' }, { k: '15', l: '15日振込' }, { k: '25', l: '25日振込' }];
 type Totals = { payroll: number; payment: number; expense: number; all: number };
 
 /** 月次まとめは、振込日ごとにまとめて見せる（経理が「この日に誰にいくら」を見て、日ごとに承認する）。ほかは1つの塊。 */
@@ -94,77 +96,76 @@ export default function TransferList({ kind, onCreated }: { kind: 'payment' | 'p
   return (
     <div className="space-y-3">
       {kind !== 'payment' && <MonthNav month={month} onChange={setMonth} />}
-      {kind === 'monthly' && <p className="hidden text-xs text-gray-500 md:block">{Number(month.slice(5))}月末までに振り込む、給与・賞与・業務委託費・役員報酬・振込申請・経費の立替金を、1つの全銀データ（総合振込）にまとめます。期日や振込日が過ぎている未払いも入ります。</p>}
+      {kind === 'monthly' && <p className="hidden text-xs text-ink-3 md:block">{Number(month.slice(5))}月末までに振り込む、給与・賞与・業務委託費・役員報酬・振込申請・経費の立替金を、1つの全銀データ（総合振込）にまとめます。期日や振込日が過ぎている未払いも入ります。</p>}
       {kind === 'monthly' && lines && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="振込日で絞り込む">
-          {([['all', 'すべて'], [15, '15日振込'], [25, '25日振込']] as const).map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={slot === k} onClick={() => { setSlot(k); setSelected(new Set()); }}
-              className={`min-h-10 rounded-full border px-3 py-1 text-xs md:min-h-0 ${slot === k ? 'border-blue-600 bg-blue-600 text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'}`}>{l}</button>
-          ))}
-          <span className="hidden text-xs text-gray-500 md:inline">振込申請は、期日に間に合う15日か25日の振込に自動で振り分けます（土日は前の平日）</span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <FilterPills label="振込日で絞り込む" filters={SLOTS} value={String(slot)} onChange={k => { setSlot(k === 'all' ? 'all' : k === '15' ? 15 : 25); setSelected(new Set()); }} />
+          <span className="hidden text-xs text-ink-3 md:inline">振込申請は、期日に間に合う15日か25日の振込に自動で振り分けます（土日は前の平日）</span>
         </div>
       )}
       {lines && (
-        <div className="grid grid-cols-3 gap-2 sm:gap-3">
-          <MoneyStat label={`${unit}待ち`} value={`${shown.length}件`} sub={yen(shown.reduce((s, l) => s + l.amount, 0))} />
-          <MoneyStat label="すぐ作成できる" value={`${ready.length}件`} sub={yen(ready.reduce((s, l) => s + l.amount, 0))} />
-          <MoneyStat label="対応が必要" value={`${shown.filter(l => l.blocker).length}件`} sub="口座の未登録・未確認" />
-        </div>
+        <Stats>
+          <Stat label={`${unit}待ち`} value={`${shown.length}件`} sub={yen(shown.reduce((s, l) => s + l.amount, 0))} />
+          <Stat label="すぐ作成できる" value={`${ready.length}件`} sub={yen(ready.reduce((s, l) => s + l.amount, 0))} />
+          <Stat label="対応が必要" value={`${shown.filter(l => l.blocker).length}件`} sub="口座の未登録・未確認" />
+        </Stats>
       )}
       {kind === 'monthly' && totals && lines && lines.length > 0 && (
-        <p className="text-xs text-gray-600" data-testid="monthly-totals">給与・報酬等 {yen(totals.payroll)} ・ 振込申請 {yen(totals.payment)} ・ 経費 {yen(totals.expense)} ・ 合計 <b className="tabular-nums">{yen(totals.all)}</b></p>
+        <p className="text-xs text-ink-2" data-testid="monthly-totals">給与・報酬等 {yen(totals.payroll)} ・ 振込申請 {yen(totals.payment)} ・ 経費 {yen(totals.expense)} ・ 合計 <b className="tabular-nums">{yen(totals.all)}</b></p>
       )}
       {kind === 'monthly' && (reportMissing > 0 || activityFlags > 0) && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800" data-testid="monthly-warnings">
+        <p className="rounded-lg bg-wait-soft px-3 py-2 text-xs text-wait" data-testid="monthly-warnings">
           {reportMissing > 0 && <>業務報告書が出ていない報酬が{reportMissing}件あります。</>}
           {activityFlags > 0 && <>ログインの記録がないまま報告書が出されたものが{activityFlags}件あります。</>}
           振り込む前に、内容を確かめてください（この印だけでは、振込は止まりません）。
         </p>
       )}
       <Notice msg={msg} />
-      {lines === null && <p className="text-sm text-gray-400">読み込み中…</p>}
-      {lines && shown.length === 0 && <p className="rounded-xl border border-dashed border-gray-200 bg-white px-4 py-8 text-center text-sm text-gray-400">{kind === 'payroll' ? 'この月の支払予定の明細はありません' : kind === 'monthly' ? 'この月に振り込むものはありません' : '振込待ちの申請はありません'}</p>}
+      {lines === null && <p className="text-sm text-ink-3">読み込み中…</p>}
+      {lines && shown.length === 0 && <div className="border-t border-line"><Empty icon="bank" title={kind === 'payroll' ? 'この月の支払予定の明細はありません' : kind === 'monthly' ? 'この月に振り込むものはありません' : '振込待ちの申請はありません'} /></div>}
       {lines && shown.length > 0 && (
         <>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <button className="inline-flex min-h-10 items-center text-blue-600 hover:underline md:min-h-0" onClick={() => setSelected(new Set(ready.map(l => l.id)))}>作成できるものをすべて選択</button>
-            <button className="inline-flex min-h-10 items-center text-gray-500 hover:underline md:min-h-0" onClick={() => setSelected(new Set())}>選択解除</button>
+            <button className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => setSelected(new Set(ready.map(l => l.id)))}>作成できるものをすべて選択</button>
+            <button className={`${textAction} text-ink-3`} onClick={() => setSelected(new Set())}>選択解除</button>
             <div className="hidden flex-1 md:block" />
-            <span className="text-gray-600">選択中 {selected.size}件 ・ <b className="tabular-nums">{yen(total)}</b></span>
-            <button className={`${btnPrimary} min-h-10 w-full md:min-h-0 md:w-auto`} disabled={selected.size === 0} onClick={() => setCreating(true)}>{kind === 'monthly' ? '承認して確定…' : '全銀データを作成…'}</button>
+            <span className="text-ink-2">選択中 {selected.size}件 ・ <b className="tabular-nums">{yen(total)}</b></span>
+            <button className={`${btnPrimary} w-full md:w-auto`} disabled={selected.size === 0} onClick={() => setCreating(true)}>{kind === 'monthly' ? '承認して確定…' : '全銀データを作成…'}</button>
           </div>
-          <div className="space-y-4">
+          <div className="space-y-6">
             {groups.map(g => {
               const gReady = g.lines.filter(l => !l.blocker && !l.batched);
               return (
-                <section key={g.date ?? 'all'} className="space-y-2" aria-label={g.date ? `${g.date} の振込` : undefined}>
+                <section key={g.date ?? 'all'} aria-label={g.date ? `${g.date} の振込` : undefined}>
                   {g.date && (
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-gray-200 pb-1.5 text-sm" data-testid="pay-day-group">
-                      <span className={`font-bold ${pastDay(g) ? 'text-red-600' : 'text-gray-900'}`}>{dateLabel(g.date)} {pastDay(g) ? '（期日超過）' : '振込'}</span>
-                      <span className="text-xs text-gray-600">{g.lines.length}件 ・ <b className="tabular-nums">{yen(g.lines.reduce((s, l) => s + l.amount, 0))}</b></span>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pb-1 text-sm" data-testid="pay-day-group">
+                      <span className={`font-bold ${pastDay(g) ? 'text-alert' : 'text-ink'}`}>{dateLabel(g.date)} {pastDay(g) ? '（期日超過）' : '振込'}</span>
+                      <span className="text-xs text-ink-2">{g.lines.length}件 ・ <b className="tabular-nums">{yen(g.lines.reduce((s, l) => s + l.amount, 0))}</b></span>
                       <div className="flex-1" />
-                      <button className="inline-flex min-h-10 items-center text-xs text-blue-600 hover:underline disabled:text-gray-400 disabled:no-underline md:min-h-0" disabled={gReady.length === 0}
+                      <button className={`${textAction} text-ink-2 hover:text-ink disabled:text-ink-3`} disabled={gReady.length === 0}
                         onClick={() => setSelected(sel => new Set([...sel, ...gReady.map(l => l.id)]))}>この日の分を選択（{gReady.length}件）</button>
                     </div>
                   )}
+                  <div className="rows">
                   {g.lines.map(l => (
-                    <label key={l.id} className={`flex items-start gap-3 rounded-xl border bg-white p-3 ${l.blocker ? 'border-amber-200' : 'border-gray-200'}`}>
-                      <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-blue-600" checked={selected.has(l.id)} disabled={!!l.blocker} onChange={() => toggle(l.id)} aria-label={`${l.who} ${l.title}`} />
+                    <label key={l.id} className="row flex cursor-pointer items-start gap-3 has-disabled:cursor-default">
+                      <input type="checkbox" className="mt-0.5 h-4.5 w-4.5 shrink-0 accent-primary" checked={selected.has(l.id)} disabled={!!l.blocker} onChange={() => toggle(l.id)} aria-label={`${l.who} ${l.title}`} />
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium text-gray-900 wrap-break-word">{l.who} <span className="font-normal text-gray-400">/</span> {l.title}</div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
-                          {l.label && <span className="rounded-sm bg-blue-50 px-1.5 py-0.5 text-blue-700">{l.label}</span>}
-                          {l.date && <span className={l.overdue ? 'text-red-600' : ''}>{l.ref?.type === 'payment' || kind === 'payment' ? `${l.overdue ? '期日に間に合わず ' : ''}振込予定 ` : l.overdue ? '期日超過 ' : '振込予定 '}{l.date.slice(5).replace('-', '/')}</span>}
+                        <div className="text-sm font-semibold text-ink wrap-break-word">{l.who} <span className="font-normal text-ink-3">/</span> {l.title}</div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
+                          {l.label && <span className="rounded-sm bg-soft px-1.5 py-0.5 text-ink-2">{l.label}</span>}
+                          {l.date && <span className={l.overdue ? 'text-alert' : ''}>{l.ref?.type === 'payment' || kind === 'payment' ? `${l.overdue ? '期日に間に合わず ' : ''}振込予定 ` : l.overdue ? '期日超過 ' : '振込予定 '}{l.date.slice(5).replace('-', '/')}</span>}
                           <span>{l.sub}</span>
-                          {l.blocker && <span className="rounded-sm bg-amber-50 px-1.5 py-0.5 text-amber-700">{l.blocker}</span>}
-                          {l.reportMissing && <span className="rounded-sm bg-amber-50 px-1.5 py-0.5 text-amber-700" data-testid="report-missing" title="この期間の業務報告書が出ていません">報告書未提出</span>}
-                          {l.activityFlag && <span className="rounded-sm bg-red-50 px-1.5 py-0.5 text-red-700" data-testid="activity-flag-line" title="ログインの記録がないという警告を読んだうえで、提出された報告書があります">⚠ 活動警告</span>}
-                          {l.batched && <span className="rounded-sm bg-gray-100 px-1.5 py-0.5 text-gray-600">全銀データ作成済み</span>}
+                          {l.blocker && <span className="rounded-sm bg-wait-soft px-1.5 py-0.5 text-wait">{l.blocker}</span>}
+                          {l.reportMissing && <span className="rounded-sm bg-wait-soft px-1.5 py-0.5 text-wait" data-testid="report-missing" title="この期間の業務報告書が出ていません">報告書未提出</span>}
+                          {l.activityFlag && <span className="rounded-sm bg-alert-soft px-1.5 py-0.5 text-alert" data-testid="activity-flag-line" title="ログインの記録がないという警告を読んだうえで、提出された報告書があります">活動警告</span>}
+                          {l.batched && <span className="rounded-sm bg-soft px-1.5 py-0.5 text-ink-2">全銀データ作成済み</span>}
                         </div>
                       </div>
-                      <div className="shrink-0 text-base font-bold tabular-nums whitespace-nowrap">{yen(l.amount)}</div>
+                      <div className="shrink-0 text-[0.9375rem] font-semibold tabular-nums whitespace-nowrap">{yen(l.amount)}</div>
                     </label>
                   ))}
+                  </div>
                 </section>
               );
             })}

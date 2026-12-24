@@ -454,7 +454,7 @@ test.describe('承認・返金（画面）', () => {
   test('承認待ちが開いた状態で並び、承認すると一覧から消える', async ({ page }) => {
     await makeClaim({ title: '承認する経費', amount: 1234 });
     await adminTab(page);
-    const card = page.locator('div.rounded-xl', { hasText: '承認する経費' });
+    const card = page.getByTestId('application').filter({ hasText: '承認する経費' });
     await expect(card.getByRole('button', { name: '承認', exact: true })).toBeVisible();
     await card.getByRole('button', { name: '承認', exact: true }).click();
     await expect(page.getByText('承認しました')).toBeVisible();
@@ -464,8 +464,8 @@ test.describe('承認・返金（画面）', () => {
   test('却下は理由を入力するまで「却下する」が押せず、理由が申請者に表示される', async ({ page, browser }) => {
     const c = await makeClaim({ title: '却下する経費' });
     await adminTab(page);
-    await page.locator('div.rounded-xl', { hasText: '却下する経費' }).getByRole('button', { name: '却下…' }).click();
-    const dialog = page.locator('div.fixed');
+    await page.getByTestId('application').filter({ hasText: '却下する経費' }).getByRole('button', { name: '却下…' }).click();
+    const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('button', { name: '却下する', exact: true })).toBeDisabled();
     await page.locator('textarea').fill('宛名が違います');
     await dialog.getByRole('button', { name: '却下する', exact: true }).click();
@@ -482,7 +482,7 @@ test.describe('承認・返金（画面）', () => {
   test('自分の申請には案内が出て、他の管理者が承認する必要がある', async ({ page }) => {
     await makeClaim({ role: 'admin', title: '管理者本人の経費' });
     await adminTab(page);
-    const card = page.locator('div.rounded-xl', { hasText: '管理者本人の経費' });
+    const card = page.getByTestId('application').filter({ hasText: '管理者本人の経費' });
     await expect(card.getByText('自分の申請です')).toBeVisible();
     await card.getByRole('button', { name: '承認', exact: true }).click();
     await expect(page.getByText('自分の申請は他の管理者が承認してください')).toBeVisible();
@@ -520,7 +520,7 @@ test.describe('承認・返金（画面）', () => {
     await page.getByText('別途返金済にする').click();
     await field(page, '返金日').fill('2026-10-25');
     await field(page, 'メモ').fill('現金で精算');
-    await page.locator('div.fixed').getByRole('button', { name: '返金済にする' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '返金済にする' }).click();
     await expect(page.getByText('2件を返金済にしました')).toBeVisible();
     for (const id of [a.id, b.id]) {
       const row = await db.expense_claims.findUnique({ where: { id } });
@@ -539,7 +539,7 @@ test.describe('承認・返金（画面）', () => {
     await page.getByRole('button', { name: '返金する…' }).click();
     await expect(page.getByText('給与明細に合算する').first()).toBeVisible();
     await field(page, '合算する明細の対象月').fill(month());
-    await page.locator('div.fixed').getByRole('button', { name: '給与明細に合算する' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: '給与明細に合算する' }).click();
     await expect(page.getByText(/2件を\d+月分の給与明細に合算しました/)).toBeVisible();
     const slip = await db.payslips.findFirst({ where: { user_id: USERS.sato.id }, include: { items: true } });
     const sys = slip!.items.find(i => i.system_key === 'expense_reimbursement');

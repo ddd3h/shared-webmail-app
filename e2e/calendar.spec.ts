@@ -11,7 +11,7 @@ test.beforeEach(async () => { await seedCalendar(); await clearNotifications(); 
 const range = () => `from=${encodeURIComponent(new Date(Date.now() - 40 * 86400_000).toISOString())}&to=${encodeURIComponent(new Date(Date.now() + 40 * 86400_000).toISOString())}`;
 const mineUrl = `/api/calendar/events?${range()}`;
 const teamUrl = `/api/calendar/events?mailboxId=${MAILBOX_ID}&${range()}`;
-const aside = (page: import('@playwright/test').Page) => page.locator('aside');
+const aside = (page: import('@playwright/test').Page) => page.locator('main aside');
 type Page = import('@playwright/test').Page;
 
 async function openCalendar(page: Page, wait = '週次ミーティング') {
@@ -579,7 +579,7 @@ test.describe('カレンダー（日付の扱い）', () => {
     const page = await ctx.newPage();
     await openCalendar(page);
     const day = String(Number(today().slice(8)));
-    await expect(page.locator('main .grid-cols-7 button div.rounded-full', { hasText: new RegExp(`^${day}$`) })).toBeVisible();
+    await expect(page.locator('main .grid-cols-7 button[aria-current="date"]', { hasText: new RegExp(`^${day}`) })).toBeVisible();
     await ctx.close();
   });
 });

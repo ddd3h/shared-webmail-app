@@ -17,7 +17,7 @@ export const metadata = {
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#2563eb'
+  themeColor: '#ffffff'
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* Safari uses apple-touch-icon, not manifest icons */}
         <link rel="apple-touch-icon" href="/icon-192.png" />
       </head>
-      <body className="min-h-screen bg-gray-50" suppressHydrationWarning>
+      <body className="min-h-screen" suppressHydrationWarning>
         {children}
         <SWClient />
       </body>

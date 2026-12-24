@@ -124,7 +124,7 @@ test.describe('月次の全銀データ（API）', () => {
     expect(await db.payslips.count({ where: { batch_id: made.id } })).toBe(3);
     expect(await db.payment_requests.count({ where: { batch_id: made.id } })).toBe(1);
     expect(await db.expense_claims.count({ where: { batch_id: made.id } })).toBe(2);
-    const audit = await db.audit_logs.findFirst({ where: { action_type: 'transfer_batch_create' } });
+    const audit = await db.audit_logs.findFirst({ where: { action_type: 'transfer_batch_create', target_id: made.id } });
     expect(JSON.parse(audit!.metadata_json).kind).toBe('monthly');
     // the list now shows them as already in a file
     const d = await (await keiri.get(`/api/transfers/monthly?month=${month()}`)).json();
@@ -213,7 +213,7 @@ test.describe('画面', () => {
   test('「月次まとめ」が最初のタブ。一覧から全部を選んで、1つの全銀データを作り、履歴に出る', async ({ page, as }) => {
     await setUpMonth(as);
     await page.goto('/transfers');
-    await expect(page.getByRole('button', { name: '月次まとめ' })).toHaveClass(/border-blue-600/);
+    await expect(page.getByRole('button', { name: '月次まとめ' })).toHaveAttribute('aria-current', 'page');
     // the month shows the next month so that the expenses are in it
     await page.getByLabel('次の月').click();
     await expect(page.getByTestId('monthly-totals')).toContainText('合計');

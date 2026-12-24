@@ -8,7 +8,7 @@ export type AddressResult = 'ok' | 'ended';
 
 type Info = { needed: boolean; method: 'passkey' | 'password' | 'none'; code: boolean };
 
-const inp = 'w-full min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-blue-500';
+const inp = 'w-full min-h-11 rounded-lg border border-edge px-3 py-2 text-sm focus:outline-hidden focus:ring-2 focus:ring-mark';
 const ERRORS: Record<string, string> = {
   wrong_password: 'パスワードが違います',
   invalid_code: '認証コードが違います（認証アプリの6桁の数字）。ログインで使ったばかりのコードは使えないので、次のコードに変わってから入れてください',
@@ -75,10 +75,10 @@ export default function AddressCheck({ onDone }: { onDone: (r: AddressResult) =>
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-600">インターネットの接続元（IPアドレス）が変わりました。安全のため、続ける前に本人であることを確かめます。確かめると、新しい接続元からもそのまま使えます。</p>
-      {!info && !error && <p role="status" aria-live="polite" className="text-sm text-gray-500">準備しています…</p>}
+      <p className="text-sm text-ink-2">インターネットの接続元（IPアドレス）が変わりました。安全のため、続ける前に本人であることを確かめます。確かめると、新しい接続元からもそのまま使えます。</p>
+      {!info && !error && <p role="status" aria-live="polite" className="text-sm text-ink-3">準備しています…</p>}
       {info?.method === 'passkey' && (
-        <button type="button" onClick={withPasskey} disabled={busy} className="w-full min-h-11 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+        <button type="button" onClick={withPasskey} disabled={busy} className="btn btn-primary min-h-11 w-full">
           {busy ? '確認しています…' : 'パスキーで確認する'}
         </button>
       )}
@@ -86,14 +86,14 @@ export default function AddressCheck({ onDone }: { onDone: (r: AddressResult) =>
         <form onSubmit={withPassword} className="space-y-3">
           <input className={inp} type="password" autoComplete="current-password" autoFocus aria-label="パスワード" placeholder="パスワード" value={password} onChange={e => setPassword(e.target.value)} />
           {info.code && <input className={inp} inputMode="numeric" autoComplete="one-time-code" aria-label="認証コード" placeholder="認証コード（6桁）" value={code} onChange={e => setCode(e.target.value)} />}
-          <button type="submit" disabled={busy || !password || (info.code && !code)} className="w-full min-h-11 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2">
+          <button type="submit" disabled={busy || !password || (info.code && !code)} className="btn btn-primary min-h-11 w-full">
             {busy ? '確認しています…' : '確認する'}
           </button>
         </form>
       )}
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      <p className="text-xs text-gray-500">
-        心当たりがないときや、確認できないときは <button type="button" onClick={logout} className="underline hover:text-gray-700 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500">ログアウト</button> して、ログインし直してください。
+      {error && <p role="alert" className="text-sm text-alert">{error}</p>}
+      <p className="text-xs text-ink-3">
+        心当たりがないときや、確認できないときは <button type="button" onClick={logout} className="underline hover:text-ink-2 rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark">ログアウト</button> して、ログインし直してください。
       </p>
     </div>
   );

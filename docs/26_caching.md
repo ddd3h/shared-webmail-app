@@ -47,7 +47,7 @@
 
 ## 画面の組み立て
 
-- 上のメニュー（`Nav`）は現在のURLを読むため、`src/app/(app)/layout.tsx` で `<Suspense>` に入れています。ほかの部分はそのまま先に用意されます。
+- メニュー（`Nav`）は現在のURLを読むため、`src/app/(app)/layout.tsx` で `<Suspense>` に入れています。ほかの部分はそのまま先に用意されます。
 - GoogleのOAuthコールバック（`/api/calendar/google/callback`・`/api/contacts/google/callback`）は、Cookieを `try/catch` の中で読むため、先頭で `await connection()` を呼んで必ずリクエスト時に実行します。
 
 ## 開発時の注意

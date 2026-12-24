@@ -516,7 +516,7 @@ test.describe('出張の承認・手当の設定（管理者の画面）', () =>
     await page.goto('/trips');
     await page.getByRole('button', { name: '承認', exact: true }).click();
     await expect(page.getByText('承認待ちの出張').locator('..')).toContainText('1件');
-    const card = page.locator('div.rounded-xl', { hasText: '承認する出張' });
+    const card = page.getByTestId('application').filter({ hasText: '承認する出張' });
     await expect(card).toContainText('国内出張日当');
     await card.getByRole('button', { name: '承認', exact: true }).click();
     await expect(page.getByText('承認しました')).toBeVisible();
@@ -528,10 +528,10 @@ test.describe('出張の承認・手当の設定（管理者の画面）', () =>
     await page.goto('/trips');
     await page.getByRole('button', { name: '承認', exact: true }).click();
     await page.getByRole('button', { name: '承認済', exact: true }).click();
-    const card = page.locator('div.rounded-xl', { hasText: '承認取消の出張' });
+    const card = page.getByTestId('application').filter({ hasText: '承認取消の出張' });
     await card.getByRole('button', { name: /承認取消の出張/ }).click();
     await card.getByRole('button', { name: '承認を取り消して却下…' }).click();
-    const dialog = page.locator('div.fixed');
+    const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('承認済みの出張を却下に戻します')).toBeVisible();
     await expect(dialog.getByRole('button', { name: '承認を取り消して却下する' })).toBeDisabled();
     await dialog.locator('textarea').fill('承認を誤りました');
@@ -544,8 +544,8 @@ test.describe('出張の承認・手当の設定（管理者の画面）', () =>
     const t = await makeTrip({ role: 'sato', status: 'pending', destination: '却下する出張' });
     await page.goto('/trips');
     await page.getByRole('button', { name: '承認', exact: true }).click();
-    await page.locator('div.rounded-xl', { hasText: '却下する出張' }).getByRole('button', { name: '却下…' }).click();
-    const dialog = page.locator('div.fixed');
+    await page.getByTestId('application').filter({ hasText: '却下する出張' }).getByRole('button', { name: '却下…' }).click();
+    const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('button', { name: '却下する', exact: true })).toBeDisabled();
     await dialog.locator('textarea').fill('日程を調整してください');
     await dialog.getByRole('button', { name: '却下する', exact: true }).click();
@@ -557,7 +557,7 @@ test.describe('出張の承認・手当の設定（管理者の画面）', () =>
     const t = await makeTrip({ role: 'sato', status: 'pending', destination: '調整する出張', start: addDays(today(), 10), end: addDays(today(), 12) });
     await page.goto('/trips');
     await page.getByRole('button', { name: '承認', exact: true }).click();
-    await page.locator('div.rounded-xl', { hasText: '調整する出張' }).getByRole('button', { name: '手当を調整' }).click();
+    await page.getByTestId('application').filter({ hasText: '調整する出張' }).getByRole('button', { name: '手当を調整' }).click();
     await expect(page.getByText('日付や行き先は変更できません')).toBeVisible();
     await page.getByRole('radio', { name: /国内出張日当/ }).check();
     await page.getByRole('checkbox', { name: /客先常駐手当/ }).check();

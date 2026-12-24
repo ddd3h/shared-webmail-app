@@ -15,15 +15,15 @@ export const ADMIN_TABS = [
 export default function AdminTabs() {
   const pathname = usePathname();
   return (
-    <nav aria-label="管理メニュー" className="border-b border-gray-200">
-      <ul className="flex flex-wrap gap-x-1">
+    <nav aria-label="管理メニュー">
+      <ul className="flex flex-wrap gap-x-5 border-b border-line xl:flex-col xl:flex-nowrap xl:gap-0.5 xl:border-b-0">
         {ADMIN_TABS.map(t => {
           const active = pathname === t.href || pathname.startsWith(`${t.href}/`);
           return (
             <li key={t.href} className="shrink-0">
               <Link
                 href={t.href} aria-current={active ? 'page' : undefined}
-                className={`flex min-h-10 items-center whitespace-nowrap border-b-2 px-2.5 py-2.5 text-sm font-medium transition-colors -mb-px focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 sm:px-3 ${active ? 'border-blue-600 text-blue-700' : 'border-transparent text-gray-600 hover:text-gray-900'}`}
+                className={`-mb-px flex min-h-10 items-center whitespace-nowrap border-b-2 px-0.5 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark xl:mb-0 xl:min-h-9 xl:rounded-md xl:border-b-0 xl:px-2.5 ${active ? 'border-ink font-semibold text-ink xl:bg-soft' : 'border-transparent text-ink-2 hover:text-ink xl:hover:bg-side'}`}
               >
                 {t.label}
               </Link>

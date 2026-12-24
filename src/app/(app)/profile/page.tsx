@@ -3,6 +3,7 @@ import SecuritySection from '@/components/security/SecuritySection';
 import TwoFactorSection from '@/components/security/TwoFactorSection';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { startRegistration } from '@simplewebauthn/browser';
+import PageHeader from '@/components/ui/PageHeader';
 import FoldCard from '@/components/mobile/FoldCard';
 import { canRegisterPasskey, needsPasskeyCleanup } from '@/lib/passkey-policy';
 import PersonalInfoSection from '@/components/profile/PersonalInfoSection';
@@ -52,20 +53,20 @@ function PasswordSection() {
   }
 
   return (
-    <FoldCard title="パスワード変更" label="パスワード変更" className="card rounded-2xl p-5" bodyClass="space-y-4">
-      <div className="flex items-start gap-2.5 rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-3">
-        <svg aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
-        <p className="text-sm leading-relaxed text-gray-600">
+    <FoldCard title="パスワード変更" label="パスワード変更" bodyClass="space-y-4">
+      <div className="flex items-start gap-2.5">
+        <svg aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.7} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+        <p className="text-sm leading-relaxed text-ink-2">
           「パスワードを変更する」をクリックすると、MattermostのDMにパスワード変更用のURL（有効期限5分）が送信されます。
         </p>
       </div>
       {msg && (
-        <div role="status" aria-live="polite" className={`rounded-lg px-4 py-3 text-sm ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
+        <div role="status" aria-live="polite" className={`rounded-lg px-4 py-3 text-sm ${msg.type === 'success' ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>
           {msg.text}
         </div>
       )}
       <div className="flex">
-        <button onClick={requestReset} disabled={sending} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">
+        <button onClick={requestReset} disabled={sending} className="btn btn-primary btn-sm max-md:min-h-10">
           {sending ? '送信中…' : 'パスワードを変更する'}
         </button>
       </div>
@@ -133,38 +134,38 @@ function MailboxSection() {
   }
 
   return (
-    <FoldCard title="メールアカウント" label="メールアカウント" defaultOpen className="card rounded-2xl p-5" bodyClass="space-y-4">
-      <p className="mt-0.5 hidden text-xs text-gray-500 md:block">割り当てられているメールアカウントの同期・接続テストができます</p>
+    <FoldCard title="メールアカウント" label="メールアカウント" defaultOpen bodyClass="space-y-4">
+      <p className="mt-0.5 hidden text-xs text-ink-3 md:block">割り当てられているメールアカウントの同期・接続テストができます</p>
       {loading ? (
-        <p className="text-sm text-gray-500">読み込み中…</p>
+        <p className="text-sm text-ink-3">読み込み中…</p>
       ) : loadError ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+        <div className="rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">
           <p>{loadError}</p>
-          <button type="button" onClick={() => { setLoading(true); void load(); }} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10 max-md:h-10">再読み込み</button>
+          <button type="button" onClick={() => { setLoading(true); void load(); }} className="btn btn-secondary btn-sm mt-2 max-md:min-h-10">再読み込み</button>
         </div>
       ) : mailboxes.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-gray-200 px-4 py-6 text-center text-sm text-gray-500">アクセス可能なメールアカウントはありません</div>
+        <div className="border-y border-line px-4 py-6 text-center text-sm text-ink-3">アクセス可能なメールアカウントはありません</div>
       ) : (
-        <div className="space-y-2">
+        <div className="rows">
           {mailboxes.map(mb => (
-            <div key={mb.id} className="flex flex-col gap-2.5 rounded-xl border border-gray-100 bg-gray-50 p-3 sm:flex-row sm:items-center sm:gap-3">
+            <div key={mb.id} className="row flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-gray-900">{mb.display_name}</p>
-                <p className="break-all text-xs text-gray-500">{mb.email_address}</p>
+                <p className="truncate text-sm font-medium text-ink">{mb.display_name}</p>
+                <p className="break-all text-xs text-ink-3">{mb.email_address}</p>
                 {mb.sync_state?.last_success_at && (
-                  <p className="text-xs text-gray-500">最終同期: {new Date(mb.sync_state.last_success_at).toLocaleString('ja-JP')}</p>
+                  <p className="text-xs text-ink-3">最終同期: {new Date(mb.sync_state.last_success_at).toLocaleString('ja-JP')}</p>
                 )}
                 {results[mb.id] && (
-                  <p role="status" aria-live="polite" className={`mt-0.5 text-xs ${results[mb.id].type === 'success' ? 'text-emerald-600' : 'text-red-500'}`}>
+                  <p role="status" aria-live="polite" className={`mt-0.5 text-xs ${results[mb.id].type === 'success' ? 'text-ok' : 'text-alert'}`}>
                     {results[mb.id].text}
                   </p>
                 )}
               </div>
               <div className="flex shrink-0 items-center gap-2 sm:gap-1.5">
-                <button onClick={() => doTest(mb.id)} disabled={testing[mb.id]} className="btn btn-secondary btn-sm flex-1 max-md:min-h-10 max-md:h-10 sm:flex-none">
+                <button onClick={() => doTest(mb.id)} disabled={testing[mb.id]} className="btn btn-secondary btn-sm flex-1 max-md:min-h-10 sm:flex-none">
                   {testing[mb.id] ? 'テスト中…' : '接続テスト'}
                 </button>
-                <button onClick={() => doSync(mb.id)} disabled={syncing[mb.id]} className="btn btn-primary btn-sm flex-1 max-md:min-h-10 max-md:h-10 sm:flex-none">
+                <button onClick={() => doSync(mb.id)} disabled={syncing[mb.id]} className="btn btn-primary btn-sm flex-1 max-md:min-h-10 sm:flex-none">
                   {syncing[mb.id] ? '同期中…' : '同期'}
                 </button>
               </div>
@@ -265,25 +266,25 @@ function PasskeySection() {
   }
 
   if (supported === null) {
-    return <FoldCard title="パスキー" label="パスキー" className="card rounded-2xl p-5" bodyClass="space-y-4"><p className="text-sm text-gray-500">読み込み中…</p></FoldCard>;
+    return <FoldCard title="パスキー" label="パスキー" bodyClass="space-y-4"><p className="text-sm text-ink-3">読み込み中…</p></FoldCard>;
   }
 
   if (!supported) {
     return (
-      <FoldCard title="パスキー" label="パスキー" className="card rounded-2xl p-5" bodyClass="space-y-4">
-        <p className="text-sm text-gray-500">このブラウザはパスキーに対応していません。</p>
+      <FoldCard title="パスキー" label="パスキー" bodyClass="space-y-4">
+        <p className="text-sm text-ink-3">このブラウザはパスキーに対応していません。</p>
       </FoldCard>
     );
   }
 
   return (
-    <FoldCard title="パスキー" label="パスキー" className="card rounded-2xl p-5" bodyClass="space-y-4">
+    <FoldCard title="パスキー" label="パスキー" bodyClass="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <p className="text-xs text-gray-500 mt-0.5">パスワード不要の生体認証・デバイス認証でログインできます。登録すると、パスワードではログインできなくなります（パスキーは1人1つまで）</p>
+          <p className="text-xs text-ink-3 mt-0.5">パスワード不要の生体認証・デバイス認証でログインできます。登録すると、パスワードではログインできなくなります（パスキーは1人1つまで）</p>
         </div>
         {!showNameInput && canRegisterPasskey(passkeys.length) && (
-          <button onClick={() => setShowNameInput(true)} className="btn btn-secondary btn-sm shrink-0 gap-1 whitespace-nowrap max-md:min-h-10 max-md:h-10">
+          <button onClick={() => setShowNameInput(true)} className="btn btn-secondary btn-sm shrink-0 gap-1 whitespace-nowrap max-md:min-h-10">
             <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
             </svg>
@@ -293,23 +294,23 @@ function PasskeySection() {
       </div>
 
       {needsPasskeyCleanup(passkeys.length) && (
-        <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-900" role="alert">
+        <div className="rounded-lg bg-wait-soft px-4 py-3 text-sm text-wait" role="alert">
           パスキーは1人1つまでになりました。いま{passkeys.length}つ登録されています。普段使うもの1つを残して、ほかは削除してください。
         </div>
       )}
 
       {msg && (
-        <div role="status" aria-live="polite" className={`rounded-lg px-4 py-3 text-sm ${msg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-red-50 text-red-800 border border-red-200'}`}>
+        <div role="status" aria-live="polite" className={`rounded-lg px-4 py-3 text-sm ${msg.type === 'success' ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>
           {msg.text}
         </div>
       )}
 
       {/* Add new passkey */}
       {showNameInput && (
-        <div className="rounded-xl bg-blue-50 border border-blue-200 p-4 space-y-3">
-          <p className="text-sm font-medium text-blue-900">新しいパスキーを登録</p>
+        <div className="rounded-lg bg-side p-4 space-y-3">
+          <p className="text-sm font-semibold text-ink">新しいパスキーを登録</p>
           <div>
-            <label className="label text-blue-800" htmlFor="passkey-new-name">パスキーの名前（任意）</label>
+            <label className="label" htmlFor="passkey-new-name">パスキーの名前（任意）</label>
             <input
               id="passkey-new-name"
               type="text"
@@ -321,10 +322,10 @@ function PasskeySection() {
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={addPasskey} disabled={adding} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">
+            <button onClick={addPasskey} disabled={adding} className="btn btn-primary btn-sm max-md:min-h-10">
               {adding ? '登録中…' : 'パスキーを登録する'}
             </button>
-            <button onClick={() => { setShowNameInput(false); setNewName(''); }} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">
+            <button onClick={() => { setShowNameInput(false); setNewName(''); }} className="btn btn-secondary btn-sm max-md:min-h-10">
               キャンセル
             </button>
           </div>
@@ -333,9 +334,9 @@ function PasskeySection() {
 
       {/* Passkey list */}
       {loading ? (
-        <p className="text-sm text-gray-500">読み込み中…</p>
+        <p className="text-sm text-ink-3">読み込み中…</p>
       ) : passkeys.length === 0 ? (
-        <div className="text-center py-6 text-sm text-gray-500">
+        <div className="text-center py-6 text-sm text-ink-3">
           <svg className="w-10 h-10 mx-auto mb-2 opacity-30" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
           </svg>
@@ -344,23 +345,23 @@ function PasskeySection() {
       ) : (
         <div className="space-y-2">
           {passkeys.map(pk => (
-            <div key={pk.id} className="flex items-center gap-3 p-3 rounded-xl bg-gray-50 border border-gray-100">
-              <div className="shrink-0 w-9 h-9 rounded-full bg-white border border-gray-200 flex items-center justify-center">
-                <svg className="w-5 h-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div key={pk.id} className="row flex items-center gap-3">
+              <div className="shrink-0 w-9 h-9 rounded-lg bg-soft flex items-center justify-center">
+                <svg className="w-5 h-5 text-ink-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                 </svg>
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-900">{pk.name}</p>
-                <p className="text-xs text-gray-500 mt-0.5">
+                <p className="text-sm font-medium text-ink">{pk.name}</p>
+                <p className="text-xs text-ink-3 mt-0.5">
                   登録: {new Date(pk.created_at).toLocaleDateString('ja-JP')}
                   {pk.last_used_at && ` · 最終使用: ${new Date(pk.last_used_at).toLocaleDateString('ja-JP')}`}
-                  {pk.backed_up && <span className="ml-1 text-emerald-600">· クラウドバックアップ済み</span>}
+                  {pk.backed_up && <span className="ml-1 text-ok">· クラウドバックアップ済み</span>}
                 </p>
               </div>
               <button
                 onClick={() => removePasskey(pk.id)}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-gray-500 transition-colors hover:bg-red-50 hover:text-red-600 focus:outline-hidden focus:ring-2 focus:ring-red-400 md:h-8 md:w-8"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-3 transition-colors hover:bg-alert-soft hover:text-alert focus:outline-hidden focus:ring-2 focus:ring-mark md:h-8 md:w-8"
                 title="削除"
                 aria-label={`${pk.name}を削除`}
               >
@@ -522,11 +523,11 @@ export default function ProfilePage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4" aria-busy="true" aria-label="プロフィールを読み込み中">
-        <div className="h-40 animate-pulse rounded-2xl border border-gray-200 bg-white" />
-        <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-1"><div className="h-14 animate-pulse rounded-xl bg-gray-200" /><div className="h-14 animate-pulse rounded-xl bg-gray-200" /><div className="h-14 animate-pulse rounded-xl bg-gray-200" /></div>
-          <div className="h-64 animate-pulse rounded-2xl border border-gray-200 bg-white" />
+      <div className="space-y-4" aria-busy="true" aria-label="プロフィールを読み込み中">
+        <div className="h-9 w-48 animate-pulse rounded-lg bg-soft" />
+        <div className="grid gap-x-10 gap-y-5 lg:grid-cols-[11rem_minmax(0,40rem)]">
+          <div className="h-10 animate-pulse rounded-lg bg-soft lg:h-56" />
+          <div className="h-64 animate-pulse rounded-lg bg-soft" />
         </div>
       </div>
     );
@@ -534,52 +535,29 @@ export default function ProfilePage() {
 
   if (loadError) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
-        <h1 className="text-lg font-bold text-gray-900 sm:text-xl">プロフィール設定</h1>
-        <div className="rounded-2xl border border-gray-200 bg-white px-4 py-10 text-center" role="alert">
-          <p className="text-sm text-red-700">プロフィール情報を読み込めませんでした。時間をおいてもう一度お試しください。</p>
-          <button type="button" onClick={() => { setLoading(true); setReloadKey(k => k + 1); }} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10 max-md:h-10">再読み込み</button>
+      <div className="space-y-4">
+        <PageHeader title="プロフィール設定" />
+        <div className="border-y border-line px-4 py-10 text-center" role="alert">
+          <p className="text-sm text-alert">プロフィール情報を読み込めませんでした。時間をおいてもう一度お試しください。</p>
+          <button type="button" onClick={() => { setLoading(true); setReloadKey(k => k + 1); }} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10">再読み込み</button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="space-y-5">
       {msg && (
-        <div role="status" className={`fixed inset-x-4 top-4 z-50 rounded-xl px-4 py-3 text-sm font-medium shadow-lg sm:inset-x-auto sm:right-4 ${msg.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
+        <div role="status" className={`fixed inset-x-4 top-4 z-50 rounded-lg px-4 py-3 text-sm font-semibold shadow-lg sm:inset-x-auto sm:right-4 ${msg.type === 'success' ? 'bg-ok text-white' : 'bg-alert text-white'}`}>
           {msg.text}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs">
-        <div className="relative h-16 bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-500 sm:h-24">
-          <div aria-hidden className="absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/10" />
-          <div aria-hidden className="absolute right-20 top-6 h-16 w-16 rounded-full bg-white/10" />
-        </div>
-        <div className="px-4 pb-4 sm:px-5 sm:pb-5">
-          <div className="flex flex-wrap items-end gap-3 sm:gap-4">
-            <div className="relative -mt-7 flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-blue-50 text-2xl font-bold text-blue-700 shadow-sm sm:-mt-8 sm:h-16 sm:w-16">
-              <span aria-hidden>{(name || '?').slice(0, 1).toUpperCase()}</span>
-              {email && <img src={`/api/user/avatar?u=${encodeURIComponent(email)}`} alt="" className="absolute inset-0 h-full w-full object-cover" onError={e => { e.currentTarget.style.display = 'none'; }} />}
-            </div>
-            <div className="min-w-0 flex-1 pb-1">
-              <h1 className="text-lg font-bold text-gray-900 sm:text-xl">プロフィール設定</h1>
-              <p className="mt-0.5 truncate text-sm text-gray-500">
-                {name || 'アカウント'}{email ? ` ・ ${email}` : ''}
-              </p>
-            </div>
-            <span className="mb-1 hidden rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600 sm:inline-flex">アカウント設定</span>
-          </div>
-          <p className="mt-2 hidden text-xs leading-relaxed text-gray-500 md:block">
-            項目ごとに設定を分けています。変更内容は各カードの操作で確定します。
-          </p>
-        </div>
-      </div>
+      <PageHeader title="プロフィール設定" hint={`${name || 'アカウント'}${email ? ` ・ ${email}` : ''}`} />
 
-      <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start">
-        <div className="lg:sticky lg:top-20">
-          <div role="tablist" aria-label="プロフィールの項目" className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+      <div className="gap-x-10 lg:grid lg:grid-cols-[11rem_minmax(0,40rem)] lg:items-start">
+        <div className="lg:sticky lg:top-6">
+          <div role="tablist" aria-label="プロフィールの項目" className="-mx-4 flex gap-5 overflow-x-auto border-b border-line px-4 scrollbar-none sm:mx-0 sm:px-0 lg:flex-col lg:gap-0.5 lg:border-b-0">
             {PROFILE_TABS.map((t, i) => {
               const active = tab === t.key;
               return (
@@ -596,16 +574,11 @@ export default function ProfilePage() {
                   tabIndex={active ? 0 : -1}
                   onClick={() => selectTab(t.key)}
                   onKeyDown={e => onTabKeyDown(e, i)}
-                  className={`flex min-h-12 items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 lg:gap-3 ${active ? 'border-blue-200 bg-blue-50 text-blue-900 shadow-xs' : 'border-gray-200 bg-white text-gray-700 hover:border-gray-300 hover:bg-gray-50'}`}
+                  className={`-mb-px flex min-h-10 shrink-0 items-center whitespace-nowrap border-b-2 px-0.5 text-left text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark lg:mb-0 lg:min-h-9 lg:w-full lg:rounded-md lg:border-b-0 lg:px-2.5 ${active ? 'border-ink font-semibold text-ink lg:bg-soft' : 'border-transparent text-ink-2 hover:text-ink lg:hover:bg-side'}`}
                 >
-                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${active ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'}`}>{t.icon}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium leading-tight">
-                      <span className="lg:hidden">{t.short}</span>
-                      <span className="hidden lg:inline">{t.label}</span>
-                    </span>
-                    <span id={`profile-tab-desc-${t.key}`} className="mt-0.5 hidden text-[11px] leading-tight text-gray-500 lg:block">{t.description}</span>
-                  </span>
+                  <span className="lg:hidden">{t.short}</span>
+                  <span className="hidden lg:inline">{t.label}</span>
+                  <span id={`profile-tab-desc-${t.key}`} className="sr-only">{t.description}</span>
                 </button>
               );
             })}
@@ -621,17 +594,11 @@ export default function ProfilePage() {
               aria-labelledby={`profile-tab-${t.key}`}
               hidden={tab !== t.key}
               tabIndex={tab === t.key ? 0 : undefined}
-              className={`${tab === t.key ? 'tab-fade' : ''} min-w-0 space-y-3 rounded-xl focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2`}
+              className={`${tab === t.key ? 'tab-fade' : ''} min-w-0 rounded-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-8 md:max-lg:pt-6`}
             >
               {visited.includes(t.key) && (
                 <>
-                  <div className="flex items-start gap-2.5 px-1">
-                    <span aria-hidden className="mt-1 h-4 w-1 shrink-0 rounded-full bg-blue-500" />
-                    <div>
-                      <h2 className="text-sm font-bold tracking-wide text-gray-700">{t.label}</h2>
-                      <p className="mt-0.5 text-xs text-gray-500">{t.description}</p>
-                    </div>
-                  </div>
+                  <h2 className="sr-only">{t.label}</h2>
 
                   {t.key === 'basic' && (
                     <>
@@ -649,11 +616,9 @@ export default function ProfilePage() {
 
                   {t.key === 'security' && (
                     <>
-                      <div className="pt-1 text-[11px] font-semibold tracking-wide text-gray-500">ログイン方法</div>
                       <PasswordSection />
                       <PasskeySection />
                       <TwoFactorSection />
-                      <div className="pt-1 text-[11px] font-semibold tracking-wide text-gray-500">端末と履歴</div>
                       <SecuritySection />
                     </>
                   )}
@@ -667,13 +632,13 @@ export default function ProfilePage() {
                       <MailboxSection />
 
               {/* Signature */}
-              <FoldCard title="メール署名" label="メール署名" className="card rounded-2xl p-5" bodyClass="space-y-4">
+              <FoldCard title="メール署名" label="メール署名" bodyClass="space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs text-gray-500 mt-0.5">返信フォームを開いたとき、本文末尾に自動で挿入されます</p>
+                    <p className="text-xs text-ink-3 mt-0.5">返信フォームを開いたとき、本文末尾に自動で挿入されます</p>
                   </div>
                   {isDirty && (
-                    <span className="rounded-sm bg-amber-50 px-2 py-1 text-xs text-amber-600">未保存の変更</span>
+                    <span className="rounded-sm bg-wait-soft px-2 py-1 text-xs text-wait">未保存の変更</span>
                   )}
                 </div>
                 <div>
@@ -688,19 +653,19 @@ export default function ProfilePage() {
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs text-gray-500">プレーンテキスト形式</p>
+                  <p className="text-xs text-ink-3">プレーンテキスト形式</p>
                   <div className="flex gap-2">
-                    <button onClick={() => setSignature(savedSignature)} disabled={!isDirty} className="btn btn-secondary btn-sm max-md:min-h-10 max-md:h-10">リセット</button>
-                    <button onClick={saveSig} disabled={saving || !isDirty} className="btn btn-primary btn-sm max-md:min-h-10 max-md:h-10">
+                    <button onClick={() => setSignature(savedSignature)} disabled={!isDirty} className="btn btn-secondary btn-sm max-md:min-h-10">リセット</button>
+                    <button onClick={saveSig} disabled={saving || !isDirty} className="btn btn-primary btn-sm max-md:min-h-10">
                       {saving ? '保存中…' : '署名を保存'}
                     </button>
                   </div>
                 </div>
                 {signature && (
-                  <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                    <p className="text-xs text-gray-500 mb-2">プレビュー</p>
-                    <div className="border-t border-gray-300 pt-2">
-                      <pre className="text-xs text-gray-600 font-sans whitespace-pre-wrap">{signature}</pre>
+                  <div className="rounded-lg bg-side p-3">
+                    <p className="text-xs text-ink-3 mb-2">プレビュー</p>
+                    <div className="border-t border-edge pt-2">
+                      <pre className="text-xs text-ink-2 font-sans whitespace-pre-wrap">{signature}</pre>
                     </div>
                   </div>
                 )}
