@@ -56,6 +56,14 @@ test('一覧から開くと、一覧を残したまま右に本文が出る。�
   await expect(row(page, 12)).toHaveCount(0);
 });
 
+test('一覧には、PCでもスマホでも差出人のアイコンが1つ出る（ロゴがなければ頭文字）', async ({ page }) => {
+  await page.route('**/api/sender-icon**', r => r.fulfill({ status: 404, body: '' }));
+  for (const width of [1440, 1000, 390]) {
+    await open(page, width);
+    await expect(row(page, 0).getByText('差', { exact: true }).filter({ visible: true }), `width ${width}`).toHaveCount(1);
+  }
+});
+
 test('削除すると、次のメールが開く。一番下のメールなら、その上のメールが開く', async ({ page }) => {
   await open(page, 1440);
   page.on('dialog', d => d.accept());

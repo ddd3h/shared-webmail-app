@@ -43,7 +43,7 @@
 
 `alert`・`wait`・`ok` には、薄い地の色（`-soft`）と線の色（`-line`）があります。
 
-例外は2つです。メールの差出人の丸は人ごとに色を変えます（`threads/ThreadRow.tsx`）。攻撃分析の棒グラフは6種類の色を使います（`security/AttackAnalyticsPanel.tsx`）。グラフの色は、色の見え方が違う人にも隣どうしを見分けられる並びを選んでいるので、変えるときは確かめ直してください。
+例外は2つです。共有メールボックスの小さな丸は、メールボックスごとに色を変えます（`threads/ThreadRow.tsx`）。攻撃分析の棒グラフは6種類の色を使います（`security/AttackAnalyticsPanel.tsx`）。グラフの色は、色の見え方が違う人にも隣どうしを見分けられる並びを選んでいるので、変えるときは確かめ直してください。
 
 ## 部品
 
@@ -68,6 +68,7 @@
 | `FilterPills` | `ui/FilterPills.tsx` | 一覧の絞り込み |
 | `StatusMark` | `ui/StatusMark.tsx` | 状態（印の形と文字） |
 | `ApplicationRow` | `ui/ApplicationRow.tsx` | 経費・出張・振込申請の1件 |
+| `SenderAvatar` | `SenderAvatar.tsx` | 差出人のアイコン（会社のロゴや写真。なければ頭文字）。メールの一覧ではPC・スマホの両方に出す |
 | `Menu` | `ui/Menu.tsx` | 「⋯」などから開くメニュー |
 | `ConfirmDialog` / `AlertDialog` | `ui/Dialog.tsx` | 実行の前の確認 / お知らせ |
 | `Notice` / `Empty` | `ui/Notice.tsx` / `ui/Empty.tsx` | 結果の知らせ / 中身がないとき |

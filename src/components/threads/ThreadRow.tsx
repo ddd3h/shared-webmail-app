@@ -148,7 +148,7 @@ export default function ThreadRow({ t, index, isSelected, isOpen, selectionMode,
           {isUnread && !isSelected && <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full border-2 border-panel bg-mark" />}
         </div>
         {/* wide screens: the unread dot, and a checkbox in its place on hover */}
-        <div className="relative hidden h-5.5 w-4 shrink-0 place-items-center md:grid">
+        <div className="relative hidden h-5.5 w-4 shrink-0 place-items-center self-center md:grid">
           {isUnread && !selectionMode && <span className="h-2 w-2 rounded-full bg-mark transition-opacity group-hover:opacity-0 group-focus-within:opacity-0" />}
           <input
             type="checkbox"
@@ -160,6 +160,8 @@ export default function ThreadRow({ t, index, isSelected, isOpen, selectionMode,
               selectionMode || isSelected ? '' : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100'}`}
           />
         </div>
+        {/* wide screens: who sent it (company logo, picture, or the first letter) */}
+        <div className="mr-1 hidden shrink-0 self-center md:block"><SenderAvatar email={t.from_email} name={t.from_name} size={32} /></div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 leading-5.5">

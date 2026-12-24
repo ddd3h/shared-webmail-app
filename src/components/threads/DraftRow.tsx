@@ -28,10 +28,12 @@ export default function DraftRow({ d, isSelected, selectionMode, onOpen, onToggl
         className={`mt-0.5 grid w-10 h-10 shrink-0 place-items-center rounded-full md:hidden ${isSelected ? 'bg-primary text-white' : 'bg-soft text-ink-2'}`}>
         <Icon name={isSelected ? 'tick' : 'pen'} className="h-4.5 w-4.5" strokeWidth={isSelected ? 2.5 : 1.6} />
       </button>
-      <div className="hidden h-5.5 w-4 shrink-0 place-items-center md:grid">
+      <div className="hidden h-5.5 w-4 shrink-0 place-items-center self-center md:grid">
         <input type="checkbox" checked={isSelected} onChange={() => {}} onClick={e => { e.stopPropagation(); onToggle(); }} aria-label={`${subject} を選択`}
           className={`h-4 w-4 cursor-pointer rounded border-edge accent-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-mark ${selectionMode ? '' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100'}`} />
       </div>
+      {/* wide screens: in the place where a mail has its sender's icon */}
+      <span aria-hidden className="mr-1 hidden h-8 w-8 shrink-0 place-items-center self-center rounded-full bg-soft text-ink-2 md:grid"><Icon name="pen" className="h-4 w-4" /></span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2 leading-5.5">
           <span className="min-w-0 flex-1 truncate text-sm text-ink-2">{d.to_raw ? `宛先: ${d.to_raw.split(/[,;\s]+/)[0]}` : '(宛先なし)'}</span>
