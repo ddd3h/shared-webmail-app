@@ -1,16 +1,58 @@
 @import 'tailwindcss';
 
+/*
+  The colors, by the role they play (docs/39_design_system.md). Screens use these names (bg-panel, text-ink-2, border-line ...),
+  not the palette of Tailwind (gray-500, blue-600 ...). Blue ("mark") is kept for unread mail, focus and links; the main button is ink.
+*/
 @theme {
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-200: #bfdbfe;
-  --color-brand-300: #93c5fd;
-  --color-brand-400: #60a5fa;
-  --color-brand-500: #3b82f6;
-  --color-brand-600: #2563eb;
-  --color-brand-700: #1d4ed8;
-  --color-brand-800: #1e40af;
-  --color-brand-900: #1e3a8a;
+  --font-sans: 'Hiragino Sans', 'Noto Sans JP', 'Noto Sans CJK JP', 'Yu Gothic UI', Meiryo, system-ui, sans-serif;
+
+  --color-ground: #f1f2f4;
+  --color-panel: #ffffff;
+  --color-side: #f7f8f9;
+  --color-soft: #e9ebef;
+  --color-line: #e2e5e9;
+  --color-edge: #c9ced6;
+
+  --color-ink: #171b22;
+  --color-ink-2: #434b58;
+  --color-ink-3: #5f6773;
+
+  --color-primary: #1d222b;
+  --color-primary-hover: #343b47;
+
+  --color-mark: #2257d6;
+  --color-mark-soft: #e8effd;
+  --color-mark-line: #c3d4f8;
+  --color-alert: #b3202c;
+  --color-alert-strong: #931823;
+  --color-alert-soft: #fbe9ea;
+  --color-alert-line: #efc4c7;
+  --color-wait: #855300;
+  --color-wait-strong: #6b4300;
+  --color-wait-soft: #fbf0d9;
+  --color-wait-line: #ecd6a4;
+  --color-ok: #23694a;
+  --color-ok-strong: #1b543b;
+  --color-ok-soft: #e4f1ea;
+  --color-ok-line: #bcdccb;
+
+  --radius-md: 0.375rem;
+  --radius-lg: 0.4375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+  --radius-sheet: 1.125rem;
+
+  /* Only things that float (menus, dialogs, notices) have a shadow; surfaces are separated by lines */
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 4px 14px rgb(23 27 34 / 0.12);
+  --shadow-lg: 0 10px 28px rgb(23 27 34 / 0.14);
+  --shadow-xl: 0 16px 40px rgb(23 27 34 / 0.18);
+  --shadow-2xl: 0 16px 40px rgb(23 27 34 / 0.18);
+
+  /* From this width the mail list and the open mail stand side by side */
+  --breakpoint-split: 75rem;
 }
 
 /*
@@ -27,7 +69,7 @@
   ::before,
   ::backdrop,
   ::file-selector-button {
-    border-color: var(--color-gray-200, currentcolor);
+    border-color: var(--color-line, currentcolor);
   }
 }
 
@@ -54,27 +96,27 @@
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition-all duration-150 focus:outline-hidden focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
+  @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold whitespace-nowrap transition-colors duration-150 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
 }
 
 @utility btn-primary {
-  @apply btn bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500;
+  @apply btn bg-primary text-white hover:bg-primary-hover;
 }
 
 @utility btn-secondary {
-  @apply btn bg-white text-gray-700 border border-gray-300 hover:bg-gray-50 focus:ring-gray-400;
+  @apply btn bg-panel text-ink-2 border border-line hover:bg-soft hover:text-ink;
 }
 
 @utility btn-danger {
-  @apply btn bg-red-600 text-white hover:bg-red-700 focus:ring-red-500;
+  @apply btn bg-alert text-white hover:bg-alert-strong;
 }
 
 @utility btn-success {
-  @apply btn bg-emerald-600 text-white hover:bg-emerald-700 focus:ring-emerald-500;
+  @apply btn bg-ok text-white hover:bg-ok-strong;
 }
 
 @utility btn-sm {
-  @apply px-3 py-1 text-xs;
+  @apply px-3 py-1 text-[0.8125rem];
 }
 
 /* On phones every button needs a finger-sized height, even the compact ones (docs/27_mobile.md) */
@@ -84,52 +126,33 @@
 }
 
 @utility btn-ghost {
-  @apply btn bg-transparent text-gray-600 hover:bg-gray-100 hover:text-gray-900 focus:ring-gray-400;
+  @apply btn bg-transparent text-ink-2 hover:bg-soft hover:text-ink;
 }
 
+/* A box, for the few places that need one (a form inside a page, one item with its own controls). Lists use rows divided by lines. */
 @utility card {
-  @apply bg-white rounded-xl border border-gray-200 shadow-xs;
+  @apply bg-panel rounded-xl border border-line;
 }
 
 @utility input {
-  @apply block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 placeholder-gray-400 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors;
+  @apply block w-full rounded-lg border border-edge bg-panel px-3 py-2 text-sm text-ink placeholder-ink-3 focus:outline-hidden focus:ring-3 focus:ring-mark-soft focus:border-mark transition-colors;
 }
 
 @utility select {
-  @apply block w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:outline-hidden focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors bg-white;
+  @apply block w-full rounded-lg border border-edge px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-3 focus:ring-mark-soft focus:border-mark transition-colors bg-panel;
 }
 
 @utility label {
-  @apply block text-sm font-medium text-gray-700 mb-1;
+  @apply block text-[0.8125rem] font-semibold text-ink mb-1;
 }
 
 @utility badge {
   @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
 }
 
-@utility badge-open {
-  @apply badge bg-emerald-100 text-emerald-700;
-}
-
-@utility badge-in_progress {
-  @apply badge bg-blue-100 text-blue-700;
-}
-
-@utility badge-waiting {
-  @apply badge bg-amber-100 text-amber-700;
-}
-
-@utility badge-done {
-  @apply badge bg-gray-100 text-gray-600;
-}
-
-@utility badge-archived {
-  @apply badge bg-gray-100 text-gray-400;
-}
-
 @layer base {
   html {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    font-family: var(--font-sans);
     /* The mail list changes height when its tab changes. Keep the scrollbar's width reserved so the page
        width (and the centered 個人メール/共有メール segment) does not shift when the bar appears/disappears. */
     scrollbar-gutter: stable;
@@ -137,27 +160,27 @@
   }
 
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
+    @apply bg-panel text-ink antialiased;
   }
 
   a {
-    @apply text-blue-600 hover:text-blue-800;
+    @apply text-mark hover:text-ink;
   }
 }
 
 /* Rich editor placeholder */
 [contenteditable][data-placeholder]:empty::before {
   content: attr(data-placeholder);
-  color: #9ca3af;
+  color: var(--color-ink-3);
   pointer-events: none;
 }
 
 /* Quoted text in messages */
 blockquote {
-  border-left: 3px solid #d1d5db;
+  border-left: 2px solid var(--color-edge);
   margin: 8px 0;
   padding: 4px 12px;
-  color: #6b7280;
+  color: var(--color-ink-3);
 }
 
 /* Hide quoted/previous email content when collapsed */
@@ -179,11 +202,11 @@ blockquote {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d1d5db;
+  background: var(--color-edge);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #9ca3af;
+  background: var(--color-ink-3);
 }
 
 
