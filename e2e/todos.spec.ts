@@ -304,7 +304,7 @@ test.describe('カレンダーにToDoが出る', () => {
     const panel = page.getByLabel('この日のToDo');
     await expect(panel).toContainText(title);
     await panel.getByRole('checkbox', { name: new RegExp(title) }).click();
-    await expect(cells(page).filter({ hasText: title })).toContainText('☑');
+    await expect(cells(page).filter({ hasText: title })).toContainText('完了');
     await expect.poll(() => db.todos.count({ where: { title, done_at: { not: null } } })).toBe(1);
 
     await panel.getByText(title).click();

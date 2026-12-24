@@ -382,7 +382,7 @@ function CalendarView() {
                       <div key={e.id} title={e.title} className="truncate rounded-sm border-l-2 px-1.5 text-xs leading-5" style={eventTint(colorOf(e.owner.id))}>{e.title}</div>
                     ))}
                     {shownTodos.map(t => (
-                      <div key={t.id} data-testid="todo-chip" title={t.title} className={`flex items-center gap-1 px-0.5 text-xs leading-5 ${t.done ? 'text-ink-3 line-through' : t.overdue ? 'font-medium text-alert' : 'text-ink-2'}`}><Icon name={t.done ? 'tick' : 'todo'} className="h-3 w-3 shrink-0" strokeWidth={2} /><span className="truncate">{t.title}</span></div>
+                      <div key={t.id} data-testid="todo-chip" title={t.title} className={`flex items-center gap-1 px-0.5 text-xs leading-5 ${t.done ? 'text-ink-3 line-through' : t.overdue ? 'font-medium text-alert' : 'text-ink-2'}`}><Icon name={t.done ? 'tick' : 'todo'} className="h-3 w-3 shrink-0" strokeWidth={2} /><span className="truncate">{t.title}</span>{t.done && <span className="sr-only">（完了）</span>}</div>
                     ))}
                     {hidden > 0 && <div className="px-1 text-xs text-ink-3">ほか{hidden}件</div>}
                   </div>

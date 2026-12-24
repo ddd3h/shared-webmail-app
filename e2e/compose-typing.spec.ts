@@ -407,7 +407,7 @@ test.describe('From の切り替え・下書きを開き直す・転送・送信
   test('共有メールの転送: 転送する本文が残り、その上に打った文も保存される', async ({ browser }) => {
     const { ctx, page } = await openPage(browser, 'sato');
     await page.goto(`/threads/${threadId}`);
-    await page.getByTitle('転送').click();
+    await page.getByRole('button', { name: '転送', exact: true }).click();
     await editorOf(page).waitFor();
     const bodyText = () => editorOf(page).evaluate(el => el.textContent ?? '');
     await expect.poll(bodyText).toContain('こんにちは'); // the forwarded message
