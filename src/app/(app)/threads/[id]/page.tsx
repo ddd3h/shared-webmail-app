@@ -920,7 +920,7 @@ function ThreadDetailPageInner({ params }: Props) {
           </div>
           <div className="mt-5 flex justify-end gap-2">
             <button type="button" onClick={() => setDiscussOpen(false)} className="btn btn-secondary">キャンセル</button>
-            <button type="button" onClick={postMattermostDiscuss} disabled={discussPosting} className="btn btn-primary">{discussPosting ? '投稿中…' : '投稿する'}</button>
+            <button type="button" onClick={postMattermostDiscuss} disabled={discussPosting || (discussChannels.length === 0 && !data.mailbox.mattermost_channel_id)} className="btn btn-primary">{discussPosting ? '投稿中…' : '投稿する'}</button>
           </div>
         </Modal>
       )}

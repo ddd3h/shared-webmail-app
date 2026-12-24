@@ -40,7 +40,7 @@ export default function DraftRow({ d, isSelected, selectionMode, onOpen, onToggl
         <div className="flex items-center gap-1.5 leading-5.5">
           <span className="min-w-0 truncate text-sm text-ink">{subject}</span>
           {d._count?.attachments > 0 && <span title="添付あり" className="text-ink-3"><Icon name="clip" className="h-3.5 w-3.5" strokeWidth={2} /></span>}
-          {place && <span className="ml-auto max-w-40 shrink-0 truncate pl-2 text-xs text-ink-3">{place}</span>}
+          {place && <span className="ml-auto min-w-0 max-w-40 shrink-[4] truncate pl-2 text-xs text-ink-3">{place}</span>}
         </div>
       </div>
       {!selectionMode && (
