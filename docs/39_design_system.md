@@ -16,12 +16,13 @@
 
 | 画面の幅 | メニュー | メール |
 |---|---|---|
-| 1200px以上 | 左に216px | 一覧（384px）と本文を横に並べる |
+| 1200px以上 | 左に216px | 開いていないときは一覧だけを画面いっぱいに。開くと一覧（384px）と本文を横に並べる |
 | 1024〜1199px | 左に216px | 一覧と本文は別の画面 |
 | 768〜1023px | 左にアイコンだけ（56px） | 一覧と本文は別の画面 |
 | 767px以下 | 下のバーと「メニュー」のシート | 一覧と本文は別の画面 |
 
 - メニューは `src/components/nav/Sidebar.tsx`（PC）と `src/components/nav/MobileNav.tsx`（スマホ）です。項目は `src/components/nav/items.ts` にまとめてあり、両方で同じものを使います。
+- 一覧が画面いっぱいのとき、幅1024px以上では1行に全部を並べ、それ未満と、本文が横にあるときは2段にします（`threads/ThreadRow.tsx` の `wide`）。幅が変わっても見ていた行を動かさないのは `threads/KeepPlace.tsx` です。
 - 余白と最大幅は `src/components/Main.tsx` が付けます。メールとカレンダーだけは画面の端まで使います。
 - プロフィールと管理は、左に項目、右に内容を置きます。
 - ログインやパスワード再設定など、メニューのない画面は `src/components/OutsideShell.tsx` に入れます。
@@ -68,6 +69,7 @@
 | `FilterPills` | `ui/FilterPills.tsx` | 一覧の絞り込み |
 | `StatusMark` | `ui/StatusMark.tsx` | 状態（印の形と文字） |
 | `ApplicationRow` | `ui/ApplicationRow.tsx` | 経費・出張・振込申請の1件 |
+| `UserAvatar` | `UserAvatar.tsx` | アプリの利用者のプロフィール画像（Mattermostの画像。なければ頭文字）。担当者・既読の人・アカウントメニューで使う |
 | `SenderAvatar` | `SenderAvatar.tsx` | 差出人のアイコン（会社のロゴや写真。なければ頭文字）。メールの一覧ではPC・スマホの両方に出す |
 | `Menu` | `ui/Menu.tsx` | 「⋯」などから開くメニュー |
 | `ConfirmDialog` / `AlertDialog` | `ui/Dialog.tsx` | 実行の前の確認 / お知らせ |
