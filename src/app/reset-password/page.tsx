@@ -2,23 +2,8 @@
 import { useState, Suspense, useEffect, type ReactNode } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-
-function AuthShell({ children }: { children: ReactNode }) {
-  return (
-    <div className="min-h-screen bg-linear-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-mark shadow-lg mb-4">
-            <span className="text-white text-2xl font-bold">M</span>
-          </div>
-          <h1 className="text-2xl font-bold text-ink">共有メールワークスペース</h1>
-          <p className="text-sm text-ink-3 mt-1">社内チームメール管理システム</p>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
+import OutsideShell from '@/components/OutsideShell';
+import Icon from '@/components/ui/Icon';
 
 function ResetForm() {
   const searchParams = useSearchParams();
@@ -115,41 +100,37 @@ function ResetForm() {
   if (!token) return null;
   if (validating) {
     return (
-      <div className="card p-8 shadow-xl" role="status">
-        <p className="text-center text-sm text-ink-3">検証中…</p>
+      <div role="status">
+        <p className="text-sm text-ink-3">検証中…</p>
       </div>
     );
   }
 
   if (done) {
     return (
-      <div className="card p-8 shadow-xl text-center tab-fade">
-        <div className="w-12 h-12 rounded-full bg-ok-soft flex items-center justify-center mx-auto mb-4">
-          <svg aria-hidden className="w-6 h-6 text-ok" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
-        <h2 className="text-lg font-semibold text-ink">パスワードを変更しました</h2>
-        <p className="mt-1 text-sm text-ink-3">新しいパスワードでログインしてください。</p>
-        <Link href="/login" className="btn btn-primary mt-6 w-full justify-center py-2.5">ログインページへ</Link>
+      <div className="tab-fade">
+        <Icon name="check" className="mb-3 h-7 w-7 text-ok" />
+        <h2 className="text-xl font-bold text-ink">パスワードを変更しました</h2>
+        <p className="mt-1 text-sm text-ink-2">新しいパスワードでログインしてください。</p>
+        <Link href="/login" className="btn btn-primary mt-6 min-h-11 w-full">ログインページへ</Link>
       </div>
     );
   }
 
   return (
-    <div className="card p-8 shadow-xl tab-fade">
+    <div className="tab-fade">
       <div className="mb-6">
-        <h2 className="text-lg font-semibold text-ink">パスワードをリセット</h2>
-        <p className="mt-1 text-sm text-ink-3">新しいパスワードを入力してください。</p>
-        <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-wait-line bg-wait-soft px-3 py-1 text-xs text-wait">
-          <svg aria-hidden className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+        <h2 className="text-xl font-bold text-ink">パスワードをリセット</h2>
+        <p className="mt-1 text-sm text-ink-2">新しいパスワードを入力してください。</p>
+        <div className="mt-3 inline-flex items-center gap-1.5 text-[0.8125rem] text-wait">
+          <Icon name="clock" className="h-4 w-4" />
           有効期限まで
           <span className="font-mono font-semibold tabular-nums text-wait">{timeLeft || '--:--'}</span>
         </div>
       </div>
 
       {error && (
-        <div role="alert" className="mb-4 rounded-lg bg-alert-soft border border-alert-line p-3 text-sm text-alert">
+        <div role="alert" className="mb-4 rounded-lg bg-alert-soft p-3 text-sm text-alert">
           {error}
         </div>
       )}
@@ -194,13 +175,13 @@ function ResetForm() {
           </div>
         </div>
         <div className="pt-1">
-          <button type="submit" disabled={loading} className="btn btn-primary w-full justify-center py-2.5">
+          <button type="submit" disabled={loading} className="btn btn-primary min-h-11 w-full">
             {loading ? '変更中…' : 'パスワードを変更する'}
           </button>
         </div>
       </form>
       <p className="mt-4 text-center">
-        <Link href="/login" className="inline-flex min-h-10 items-center justify-center px-3 text-xs text-mark hover:underline">ログインに戻る</Link>
+        <Link href="/login" className="inline-flex min-h-10 items-center justify-center px-3 text-[0.8125rem] text-mark hover:underline">ログインに戻る</Link>
       </p>
     </div>
   );
@@ -208,10 +189,10 @@ function ResetForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <AuthShell>
-      <Suspense fallback={<div className="card p-8 shadow-xl" role="status"><p className="text-center text-sm text-ink-3">読み込み中…</p></div>}>
+    <OutsideShell nameIsHeading>
+      <Suspense fallback={<div role="status"><p className="text-sm text-ink-3">読み込み中…</p></div>}>
         <ResetForm />
       </Suspense>
-    </AuthShell>
+    </OutsideShell>
   );
 }

@@ -45,13 +45,13 @@ export default function LoginHistoryPanel() {
           <>
             <p className="text-xs text-ink-3 sm:hidden">表は横にスワイプできます</p>
             <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-sm">
+            <table className="w-full min-w-[720px] text-sm [&_td]:pr-4 [&_th]:pr-4 [&_th]:font-normal">
               <thead className="text-xs text-ink-3"><tr><th className="py-1.5 text-left">日時</th><th className="py-1.5 text-left">結果</th><th className="py-1.5 text-left">アカウント</th><th className="py-1.5 text-left">アドレス / 場所</th><th className="py-1.5 text-left">端末</th><th className="py-1.5 text-left">ネットワーク</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {rows.map(l => (
                   <tr key={l.id}>
                     <td className="py-1.5 whitespace-nowrap text-ink-2">{when(l.at)}</td>
-                    <td className="py-1.5"><span className={`badge ${l.success ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>{l.success ? '成功' : `失敗${l.reason ? `（${reasonLabel(l.reason)}）` : ''}`}</span></td>
+                    <td className="py-1.5"><span className={`badge whitespace-nowrap ${l.success ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>{l.success ? '成功' : `失敗${l.reason ? `（${reasonLabel(l.reason)}）` : ''}`}</span></td>
                     <td className="py-1.5">{l.name ?? <span className="font-mono text-xs text-ink-3">{l.email}</span>}</td>
                     <td className="py-1.5 text-ink-2"><span className="font-mono text-xs">{l.ip}</span> {l.place}</td>
                     <td className="py-1.5 text-ink-3">{l.device}</td>

@@ -3,6 +3,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { FEATURE_IDS, FEATURE_LABEL, type FeatureId } from '@/lib/features';
+import Icon from '@/components/ui/Icon';
 
 // 機能セット（docs/38）で使わない設定になっている画面を開こうとしたときの着地先。proxy.ts がここへ送る。
 // メール・連絡帳・通知・プロフィールはどの設定でも使える。
@@ -19,37 +20,31 @@ function NoAccessContent() {
     .map(f => FEATURE_LABEL[f]);
 
   return (
-    <div className="mx-auto max-w-lg py-6">
-      <div className="card rounded-2xl p-6 text-center sm:p-8">
-        <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-soft text-ink-3 ring-8 ring-line" aria-hidden>
-          <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-          </svg>
-        </div>
+    <div className="max-w-lg py-2">
+        <Icon name="shield" className="mb-3 h-7 w-7 text-ink-3" />
         <h1 className="text-xl font-bold text-ink">この機能は利用できません</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">
           {names.length > 0
             ? <>「{names.join(' / ')}」は、このアカウントでは利用できない設定になっています。</>
             : 'この画面は、このアカウントでは利用できない設定になっています。'}
         </p>
-        <p className="mt-2 text-xs leading-relaxed text-ink-3">
+        <p className="mt-3 text-[0.8125rem] leading-relaxed text-ink-3">
           メール・連絡帳・通知・プロフィールは、どのアカウントでも利用できます。
         </p>
-        <p className="mt-1 text-xs leading-relaxed text-ink-3">
+        <p className="mt-1 text-[0.8125rem] leading-relaxed text-ink-3">
           使いたい場合は、システム管理者にアカウントの機能設定を変更してもらってください。
         </p>
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <div className="mt-5 flex flex-wrap gap-2">
           <Link href="/threads" className="btn btn-primary max-md:min-h-10">メールを開く</Link>
           {isAdmin && <Link href="/admin/users" className="btn btn-secondary max-md:min-h-10">ユーザーの機能設定を開く</Link>}
         </div>
-      </div>
     </div>
   );
 }
 
 export default function NoAccessPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-lg py-6"><div className="card h-56 animate-pulse rounded-2xl bg-soft" /></div>}>
+    <Suspense fallback={<div className="h-56 max-w-lg animate-pulse rounded-lg bg-soft" />}>
       <NoAccessContent />
     </Suspense>
   );

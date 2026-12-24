@@ -78,7 +78,7 @@ export default function AddressCheck({ onDone }: { onDone: (r: AddressResult) =>
       <p className="text-sm text-ink-2">インターネットの接続元（IPアドレス）が変わりました。安全のため、続ける前に本人であることを確かめます。確かめると、新しい接続元からもそのまま使えます。</p>
       {!info && !error && <p role="status" aria-live="polite" className="text-sm text-ink-3">準備しています…</p>}
       {info?.method === 'passkey' && (
-        <button type="button" onClick={withPasskey} disabled={busy} className="w-full min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-2">
+        <button type="button" onClick={withPasskey} disabled={busy} className="btn btn-primary min-h-11 w-full">
           {busy ? '確認しています…' : 'パスキーで確認する'}
         </button>
       )}
@@ -86,7 +86,7 @@ export default function AddressCheck({ onDone }: { onDone: (r: AddressResult) =>
         <form onSubmit={withPassword} className="space-y-3">
           <input className={inp} type="password" autoComplete="current-password" autoFocus aria-label="パスワード" placeholder="パスワード" value={password} onChange={e => setPassword(e.target.value)} />
           {info.code && <input className={inp} inputMode="numeric" autoComplete="one-time-code" aria-label="認証コード" placeholder="認証コード（6桁）" value={code} onChange={e => setCode(e.target.value)} />}
-          <button type="submit" disabled={busy || !password || (info.code && !code)} className="w-full min-h-11 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-hover disabled:opacity-50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-2">
+          <button type="submit" disabled={busy || !password || (info.code && !code)} className="btn btn-primary min-h-11 w-full">
             {busy ? '確認しています…' : '確認する'}
           </button>
         </form>

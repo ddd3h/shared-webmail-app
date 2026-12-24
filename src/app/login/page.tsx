@@ -1,23 +1,10 @@
 'use client';
 
 import dynamic from 'next/dynamic';
+import OutsideShell from '@/components/OutsideShell';
 
 const LoginForm = dynamic(() => import('./LoginForm'), { ssr: false });
 
 export default function LoginPage() {
-  return (
-    <div className="min-h-screen bg-linear-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-mark shadow-lg mb-4">
-            <span className="text-white text-2xl font-bold">M</span>
-          </div>
-          <h1 className="text-2xl font-bold text-ink">共有メールワークスペース</h1>
-          <p className="text-sm text-ink-3 mt-1">社内チームメール管理システム</p>
-        </div>
-
-        <LoginForm />
-      </div>
-    </div>
-  );
+  return <OutsideShell nameIsHeading><LoginForm /></OutsideShell>;
 }

@@ -22,8 +22,8 @@ export function CodeStep({ onSubmit, onCancel, trustDays, busy, error }: { onSub
       {trustDays > 0 && !recovery && (
         <label className="flex items-start gap-2 text-sm text-ink-2"><input type="checkbox" className="mt-1" checked={trust} onChange={e => setTrust(e.target.checked)} />このブラウザを{trustDays}日間信頼する（その間はコードを省略）</label>
       )}
-      <button type="submit" className="btn btn-primary w-full justify-center py-2.5" disabled={busy || !code.trim()}>{busy ? '確認中…' : '確認する'}</button>
-      <div className="flex justify-between text-xs">
+      <button type="submit" className="btn btn-primary min-h-11 w-full" disabled={busy || !code.trim()}>{busy ? '確認中…' : '確認する'}</button>
+      <div className="flex justify-between text-[0.8125rem]">
         <button type="button" className="text-mark hover:underline" onClick={() => { setRecovery(r => !r); setCode(''); }}>{recovery ? '認証アプリのコードを使う' : '回復コードを使う'}</button>
         <button type="button" className="text-ink-3 hover:underline" onClick={onCancel}>最初に戻る</button>
       </div>
@@ -49,7 +49,7 @@ export function SetupStep({ qr, secret, onSubmit, onCancel, busy, error }: { qr:
         <label className="label" htmlFor="mfa-setup-code">アプリに表示された6桁のコード</label>
         <input id="mfa-setup-code" className="input tracking-widest text-center text-lg" value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={8} placeholder="123456" required />
       </div>
-      <button type="submit" className="btn btn-primary w-full justify-center py-2.5" disabled={busy || !code.trim()}>{busy ? '確認中…' : '有効にする'}</button>
+      <button type="submit" className="btn btn-primary min-h-11 w-full" disabled={busy || !code.trim()}>{busy ? '確認中…' : '有効にする'}</button>
       <button type="button" className="w-full text-center text-xs text-ink-3 hover:underline" onClick={onCancel}>キャンセル</button>
     </form>
   );
@@ -73,7 +73,7 @@ export function RecoveryCodesView({ codes, onDone, doneLabel = '続ける' }: { 
         <button type="button" className="btn btn-secondary btn-sm max-md:min-h-10" onClick={download}>ファイルに保存</button>
       </div>
       <label className="flex items-start gap-2 text-sm text-ink-2"><input type="checkbox" className="mt-1" checked={saved} onChange={e => setSaved(e.target.checked)} />回復コードを安全な場所に保存しました</label>
-      <button type="button" className="btn btn-primary w-full justify-center py-2.5" disabled={!saved} onClick={onDone}>{doneLabel}</button>
+      <button type="button" className="btn btn-primary min-h-11 w-full" disabled={!saved} onClick={onDone}>{doneLabel}</button>
     </div>
   );
 }

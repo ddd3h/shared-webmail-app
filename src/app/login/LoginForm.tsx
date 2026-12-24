@@ -5,6 +5,7 @@ import { startAuthentication } from '@simplewebauthn/browser';
 import { safeFrom } from '@/lib/safe-redirect';
 import { CodeStep, RecoveryCodesView, SetupStep } from '@/components/security/TwoFactorParts';
 import { createDeviceKey, deviceKeySupported, forgetDeviceLogin, isStandalone, rememberFlag, resumeWithDeviceKey, setRememberFlag } from '@/lib/device-key';
+import Icon from '@/components/ui/Icon';
 
 // credentials → (code | setup → codes): the second step only appears for a password login; passkeys skip it
 type Step = 'credentials' | 'code' | 'setup' | 'codes';
@@ -188,31 +189,31 @@ export default function LoginForm() {
   }
 
   return (
-    <div className="card p-8 shadow-xl">
-      <h2 className="text-lg font-semibold text-ink mb-6">{step === 'credentials' ? 'ログイン' : step === 'code' ? '2段階認証' : step === 'setup' ? '2段階認証の設定' : '回復コード'}</h2>
+    <div>
+      <h2 className="mb-5 text-xl font-bold text-ink">{step === 'credentials' ? 'ログイン' : step === 'code' ? '2段階認証' : step === 'setup' ? '2段階認証の設定' : '回復コード'}</h2>
 
       {step === 'code' && <CodeStep onSubmit={submitCode} onCancel={backToStart} trustDays={trustDays} busy={loading} error={error} />}
       {step === 'setup' && setup && (
         <>
-          <p className="mb-4 rounded-lg bg-mark-soft border border-mark-line p-3 text-sm text-mark">パスワードでログインするには、2段階認証（認証アプリ）の設定が必要です。パスキーを使う場合は不要です。</p>
+          <p className="mb-4 rounded-lg bg-soft p-3 text-sm text-ink-2">パスワードでログインするには、2段階認証（認証アプリ）の設定が必要です。パスキーを使う場合は不要です。</p>
           <SetupStep qr={setup.qr} secret={setup.secret} onSubmit={submitSetupCode} onCancel={backToStart} busy={loading} error={error} />
         </>
       )}
       {step === 'codes' && <RecoveryCodesView codes={codes} onDone={redirect} doneLabel="ログインを続ける" />}
 
       {step === 'credentials' && !error && searchParams.get('reason') === 'expired' && (
-        <div role="status" data-testid="session-expired" className="mb-4 rounded-lg bg-mark-soft border border-mark-line p-3 text-sm text-mark">
+        <div role="status" data-testid="session-expired" className="mb-4 rounded-lg bg-soft p-3 text-sm text-ink-2">
           ログインの有効期限が切れたため、ログアウトしました。もう一度ログインしてください（ログインすると、元の画面に戻ります。入力の途中だった内容は、保存されていないことがあります）。
         </div>
       )}
       {step === 'credentials' && !error && searchParams.get('reason') === 'idle' && (
-        <div role="status" className="mb-4 rounded-lg bg-mark-soft border border-mark-line p-3 text-sm text-mark">
+        <div role="status" className="mb-4 rounded-lg bg-soft p-3 text-sm text-ink-2">
           しばらく操作がなかったため、自動的にログアウトしました。もう一度ログインしてください。
         </div>
       )}
 
       {step === 'credentials' && error && (
-        <div role="alert" className="mb-4 rounded-lg bg-alert-soft border border-alert-line p-3 text-sm text-alert">
+        <div role="alert" className="mb-4 rounded-lg bg-alert-soft p-3 text-sm text-alert">
           {error}
         </div>
       )}
@@ -267,7 +268,7 @@ export default function LoginForm() {
         )}
         <button
           type="submit"
-          className="btn btn-primary w-full justify-center py-2.5"
+          className="btn btn-primary min-h-11 w-full"
           disabled={loading || passkeyLoading}
         >
           {loading ? 'ログイン中…' : 'ログイン'}
@@ -285,20 +286,18 @@ export default function LoginForm() {
             type="button"
             onClick={loginWithPasskey}
             disabled={loading || passkeyLoading}
-            className="btn btn-secondary w-full justify-center py-2.5 gap-2"
+            className="btn btn-secondary min-h-11 w-full"
           >
-            <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
-            </svg>
+            <Icon name="key" className="h-4 w-4 shrink-0" />
             {passkeyLoading ? '認証中…' : 'パスキーでログイン'}
           </button>
-          <p className="mt-2 text-xs text-center text-ink-3">
+          <p className="mt-2 text-center text-xs text-ink-3">
             Touch ID・Face ID・セキュリティキーでログインできます
           </p>
         </>
       )}
 
-      <p className="mt-5 text-xs text-center text-ink-3">
+      <p className="mt-8 border-t border-line pt-4 text-xs text-ink-3">
         社内専用システムです。権限のある方のみ利用できます。
       </p>
     </div>
