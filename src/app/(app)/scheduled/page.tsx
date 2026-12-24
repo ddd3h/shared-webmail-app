@@ -1,4 +1,7 @@
 'use client';
+import Empty from '@/components/ui/Empty';
+import Notice from '@/components/ui/Notice';
+import PageHeader from '@/components/ui/PageHeader';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 
@@ -22,11 +25,6 @@ const MODE_LABEL: Record<string, string> = {
   compose: '新規',
   reply: '返信',
   forward: '転送',
-};
-const MODE_STYLE: Record<string, string> = {
-  compose: 'bg-mark-soft text-mark',
-  reply: 'bg-ok-soft text-ok',
-  forward: 'bg-soft text-ink-2',
 };
 
 export default function ScheduledSendsPage() {
@@ -81,29 +79,16 @@ export default function ScheduledSendsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-bold text-ink">予約送信</h1>
-          <p className="mt-0.5 hidden text-xs text-ink-3 md:block">指定した日時に自動送信されるメールの一覧です</p>
-        </div>
-        {!loading && !loadError && items.length > 0 && <span className="shrink-0 rounded-full bg-mark-soft px-3 py-1 text-xs font-medium text-mark">予約中 {items.length}件</span>}
-      </div>
+      <PageHeader title="予約送信" hint="指定した日時に、自動で送られるメールです" actions={!loading && !loadError && items.length > 0 ? <span className="text-[0.8125rem] text-ink-2">予約中 {items.length}件</span> : undefined} />
 
       {msg && (
-        <div role={msg.type === 'error' ? 'alert' : 'status'} aria-live="polite" className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-sm ${msg.type === 'success' ? 'bg-ok-soft text-ok' : 'bg-alert-soft text-alert'}`}>
-          <span className="min-w-0 flex-1">{msg.text}</span>
-          {msg.href && (
-            <button onClick={() => router.push(msg.href!)} className="inline-flex shrink-0 items-center px-1 font-medium underline hover:no-underline max-md:min-h-10">
-              {msg.linkLabel}
-            </button>
-          )}
-        </div>
+        <Notice type={msg.type} action={msg.href && <button onClick={() => router.push(msg.href!)} className="inline-flex shrink-0 items-center px-1 font-semibold underline underline-offset-2 max-md:min-h-10">{msg.linkLabel}</button>}>{msg.text}</Notice>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-line bg-panel shadow-xs">
+      <div className="border-t border-line">
         {loading ? (
           <div className="py-16 text-center" aria-busy="true" aria-label="予約送信を読み込み中">
-            <div className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-mark border-t-transparent" />
+            <div className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-ink-3 border-t-transparent" />
           </div>
         ) : loadError ? (
           <div className="px-4 py-12 text-center" role="alert">
@@ -111,35 +96,25 @@ export default function ScheduledSendsPage() {
             <button type="button" onClick={() => void load()} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10 max-md:h-10">再読み込み</button>
           </div>
         ) : items.length === 0 ? (
-          <div className="px-4 py-16 text-center">
-            <svg className="mx-auto mb-3 h-12 w-12 text-edge" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <p className="text-sm text-ink-3">予約中のメールはありません</p>
-            <p className="mt-1.5 text-xs text-ink-3">メール作成画面で日時を指定して「予約送信」すると、ここに表示されます。</p>
-          </div>
+          <Empty icon="clock" title="予約中のメールはありません" hint="メール作成画面で日時を指定して「予約送信」すると、ここに表示されます。" />
         ) : (
-          <div className="divide-y divide-line">
+          <div className="divide-y divide-line border-b border-line max-sm:-mx-4">
             {items.map(item => (
-              <div key={item.id} className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 transition-colors hover:bg-side">
-                <span className={`badge order-1 shrink-0 ${MODE_STYLE[item.mode] ?? 'bg-mark-soft text-mark'}`}>{MODE_LABEL[item.mode] || item.mode}</span>
-                <div className="order-2 min-w-0 flex-1">
-                  <p className="line-clamp-2 text-sm font-medium text-ink sm:truncate" title={item.subject || undefined}>{item.subject || '(件名なし)'}</p>
-                  <p className="mt-0.5 break-all text-xs text-ink-3 sm:truncate" title={`宛先: ${item.to}${item.mailbox ? ` ・ 差出人: ${item.mailbox.display_name}` : ''}`}>
+              <div key={item.id} className="row flex flex-wrap items-center gap-x-4 gap-y-2">
+                {/* when it goes out comes first: that is what this list is about */}
+                <div className="flex w-full items-center gap-2 text-[0.8125rem] sm:w-44 sm:flex-col sm:items-start sm:gap-0">
+                  <span className="font-semibold tabular-nums text-ink">{formatDateTime(item.scheduled_at)}</span>
+                  <span className="text-xs text-ink-3">{MODE_LABEL[item.mode] || item.mode}</span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="line-clamp-2 text-sm font-semibold text-ink sm:line-clamp-1" title={item.subject || undefined}>{item.subject || '(件名なし)'}</p>
+                  <p className="mt-0.5 break-all text-[0.8125rem] text-ink-3 sm:truncate" title={`宛先: ${item.to}${item.mailbox ? ` ・ 差出人: ${item.mailbox.display_name}` : ''}`}>
                     宛先: {item.to}{item.mailbox ? ` ・ 差出人: ${item.mailbox.display_name}` : ''}
                   </p>
                 </div>
-                <div className="order-4 flex w-full items-center justify-between gap-3 border-t border-line pt-2 sm:order-3 sm:w-auto sm:flex-col sm:items-end sm:gap-0 sm:border-0 sm:pt-0">
-                  <p className="text-xs font-medium text-ink-2 tabular-nums">{formatDateTime(item.scheduled_at)}</p>
-                  <button
-                    type="button"
-                    onClick={() => cancel(item.id)}
-                    disabled={canceling === item.id}
-                    className="inline-flex min-h-10 items-center justify-center rounded-lg border border-alert-line bg-panel px-3 text-xs font-medium text-alert hover:bg-alert-soft disabled:opacity-50 sm:mt-1 sm:min-h-0 sm:border-0 sm:bg-transparent sm:px-0 sm:py-0 sm:hover:bg-transparent sm:hover:text-alert sm:hover:underline"
-                  >
-                    {canceling === item.id ? 'キャンセル中…' : 'キャンセル'}
-                  </button>
-                </div>
+                <button type="button" onClick={() => cancel(item.id)} disabled={canceling === item.id} className="btn-secondary btn-sm shrink-0">
+                  {canceling === item.id ? 'キャンセル中…' : 'キャンセル'}
+                </button>
               </div>
             ))}
           </div>

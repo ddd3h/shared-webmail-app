@@ -579,7 +579,7 @@ test.describe('カレンダー（日付の扱い）', () => {
     const page = await ctx.newPage();
     await openCalendar(page);
     const day = String(Number(today().slice(8)));
-    await expect(page.locator('main .grid-cols-7 button div.rounded-full', { hasText: new RegExp(`^${day}$`) })).toBeVisible();
+    await expect(page.locator('main .grid-cols-7 button[aria-current="date"]', { hasText: new RegExp(`^${day}`) })).toBeVisible();
     await ctx.close();
   });
 });

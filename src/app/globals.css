@@ -134,6 +134,14 @@
   @apply bg-panel rounded-xl border border-line;
 }
 
+/* A list: rows divided by lines, without a box around them. On phones the rows reach the edges of the screen. */
+@utility rows {
+  @apply divide-y divide-line border-y border-line max-sm:-mx-4;
+}
+@utility row {
+  @apply px-4 py-3 transition-colors hover:bg-side sm:px-2;
+}
+
 @utility input {
   @apply block w-full rounded-lg border border-edge bg-panel px-3 py-2 text-sm text-ink placeholder-ink-3 focus:outline-hidden focus:ring-3 focus:ring-mark-soft focus:border-mark transition-colors;
 }

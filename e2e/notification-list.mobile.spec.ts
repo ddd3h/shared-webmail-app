@@ -13,7 +13,7 @@ test.describe('スマホ: 通知', () => {
     await give('一つ目'); await give('二つ目'); await give('読んだ', { read: true });
     await page.goto('/threads');
     const menuBtn = page.getByRole('button', { name: 'メニュー' });
-    await expect(menuBtn.locator('span.bg-red-600')).toBeVisible();
+    await expect(menuBtn.locator('span.bg-alert')).toBeVisible();
     await menuBtn.click();
     const link = page.getByRole('link', { name: /^通知/ });
     await expect(link.getByTestId('notification-badge')).toHaveText('2');
@@ -30,6 +30,6 @@ test.describe('スマホ: 通知', () => {
     await give('一つ目');
     await page.goto('/notifications');
     await page.getByRole('button', { name: 'すべて既読にする' }).click();
-    await expect(page.getByRole('button', { name: 'メニュー' }).locator('span.bg-red-600')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'メニュー' }).locator('span.bg-alert')).toBeHidden();
   });
 });

@@ -1,11 +1,15 @@
 'use client';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
+import Icon from '@/components/ui/Icon';
 import { MINUTES_PER_DAY, layoutDay, weekdayLabel, ymd, type Span } from '@/lib/calendar-view';
 
 // The week and day views: one column per day, hours down the side, all-day items in a row above.
 
 export type GridEvent = Span & { allDay: boolean; title: string; sub: string; color: string; open: () => void };
 export type GridTodo = { id: string; title: string; done: boolean; overdue: boolean; open: () => void };
+
+// An event in the color of the person it belongs to: a pale fill, a strong edge, and text dark enough to read on it.
+export const eventTint = (color: string): CSSProperties => ({ background: `color-mix(in srgb, ${color} 13%, white)`, borderColor: color, color: `color-mix(in srgb, ${color} 62%, black)` });
 
 const HOUR_PX = 48;
 const PX_PER_MIN = HOUR_PX / 60;
@@ -37,18 +41,18 @@ export default function TimeGrid({ days, events, todosOn, today, canEdit, onCrea
   const isEmpty = days.every(d => allDay(d).length === 0 && todosOn(d).length === 0 && layoutDay(timed, d).length === 0);
 
   return (
-    <div className="relative">
-    <div ref={scroller} data-testid="time-grid" className="rounded-xl border border-line bg-panel overflow-x-auto">
-      <div className={days.length > 1 ? 'min-w-[44rem]' : ''}>
-        <div className="grid border-b border-line bg-side text-center text-xs text-ink-3" style={cols}>
-          <div className="sticky left-0 z-20 bg-side" />
+    <div className="relative border-t border-line md:flex md:min-h-0 md:flex-1 md:flex-col md:border-t-0">
+    <div ref={scroller} data-testid="time-grid" className="overflow-x-auto md:flex md:min-h-0 md:flex-1 md:flex-col">
+      <div className={`md:flex md:min-h-0 md:flex-1 md:flex-col ${days.length > 1 ? 'min-w-[44rem]' : ''}`}>
+        <div className="grid border-b border-line text-center text-xs text-ink-3" style={cols}>
+          <div className="sticky left-0 z-20 bg-panel" />
           {days.map(d => {
             const isToday = ymd(d) === today;
             return (
               <button key={ymd(d)} onClick={() => onPickDay(d)} aria-label={`${d.getMonth() + 1}月${d.getDate()}日（${weekdayLabel(d)}）を開く`} aria-current={isToday ? 'date' : undefined}
                 className={`py-1.5 hover:bg-soft ${d.getDay() === 0 ? 'text-alert' : d.getDay() === 6 ? 'text-mark' : ''} ${FOCUS_IN}`}>
                 <span className="block">{weekdayLabel(d)}</span>
-                <span className={`mx-auto mt-0.5 flex h-6 w-6 items-center justify-center rounded-full text-sm ${isToday ? 'bg-primary font-semibold text-white' : 'text-ink'}`}>{d.getDate()}</span>
+                <span className={`mx-auto mt-0.5 grid h-6 w-fit min-w-6 place-items-center rounded-md px-1 text-[0.9375rem] font-bold ${isToday ? 'bg-primary text-white' : 'text-ink'}`}>{d.getDate()}</span>
               </button>
             );
           })}
@@ -60,14 +64,15 @@ export default function TimeGrid({ days, events, todosOn, today, canEdit, onCrea
             <div key={ymd(d)} className="min-h-7 space-y-0.5 border-l border-line p-0.5">
               {allDay(d).map(e => (
                 <button key={e.id} onClick={e.open} data-testid="grid-allday" title={e.title}
-                  className={`flex min-h-10 w-full items-center rounded-sm px-1.5 text-left text-xs leading-4 text-white md:min-h-0 md:px-1 md:text-[11px] ${FOCUS_IN}`} style={{ background: e.color }}>
+                  className={`flex min-h-10 w-full items-center rounded-sm border-l-2 px-1.5 text-left text-xs leading-5 md:min-h-0 ${FOCUS_IN}`} style={eventTint(e.color)}>
                   <span className="truncate">{e.title}</span>
                 </button>
               ))}
               {todosOn(d).map(t => (
                 <button key={t.id} onClick={t.open} data-testid="todo-chip" title={t.title}
-                  className={`flex min-h-10 w-full items-center rounded-sm border border-dashed px-1.5 text-left text-xs leading-4 md:min-h-0 md:px-1 md:text-[11px] ${FOCUS_IN} ${t.done ? 'border-edge text-ink-3 line-through' : t.overdue ? 'border-alert bg-alert-soft text-alert' : 'border-wait bg-wait-soft text-wait'}`}>
-                  <span className="truncate">{t.done ? '☑' : '☐'} {t.title}</span>
+                  className={`flex min-h-10 w-full items-center gap-1 rounded-sm px-1 text-left text-xs leading-5 hover:bg-soft md:min-h-0 ${FOCUS_IN} ${t.done ? 'text-ink-3 line-through' : t.overdue ? 'font-medium text-alert' : 'text-ink-2'}`}>
+                  <Icon name={t.done ? 'tick' : 'todo'} className="h-3 w-3 shrink-0" strokeWidth={2} />
+                  <span className="truncate">{t.title}</span>
                 </button>
               ))}
             </div>
@@ -75,7 +80,7 @@ export default function TimeGrid({ days, events, todosOn, today, canEdit, onCrea
         </div>
 
         {/* overflow-x-clip keeps this div out of the horizontal scroll chain, so the sticky hour labels stay put on phones */}
-        <div ref={body} className="max-h-[36rem] overflow-y-auto overflow-x-clip">
+        <div ref={body} className="max-h-[36rem] overflow-y-auto overflow-x-clip md:max-h-none md:min-h-80 md:flex-1">
           <div className="relative grid" style={{ ...cols, height: HOUR_PX * 24 }}>
             <div className="sticky left-0 z-20 bg-panel">
               {Array.from({ length: 23 }, (_, i) => i + 1).map(h => (
@@ -87,7 +92,7 @@ export default function TimeGrid({ days, events, todosOn, today, canEdit, onCrea
               const isToday = ymd(d) === today;
               return (
                 <div key={ymd(d)} data-testid="day-column" data-date={ymd(d)} className={`relative border-l border-line ${canEdit ? 'cursor-cell' : ''}`}
-                  style={{ backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${HOUR_PX - 1}px, #e5e7eb ${HOUR_PX - 1}px, #e5e7eb ${HOUR_PX}px)` }}
+                  style={{ backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${HOUR_PX - 1}px, var(--color-line) ${HOUR_PX - 1}px, var(--color-line) ${HOUR_PX}px)` }}
                   onClick={e => {
                     if (!canEdit || e.target !== e.currentTarget) return; // only the empty part of the column, not an event
                     const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
@@ -97,14 +102,14 @@ export default function TimeGrid({ days, events, todosOn, today, canEdit, onCrea
                     const e = p.item;
                     return (
                       <button key={`${e.id}-${p.column}`} onClick={e.open} data-testid="grid-event" title={`${hm(p.top)}–${hm(p.top + p.height)} ${e.title}`}
-                        className="absolute overflow-hidden rounded-sm border border-white px-1 text-left text-xs leading-4 text-white focus-visible:z-30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-2"
-                        style={{ top: p.top * PX_PER_MIN, height: Math.max(14, p.height * PX_PER_MIN - 2), left: `${(p.column / p.columns) * 100}%`, width: `${100 / p.columns}%`, background: e.color }}>
-                        <span className="block truncate font-medium">{e.title}</span>
+                        className="absolute flex flex-col items-stretch justify-start overflow-hidden rounded-md border-l-3 px-1.5 text-left text-xs leading-4 outline-1 outline-panel focus-visible:z-30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-2"
+                        style={{ top: p.top * PX_PER_MIN, height: Math.max(14, p.height * PX_PER_MIN - 2), left: `${(p.column / p.columns) * 100}%`, width: `${100 / p.columns}%`, ...eventTint(e.color) }}>
+                        <span className="block truncate font-semibold">{e.title}</span>
                         {p.height >= 40 && <span className="block truncate">{hm(p.top)}–{hm(p.top + p.height)}{e.sub ? ` ・ ${e.sub}` : ''}</span>}
                       </button>
                     );
                   })}
-                  {isToday && <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t-2 border-alert" style={{ top: nowMin * PX_PER_MIN }} />}
+                  {isToday && <div aria-hidden className="pointer-events-none absolute inset-x-0 z-10 border-t border-alert before:absolute before:-top-1 before:left-0 before:h-2 before:w-2 before:rounded-full before:bg-alert" style={{ top: nowMin * PX_PER_MIN }} />}
                 </div>
               );
             })}
@@ -115,7 +120,7 @@ export default function TimeGrid({ days, events, todosOn, today, canEdit, onCrea
     {/* Overlay in the visible card width: the inner week grid can be wider than a phone screen and scroll sideways. */}
     {emptyHint && isEmpty && (
       <div className="pointer-events-none absolute inset-x-0 top-[107px] z-20 flex justify-center px-3">
-        <p className="rounded-full border border-line bg-white/95 px-3 py-1.5 text-xs text-ink-2 shadow-xs">{emptyHint}</p>
+        <p className="rounded-lg bg-soft px-3 py-1.5 text-xs text-ink-2">{emptyHint}</p>
       </div>
     )}
     </div>

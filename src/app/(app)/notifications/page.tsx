@@ -1,4 +1,7 @@
 'use client';
+import Empty from '@/components/ui/Empty';
+import Notice from '@/components/ui/Notice';
+import PageHeader from '@/components/ui/PageHeader';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -8,14 +11,14 @@ import { ago } from '@/lib/time-ago';
 type Item = { id: string; type: string; title: string; body: string; url: string; created_at: string; read: boolean };
 type Page = { items: Item[]; unread: number; next: string | null };
 
-// The kind of news, for the small mark on the left
-function kindOf(type: string): { label: string; tone: string } {
-  if (type === 'new_message' || type === 'thread_updated') return { label: 'メール', tone: 'bg-mark-soft text-mark' };
-  if (type.startsWith('security_')) return { label: 'セキュリティ', tone: 'bg-alert-soft text-alert' };
-  if (type.startsWith('todo')) return { label: 'ToDo', tone: 'bg-ok-soft text-ok' };
-  if (/^(expense|trip|payment|payslip|work|attendance|bank)/.test(type)) return { label: '申請・給与', tone: 'bg-wait-soft text-wait' };
-  if (type.startsWith('evaluation')) return { label: '人事評価', tone: 'bg-soft text-ink-2' };
-  return { label: 'お知らせ', tone: 'bg-soft text-ink-2' };
+// The kind of news, written above its title
+function kindOf(type: string): string {
+  if (type === 'new_message' || type === 'thread_updated') return 'メール';
+  if (type.startsWith('security_')) return 'セキュリティ';
+  if (type.startsWith('todo')) return 'ToDo';
+  if (/^(expense|trip|payment|payslip|work|attendance|bank)/.test(type)) return '申請・給与';
+  if (type.startsWith('evaluation')) return '人事評価';
+  return 'お知らせ';
 }
 
 export default function NotificationsPage() {
@@ -81,53 +84,41 @@ export default function NotificationsPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="min-w-0 flex-1 text-xl font-bold text-ink">通知</h1>
-        <button onClick={readAll} disabled={unread === 0} className="btn btn-secondary btn-sm shrink-0 disabled:opacity-40 max-md:min-h-10">すべて既読にする</button>
-        <Link href="/profile#notifications" className="btn btn-secondary btn-sm shrink-0 max-md:min-h-10" aria-label="通知の設定">設定</Link>
-      </div>
+    <div className="max-w-3xl space-y-4">
+      <PageHeader title="通知" actions={<>
+        <button onClick={readAll} disabled={unread === 0} className="btn-secondary btn-sm shrink-0 disabled:opacity-40 max-md:min-h-10">すべて既読にする</button>
+        <Link href="/profile#notifications" className="btn-secondary btn-sm shrink-0 max-md:min-h-10" aria-label="通知の設定">設定</Link>
+      </>} />
 
-      <div className="flex gap-1 rounded-xl bg-soft p-1" role="tablist" aria-label="表示">
+      <div className="-mx-4 flex gap-5 border-b border-line px-4 sm:mx-0 sm:px-0" role="tablist" aria-label="表示">
         {[{ v: false, label: 'すべて' }, { v: true, label: `未読${unread > 0 ? `（${unread}）` : ''}` }].map(t => (
           <button key={String(t.v)} role="tab" aria-selected={onlyUnread === t.v} onClick={() => setOnlyUnread(t.v)}
-            className={`min-h-10 flex-1 rounded-lg py-2 text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark ${onlyUnread === t.v ? 'bg-panel text-ink shadow-xs' : 'text-ink-2 hover:text-ink'}`}>{t.label}</button>
+            className={`-mb-px min-h-10 border-b-2 px-0.5 text-sm transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark ${onlyUnread === t.v ? 'border-ink font-semibold text-ink' : 'border-transparent text-ink-2 hover:text-ink'}`}>{t.label}</button>
         ))}
       </div>
 
-      {error && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-sm text-alert" role="alert">
-          <span>通知を読み込めませんでした。</span>
-          <button type="button" onClick={reload} className="btn btn-secondary btn-sm max-md:min-h-10">再読み込み</button>
-        </div>
-      )}
+      {error && <Notice type="error" action={<button type="button" onClick={reload} className="btn-secondary btn-sm max-md:min-h-10">再読み込み</button>}>通知を読み込めませんでした。</Notice>}
 
       {items === null && !error ? (
         <p role="status" className="py-10 text-center text-sm text-ink-3">読み込み中…</p>
       ) : items && items.length === 0 ? (
-        <div className="card flex flex-col items-center gap-2 py-16 text-center">
-          <svg aria-hidden className="h-8 w-8 text-edge" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-          </svg>
-          <p className="text-sm text-ink-3">{onlyUnread ? '未読の通知はありません' : '通知はまだありません'}</p>
-        </div>
+        <Empty icon="bell" title={onlyUnread ? '未読の通知はありません' : '通知はまだありません'} />
       ) : items ? (
-        <ul className="card divide-y divide-line overflow-hidden p-0" aria-label="通知の一覧">
+        <ul className="-mx-4 -mt-4 divide-y divide-line border-b border-line sm:mx-0" aria-label="通知の一覧">
           {items.map(it => {
-            const kind = kindOf(it.type);
             return (
               <li key={it.id}>
-                <button onClick={() => open(it)} data-unread={!it.read} className={`flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark ${it.read ? 'bg-panel hover:bg-side' : 'bg-mark-soft hover:bg-side'}`}>
+                <button onClick={() => open(it)} data-unread={!it.read} className={`flex w-full items-start gap-3 px-4 py-3 text-left sm:px-2 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark hover:bg-side`}>
                   <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${it.read ? 'bg-transparent' : 'bg-mark'}`} aria-label={it.read ? undefined : '未読'} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
-                      <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${kind.tone}`}>{kind.label}</span>
+                      <span className={`shrink-0 text-xs ${it.read ? 'text-ink-3' : 'font-semibold text-ink-2'}`}>{kindOf(it.type)}</span>
                       <span className="ml-auto shrink-0 text-xs text-ink-3">{ago(it.created_at)}</span>
                     </span>
-                    <span className={`mt-1 block text-sm leading-5 ${it.read ? 'text-ink-2' : 'font-semibold text-ink'}`}>{it.title}</span>
+                    <span className={`mt-0.5 block text-sm leading-5 ${it.read ? 'text-ink-2' : 'font-semibold text-ink'}`}>{it.title}</span>
                     {it.body && (
                       <span className="mt-0.5 block">
-                        <span className="line-clamp-2 whitespace-pre-line text-xs leading-relaxed text-ink-2">{it.body}</span>
+                        <span className="line-clamp-2 whitespace-pre-line text-[0.8125rem] leading-relaxed text-ink-3">{it.body}</span>
                       </span>
                     )}
                   </span>
