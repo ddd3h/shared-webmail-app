@@ -687,7 +687,7 @@ function ThreadDetailPageInner({ params }: Props) {
           ) : (
             <span title="返信権限がありません" className="inline-flex min-h-10 shrink-0 items-center rounded-lg bg-soft px-3 text-xs text-ink-3 md:min-h-8.5">返信不可</span>
           )}
-          <Menu align="right" label="その他の操作" title="その他の操作" className="-mr-2 grid h-10 w-10 place-items-center rounded-lg text-ink-2 hover:bg-soft hover:text-ink md:h-8.5 md:w-8.5" button={<Icon name="dots" strokeWidth={2.6} />}>
+          <Menu align="right" label="その他の操作" title="その他の操作" className="-mr-2 split:mr-0 grid h-10 w-10 place-items-center rounded-lg text-ink-2 hover:bg-soft hover:text-ink md:h-8.5 md:w-8.5" button={<Icon name="dots" strokeWidth={2.6} />}>
             <div className="md:hidden"><MenuItem icon="forward" onClick={openForward}>転送</MenuItem></div>
             <MenuItem icon="mail" onClick={markUnread} title="未読にする">未読に戻す</MenuItem>
             <MenuItem icon="move" onClick={openMoveModal}>別のメールボックスへ移動</MenuItem>
@@ -698,6 +698,11 @@ function ThreadDetailPageInner({ params }: Props) {
               : <MenuItem icon="ban" onClick={markSpam}>迷惑メールにする</MenuItem>}
             <MenuItem icon="trash" tone="danger" onClick={deleteThread}>削除</MenuItem>
           </Menu>
+          {/* beside the list (wide screens): close the mail, and the list has the whole window again. Narrow screens have the arrow on the left. */}
+          <Link href={backUrl} aria-label="メールを閉じる" title="メールを閉じて、一覧を広げる"
+            className="-mr-2 hidden h-8.5 w-8.5 shrink-0 place-items-center rounded-lg text-ink-2 hover:bg-soft hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark split:grid">
+            <Icon name="close" strokeWidth={1.9} />
+          </Link>
         </div>
 
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
