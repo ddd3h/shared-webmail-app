@@ -20,7 +20,7 @@ const THREAD_SELECT = {
   importance: true,
   importance_reason: true,
   mailbox: { select: { id: true, display_name: true, type: true } },
-  assigned_user: { select: { name: true } },
+  assigned_user: { select: { id: true, name: true, mattermost_user_id: true } },
   last_replied_by: { select: { name: true } },
   mattermost: { select: { id: true } },
   messages: {
@@ -120,7 +120,8 @@ export async function GET(req: NextRequest) {
       mailbox: t.mailbox.display_name,
       mailbox_type: t.mailbox.type,
       mailbox_id: t.mailbox.id,
-      assigned: t.assigned_user?.name || null,
+      assigned: t.assigned_user?.name || null, // for pages that were opened before assigned_user was added here
+      assigned_user: t.assigned_user ? { id: t.assigned_user.id, name: t.assigned_user.name, has_picture: !!t.assigned_user.mattermost_user_id } : null,
       last_replied_by: t.last_replied_by?.name || null,
       has_mattermost: !!t.mattermost,
       from_email: t.messages[0]?.from_email || null,

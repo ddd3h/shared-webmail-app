@@ -12,7 +12,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     include: {
       mailbox: true,
       messages: { orderBy: { sent_at: 'asc' }, include: { attachments: true } },
-      assigned_user: { select: { name: true, id: true } },
+      assigned_user: { select: { name: true, id: true, mattermost_user_id: true } },
       last_replied_by: { select: { name: true, id: true } },
       mattermost: true
     }
@@ -55,7 +55,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     importance_manual: t.importance_manual,
     permissions,
     mailbox: { id: t.mailbox_id, name: t.mailbox.display_name, type: t.mailbox.type, email_address: t.mailbox.email_address, mattermost_channel_id: t.mailbox.mattermost_channel_id },
-    assigned_user: t.assigned_user ? { id: t.assigned_user.id, name: t.assigned_user.name } : null,
+    assigned_user: t.assigned_user ? { id: t.assigned_user.id, name: t.assigned_user.name, has_picture: !!t.assigned_user.mattermost_user_id } : null,
     last_replied_by: t.last_replied_by ? { id: t.last_replied_by.id, name: t.last_replied_by.name } : null,
     mattermost: t.mattermost?.permalink || null,
     messages: t.messages.map(m => ({

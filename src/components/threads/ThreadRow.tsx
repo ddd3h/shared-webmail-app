@@ -3,10 +3,13 @@
 // date-ordered list and by the panels of 重要度モード (ImportancePanels.tsx).
 import type { ReactNode, MouseEvent } from 'react';
 import SenderAvatar from '@/components/SenderAvatar';
+import UserAvatar from '@/components/UserAvatar';
 import Icon from '@/components/ui/Icon';
 import StatusMark, { type Progress } from '@/components/ui/StatusMark';
 
 export type ThreadReader = { id: string; name: string; mattermost_user_id: string | null };
+
+export type ThreadAssignee = { id: string; name: string; has_picture: boolean };
 
 export type Thread = {
   id: string;
@@ -17,7 +20,7 @@ export type Thread = {
   mailbox: string;
   mailbox_type: string;
   mailbox_id: string;
-  assigned: string | null;
+  assigned_user: ThreadAssignee | null;
   last_replied_by: string | null;
   from_email: string | null;
   from_name: string | null;
@@ -89,11 +92,7 @@ function Readers({ readers }: { readers: ThreadReader[] }) {
   return (
     <span role="img" aria-label={names} title={names} className="flex shrink-0 -space-x-1">
       {shown.map(r => (
-        <span key={r.id} className="grid h-4.5 w-4.5 place-items-center overflow-hidden rounded-full border border-panel bg-soft text-[9px] font-semibold leading-none text-ink-3">
-          {r.mattermost_user_id ? (
-            <img src={`/api/users/${r.id}/avatar`} alt="" className="h-full w-full object-cover" onError={e => { e.currentTarget.style.display = 'none'; e.currentTarget.parentElement!.textContent = r.name[0]?.toUpperCase() || '?'; }} />
-          ) : r.name[0]?.toUpperCase() || '?'}
-        </span>
+        <UserAvatar key={r.id} userId={r.id} name={r.name} hasPicture={!!r.mattermost_user_id} className="h-4.5 w-4.5 border border-panel text-[9px]" />
       ))}
       {readers.length > shown.length && <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full border border-panel bg-soft px-0.5 text-[9px] font-semibold leading-none text-ink-3">+{readers.length - shown.length}</span>}
     </span>
@@ -101,11 +100,13 @@ function Readers({ readers }: { readers: ThreadReader[] }) {
 }
 
 // Who takes care of it (shared mail). Nobody yet: an empty, dashed circle.
-function Assignee({ name }: { name: string | null }) {
-  const label = name ? `担当: ${name}` : '未担当';
+function Assignee({ person }: { person: ThreadAssignee | null }) {
+  const label = person ? `担当: ${person.name}` : '未担当';
   return (
-    <span role="img" aria-label={label} title={label} className={`grid h-5 w-5 shrink-0 place-items-center rounded-full text-[10.5px] font-bold leading-none ${name ? 'bg-ink-2 text-white' : 'border-[1.5px] border-dashed border-edge'}`}>
-      {name?.[0]?.toUpperCase()}
+    <span role="img" aria-label={label} title={label} className="shrink-0">
+      {person
+        ? <UserAvatar userId={person.id} name={person.name} hasPicture={person.has_picture} tone="dark" className="h-5.5 w-5.5 text-[10.5px]" />
+        : <span className="block h-5.5 w-5.5 rounded-full border-[1.5px] border-dashed border-edge" />}
     </span>
   );
 }
@@ -184,7 +185,7 @@ export default function ThreadRow({ t, index, isSelected, isOpen, selectionMode,
               {t.has_draft && <span title="下書きあり" className="shrink-0 text-xs font-medium text-wait">下書き</span>}
             </span>
             {isTeam && <StatusMark progress={STATUS_PROGRESS[t.status] ?? 'off'} label={STATUS_LABELS[t.status] || t.status} />}
-            {isTeam && <Assignee name={t.assigned} />}
+            {isTeam && <Assignee person={t.assigned_user ?? null} />}
           </div>
         </div>
       </div>

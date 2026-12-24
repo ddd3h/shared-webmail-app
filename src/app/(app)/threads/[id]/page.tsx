@@ -3,11 +3,12 @@ import { use, useContext, useEffect, useState, useRef, useCallback, Suspense } f
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import Modal from '@/components/Modal';
+import UserAvatar from '@/components/UserAvatar';
 import Icon from '@/components/ui/Icon';
 import Menu, { MenuItem, MenuLabel, MenuLine } from '@/components/ui/Menu';
 import StatusMark, { PROGRESS_CHIP } from '@/components/ui/StatusMark';
 import { MAIL_CHANGED, MailListContext } from '@/components/threads/mail-list-context';
-import { STATUS_LABELS, STATUS_PROGRESS } from '@/components/threads/ThreadRow';
+import { STATUS_LABELS, STATUS_PROGRESS, type ThreadAssignee } from '@/components/threads/ThreadRow';
 import { useSplitView } from '@/hooks/useMediaQuery';
 import ComposeForm, { type SendPayload } from '@/components/ComposeForm';
 import { refreshMail } from '@/lib/unread-client';
@@ -39,14 +40,14 @@ type ThreadData = {
   importance_manual: boolean;
   permissions: { can_view: boolean; can_reply: boolean; can_assign: boolean };
   mailbox: { id: string; name: string; type: string; email_address?: string; mattermost_channel_id?: string | null };
-  assigned_user: { id: string; name: string } | null;
+  assigned_user: ThreadAssignee | null;
   last_replied_by: { id: string; name: string } | null;
   mattermost: string | null;
   messages: Message[];
   unread_count: number;
 };
 
-type User = { id: string; name: string; email: string };
+type User = { id: string; name: string; email: string; mattermost_user_id: string | null };
 
 // Shared mail only: 3 statuses
 const STATUS_OPTIONS = [
@@ -480,8 +481,12 @@ function ThreadDetailPageInner({ params }: Props) {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user_id: userId || null })
     });
-    if (res.ok) { flashMsg('success', '担当を変更しました'); list.current?.patch(id, { assigned: users.find(u => u.id === userId)?.name ?? null }); refreshMail(); await load(); }
-    else flashMsg('error', '担当変更に失敗しました');
+    if (!res.ok) { flashMsg('error', '担当変更に失敗しました'); return; }
+    flashMsg('success', '担当を変更しました');
+    const u = users.find(x => x.id === userId);
+    list.current?.patch(id, { assigned_user: u ? { id: u.id, name: u.name, has_picture: !!u.mattermost_user_id } : null });
+    refreshMail();
+    await load();
   }
 
   async function changeStatus(status: string) {
@@ -650,6 +655,9 @@ function ThreadDetailPageInner({ params }: Props) {
   const chip = 'inline-flex min-h-10 max-w-full items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs md:min-h-7';
   const plainChip = `${chip} border border-line text-ink-2`;
   const down = <Icon name="down" className="h-3 w-3 opacity-70" strokeWidth={2} />;
+  const assigneeIcon = data.assigned_user
+    ? <UserAvatar userId={data.assigned_user.id} name={data.assigned_user.name} hasPicture={data.assigned_user.has_picture} tone="dark" className="-ml-1 h-5 w-5 text-[10px]" />
+    : <Icon name="user" className="h-3.5 w-3.5" />;
 
   return (
     <div className="pb-6">
@@ -707,13 +715,13 @@ function ThreadDetailPageInner({ params }: Props) {
 
           {isTeam && (canAssign ? (
             <Menu title="担当者を変更" className={`${plainChip} hover:bg-soft hover:text-ink`}
-              button={<><Icon name="user" className="h-3.5 w-3.5" /><span className="max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '担当を決める'}</span>{down}</>}>
+              button={<>{assigneeIcon}<span className="max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '担当を決める'}</span>{down}</>}>
               <MenuLabel>担当者</MenuLabel>
               <MenuItem selected={!data.assigned_user} onClick={() => changeAssign('')}>未担当</MenuItem>
-              {users.map(u => <MenuItem key={u.id} selected={data.assigned_user?.id === u.id} onClick={() => changeAssign(u.id)}>{u.name}</MenuItem>)}
+              {users.map(u => <MenuItem key={u.id} selected={data.assigned_user?.id === u.id} onClick={() => changeAssign(u.id)}><UserAvatar userId={u.id} name={u.name} hasPicture={!!u.mattermost_user_id} className="h-5.5 w-5.5 text-[10.5px]" />{u.name}</MenuItem>)}
             </Menu>
           ) : (
-            <span title="担当変更権限がありません" className={`${plainChip} !text-ink-3`}><Icon name="user" className="h-3.5 w-3.5" /><span className="max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '未担当'}</span></span>
+            <span title="担当変更権限がありません" className={`${plainChip} !text-ink-3`}>{assigneeIcon}<span className="max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '未担当'}</span></span>
           ))}
 
           {/* 重要度 (重要度モード): which panel of the list the mail is in */}

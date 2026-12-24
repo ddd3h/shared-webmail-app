@@ -3,14 +3,25 @@ import { useState } from 'react';
 
 const initialOf = (name: string) => (name.trim() ? [...name.trim()][0].toUpperCase() : '?');
 
-// The signed-in person's picture (the one on the profile page: /api/user/avatar). The initial is drawn underneath, so there is no
-// empty circle while it loads and it stays when the person has no picture.
-export default function UserAvatar({ name, className = 'h-6 w-6 text-xs' }: { name: string; className?: string }) {
-  const [failed, setFailed] = useState(false);
+const TONE = { light: 'bg-soft text-ink-2', dark: 'bg-ink-2 text-white' };
+
+// A person's profile picture (from Mattermost: lib/avatar.ts). Without `userId` it is the signed-in person's own. The initial is
+// drawn underneath, so there is no empty circle while the picture loads, and it stays when the person has none.
+export default function UserAvatar({ name, userId, hasPicture = true, tone = 'light', className = 'h-6 w-6 text-xs' }: {
+  name: string;
+  userId?: string;
+  /** False when it is known that there is no picture: it is not asked for */
+  hasPicture?: boolean;
+  /** The circle behind the initial */
+  tone?: keyof typeof TONE;
+  className?: string;
+}) {
+  const src = userId ? `/api/users/${userId}/avatar` : '/api/user/avatar';
+  const [failed, setFailed] = useState<string | null>(null); // the address, not a yes/no: another person in the same place gets a new try
   return (
-    <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-soft font-semibold text-ink-2 ${className}`}>
+    <span className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold leading-none ${TONE[tone]} ${className}`}>
       {initialOf(name)}
-      {!failed && name && <img src="/api/user/avatar" alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(true)} />}
+      {hasPicture && name && failed !== src && <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" onError={() => setFailed(src)} />}
     </span>
   );
 }
