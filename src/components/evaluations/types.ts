@@ -1,8 +1,9 @@
+import type { Progress } from '@/components/ui/StatusMark';
 import type { Grade } from '@/lib/org';
 
 export type Stage = 'self' | 'manager' | 'review' | 'done';
 export const STAGE_LABEL: Record<Stage, string> = { self: '自己評価待ち', manager: '上長評価待ち', review: '確定待ち', done: '確定済み' };
-export const STAGE_STYLE: Record<Stage, string> = { self: 'bg-wait-soft text-wait', manager: 'bg-mark-soft text-mark', review: 'bg-soft text-ink-2', done: 'bg-ok-soft text-ok' };
+export const STAGE_PROGRESS: Record<Stage, Progress> = { self: 'none', manager: 'doing', review: 'doing', done: 'done' };
 export const CYCLE_LABEL = { draft: '準備中', open: '評価中', closed: '終了' } as const;
 
 export type Cycle = {

@@ -11,7 +11,7 @@ export default function ScorePicker({ label, value, onChange, readOnly }: { labe
       {POINTS.map(n => (
         <button
           key={n} type="button" aria-label={`${label} ${n}点`} aria-pressed={value === n} onClick={() => onChange?.(n)}
-          className={`h-10 w-10 rounded-lg border text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1 ${value === n ? 'border-mark bg-primary text-white' : 'border-edge bg-panel text-ink-2 hover:bg-side'}`}
+          className={`h-10 w-10 rounded-lg border text-sm font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1 ${value === n ? 'border-primary bg-primary text-white' : 'border-edge bg-panel text-ink-2 hover:bg-side'}`}
         >{n}</button>
       ))}
     </div>

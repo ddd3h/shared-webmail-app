@@ -1,16 +1,13 @@
 'use client';
+import StatusMark, { type Progress } from '@/components/ui/StatusMark';
 import { useCallback, useEffect, useState } from 'react';
-import { Notice, api, btn, btnPrimary } from '@/components/work/ui';
+import { Notice, api, btn, btnPrimary, textAction } from '@/components/work/ui';
 import CycleEditor, { blankCycle, draftFromCycle, type CycleDraft } from './CycleEditor';
 import EvaluationList from './EvaluationList';
 import { CYCLE_LABEL, type Cycle } from './types';
 
 const ERRORS: Record<string, string> = { no_criteria: '評価項目がありません', not_draft: '開始前の期間だけ変更できます', unfinalized: '確定していない評価があります' };
-const CYCLE_STYLE: Record<Cycle['status'], string> = {
-  draft: 'bg-wait-soft text-wait',
-  open: 'bg-mark-soft text-mark',
-  closed: 'bg-soft text-ink-2',
-};
+const CYCLE_PROGRESS: Record<Cycle['status'], Progress> = { draft: 'none', open: 'doing', closed: 'done' };
 
 // 人事の画面: 評価期間をつくる → 開始する → 進み具合を見て確定する → 終了する
 export default function HrPanel() {
@@ -51,16 +48,16 @@ export default function HrPanel() {
     return (
       <div className="space-y-3" aria-busy="true" aria-label="評価期間を読み込み中">
         <div className="h-4 w-72 max-w-full animate-pulse rounded bg-soft" />
-        <div className="h-20 animate-pulse rounded-xl border border-line bg-panel" />
-        <div className="h-20 animate-pulse rounded-xl border border-line bg-panel" />
+        <div className="h-20 animate-pulse rounded-lg bg-soft" />
+        <div className="h-20 animate-pulse rounded-lg bg-soft" />
       </div>
     );
   }
   if (loadError) {
     return (
-      <div className="rounded-xl border border-line bg-panel px-4 py-10 text-center" role="alert">
+      <div className="border-y border-line px-4 py-10 text-center" role="alert">
         <p className="text-sm text-alert">評価期間を読み込めませんでした。時間をおいてもう一度お試しください。</p>
-        <button type="button" onClick={() => void load()} className="btn btn-secondary btn-sm mt-3 max-md:min-h-10 max-md:h-10">再読み込み</button>
+        <button type="button" onClick={() => void load()} className="btn btn-secondary btn-sm mt-3 max-md:h-10">再読み込み</button>
       </div>
     );
   }
@@ -72,18 +69,18 @@ export default function HrPanel() {
           <p className="hidden text-xs text-ink-3 md:block">評価期間を作り、開始すると全員分の評価票ができます。複数の部署に所属する人には、部署ごとに1枚ずつできます。評価者は、その部署で一つ上の役職の人（評価の権限があるとき）から自動で決まります（個別に変更もできます）。</p>
           <p className="text-xs text-ink-3 md:hidden">評価期間を作り、開始すると全員分の評価票ができます。評価者は自動で決まります（個別に変更もできます）。</p>
         </div>
-        <button className={`${btnPrimary} shrink-0 max-md:min-h-10 max-md:w-full sm:w-auto`} onClick={() => setEditing(blankCycle())}>＋ 評価期間を作成</button>
+        <button className={`${btnPrimary} shrink-0 max-md:w-full sm:w-auto`} onClick={() => setEditing(blankCycle())}>＋ 評価期間を作成</button>
       </div>
       <Notice msg={msg} />
-      {cycles.length === 0 && <p className="rounded-xl border border-dashed border-line bg-panel px-4 py-8 text-center text-sm text-ink-3">評価期間がありません</p>}
-      <ul className="space-y-2">
+      {cycles.length === 0 && <p className="border-y border-line px-4 py-10 text-center text-sm text-ink-3">評価期間がありません</p>}
+      <ul className="rows">
         {cycles.map(c => (
-          <li key={c.id} className={`rounded-xl border bg-panel p-3 transition-colors ${selected === c.id ? 'border-mark-line ring-1 ring-mark-line' : 'border-line'}`}>
+          <li key={c.id} className={`row ${selected === c.id ? 'bg-side' : ''}`}>
             <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-base font-semibold text-ink md:text-sm">{c.name}</span>
-                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${CYCLE_STYLE[c.status]}`}>{CYCLE_LABEL[c.status]}</span>
+                  <StatusMark chip progress={CYCLE_PROGRESS[c.status]} label={CYCLE_LABEL[c.status]} />
                 </div>
                 <p className="text-xs text-ink-3">{c.period_start} 〜 {c.period_end} ・ 項目{c.criteria_count}</p>
                 {c.progress && c.status !== 'draft' && (
@@ -92,18 +89,18 @@ export default function HrPanel() {
               </div>
               <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
                 {c.status === 'draft' && <>
-                  <button className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-sm text-mark transition-colors hover:bg-side md:min-h-0 md:px-0 md:hover:bg-transparent md:hover:underline" onClick={() => edit(c)}>編集</button>
-                  <button className="inline-flex min-h-10 items-center rounded-lg px-2.5 text-sm text-alert transition-colors hover:bg-alert-soft md:min-h-0 md:px-0 md:hover:bg-transparent md:hover:underline" onClick={() => confirm('削除しますか？') && act(c, '', 'DELETE', undefined, '削除しました')}>削除</button>
-                  <button className={`${btnPrimary} max-md:min-h-10 max-sm:ml-auto`} onClick={() => confirm('開始すると全員分の評価票を作り、全員に通知します。開始しますか？') && act(c, 'open', 'POST', undefined, '評価期間を開始しました')}>開始する</button>
+                  <button className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => edit(c)}>編集</button>
+                  <button className={`${textAction} text-alert`} onClick={() => confirm('削除しますか？') && act(c, '', 'DELETE', undefined, '削除しました')}>削除</button>
+                  <button className={`${btnPrimary} max-sm:ml-auto`} onClick={() => confirm('開始すると全員分の評価票を作り、全員に通知します。開始しますか？') && act(c, 'open', 'POST', undefined, '評価期間を開始しました')}>開始する</button>
                 </>}
-                {c.status !== 'draft' && <button className={`${btn} max-md:min-h-10`} onClick={() => setSelected(selected === c.id ? null : c.id)}>{selected === c.id ? '閉じる' : '進み具合を見る'}</button>}
-                {c.status === 'open' && <button className={`${btn} max-md:min-h-10`} onClick={() => act(c, 'close', 'POST', {}, '評価期間を終了しました')}>終了する</button>}
+                {c.status !== 'draft' && <button className={btn} onClick={() => setSelected(selected === c.id ? null : c.id)}>{selected === c.id ? '閉じる' : '進み具合を見る'}</button>}
+                {c.status === 'open' && <button className={btn} onClick={() => act(c, 'close', 'POST', {}, '評価期間を終了しました')}>終了する</button>}
               </div>
             </div>
           </li>
         ))}
       </ul>
-      {current && <section aria-label={`${current.name}の評価一覧`} className="space-y-2"><h3 className="text-sm font-semibold text-ink-2">{current.name} の評価一覧</h3><EvaluationList scope="all" cycleId={current.id} refreshKey={refresh} onChanged={bump} /></section>}
+      {current && <section aria-label={`${current.name}の評価一覧`} className="space-y-2"><h3 className="pt-2 text-base font-bold text-ink">{current.name} の評価一覧</h3><EvaluationList scope="all" cycleId={current.id} refreshKey={refresh} onChanged={bump} /></section>}
       {editing && <CycleEditor initial={editing} onClose={() => setEditing(null)} onSaved={t => { setEditing(null); setMsg({ type: 'success', text: t }); bump(); }} />}
     </div>
   );

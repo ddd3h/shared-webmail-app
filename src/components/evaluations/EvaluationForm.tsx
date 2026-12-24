@@ -1,9 +1,10 @@
 'use client';
+import StatusMark from '@/components/ui/StatusMark';
 import { useCallback, useEffect, useState } from 'react';
 import { Modal, Notice, api, btn, btnPrimary, inp, modalFooter } from '@/components/work/ui';
 import { GRADE_LABEL, gradeFor, totalScore, type Grade } from '@/lib/org';
 import ScorePicker from './ScorePicker';
-import { STAGE_LABEL, STAGE_STYLE, type Detail } from './types';
+import { STAGE_LABEL, STAGE_PROGRESS, type Detail } from './types';
 import HrActions from './HrActions';
 
 type Draft = Record<string, { score: number | null; comment: string }>;
@@ -60,21 +61,21 @@ export default function EvaluationForm({ id, onClose, onChanged }: { id: string;
     <Modal title={`${d.user.name} さん ・ ${d.cycle.name}${d.unit ? ` ・ ${d.unit.name}` : ''}`} onClose={onClose}>
       <div className={`space-y-4 ${side ? '' : 'pb-4'}`}>
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-3">
-          <span className={`rounded-full px-2 py-0.5 font-medium ${STAGE_STYLE[d.stage]}`}>{STAGE_LABEL[d.stage]}</span>
+          <StatusMark chip progress={STAGE_PROGRESS[d.stage]} label={STAGE_LABEL[d.stage]} />
           <span>評価者: {d.evaluator?.name ?? '未設定'}</span>
           <span>{d.cycle.period_start} 〜 {d.cycle.period_end}</span>
         </div>
         {d.finalized_at && d.grade && (
-          <div className="rounded-xl bg-ok-soft px-4 py-3" role="status">
+          <div className="rounded-lg bg-ok-soft px-4 py-3" role="status">
             <div className="text-xs text-ok">評価結果</div>
             <div className="text-2xl font-bold text-ok">{d.grade}<span className="ml-2 text-sm font-medium">{GRADE_LABEL[d.grade as Grade]}</span></div>
             <div className="text-xs text-ok">総合点 {d.score} / 5{d.final_comment ? ` ・ ${d.final_comment}` : ''}</div>
           </div>
         )}
         <Notice msg={msg} />
-        <ul className="space-y-3">
+        <ul className="divide-y divide-line border-y border-line">
           {d.criteria.map(c => (
-            <li key={c.id} className="rounded-xl border border-line p-3 space-y-2">
+            <li key={c.id} className="space-y-2 py-4">
               <div><div className="text-sm font-semibold text-ink">{c.name}<span className="ml-2 text-xs font-normal text-ink-3">重み {c.weight}</span></div>{c.description && <div className="text-xs text-ink-3">{c.description}</div>}</div>
               {side ? (
                 <div className="space-y-1.5">
@@ -94,7 +95,7 @@ export default function EvaluationForm({ id, onClose, onChanged }: { id: string;
         </ul>
         {side ? (
           <div className="space-y-2">
-            <label className="text-xs text-ink-2" htmlFor="evaluation-overall-comment">{side === 'self' ? '全体のコメント（任意）' : '評価者としての総評（任意）'}</label>
+            <label className="label" htmlFor="evaluation-overall-comment">{side === 'self' ? '全体のコメント（任意）' : '評価者としての総評（任意）'}</label>
             <textarea id="evaluation-overall-comment" className={inp} rows={3} value={comment} onChange={e => setComment(e.target.value)} />
             {side === 'manager' && preview !== null && <p className="text-xs text-ink-3">総合点（見込み）{preview} / 5 → {gradeFor(preview)}</p>}
           </div>
@@ -108,8 +109,8 @@ export default function EvaluationForm({ id, onClose, onChanged }: { id: string;
       </div>
       {side && (
         <div className={modalFooter}>
-          <button className={`${btn} max-md:min-h-10`} onClick={() => save(false)}>下書き保存</button>
-          <button className={`${btnPrimary} max-md:min-h-10`} onClick={() => confirm('提出すると、あとから変更できません。提出しますか？') && save(true)}>提出する</button>
+          <button className={btn} onClick={() => save(false)}>下書き保存</button>
+          <button className={btnPrimary} onClick={() => confirm('提出すると、あとから変更できません。提出しますか？') && save(true)}>提出する</button>
         </div>
       )}
     </Modal>
