@@ -1,4 +1,5 @@
 'use client';
+import Icon from '@/components/ui/Icon';
 import { useState } from 'react';
 import { btn, btnPrimary, Notice } from '@/components/work/ui';
 import { RULE_LABEL, STAGE_LABEL } from './labels';
@@ -42,8 +43,8 @@ export default function PreviewPanel({ onSent }: { onSent: () => void }) {
     <div className="space-y-3">
       <p className="text-xs text-ink-3">ONにした流れについて、今日（日本時間）送ることになる通知を確かめます。ここで見るだけでは何も送りません。</p>
       <div className="flex flex-wrap gap-2">
-        <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => run(true)} disabled={busy}>{busy ? '確認中…' : '今日の内容を確認'}</button>
-        <button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={() => run(false)} disabled={busy || todo.length + newDrafts.length + newRecurring.length === 0}>
+        <button className={btn} onClick={() => run(true)} disabled={busy}>{busy ? '確認中…' : '今日の内容を確認'}</button>
+        <button className={btnPrimary} onClick={() => run(false)} disabled={busy || todo.length + newDrafts.length + newRecurring.length === 0}>
           確認した内容を今すぐ実行（通知{todo.length}件{newDrafts.length > 0 ? `・下書き${newDrafts.length}件` : ''}{newRecurring.length > 0 ? `・定期申請${newRecurring.length}件` : ''}）
         </button>
       </div>
@@ -52,18 +53,18 @@ export default function PreviewPanel({ onSent }: { onSent: () => void }) {
         <div className="space-y-2">
           <p className="text-sm text-ink-2">{result.today}: 送る予定 {result.planned}件（うち送信済み {result.items.filter(i => i.already_sent).length}件）</p>
           {(result.drafts?.length ?? 0) > 0 && (
-            <div className="rounded-xl border border-line bg-panel p-2.5 text-sm space-y-1">
+            <div className="rounded-lg bg-side p-3 text-sm space-y-1">
               <p className="text-xs font-semibold text-ink-2">固定報酬の下書き（{result.drafts.filter(d => d.status === 'new').length}件を作る）</p>
               {result.drafts.map(d => (
                 <div key={`${d.user_id}${d.month}`} className="text-xs text-ink-2">
                   <p>{d.user_name}・{d.month}分・{d.label} ¥{d.amount.toLocaleString('ja-JP')}{d.deductions !== undefined ? `（控除 ¥${d.deductions.toLocaleString('ja-JP')}）` : ''}　{d.status === 'new' ? '→ 作る' : d.status === 'exists' ? '（作成済み）' : d.status === 'skipped' ? '（作らない: 作ったあとに消された）' : '（作らない: その月の明細がすでにある）'}</p>
-                  {d.warnings?.map((w, i) => <p key={i} className="text-wait">⚠ {w}</p>)}
+                  {d.warnings?.map((w, i) => <p key={i} className="text-wait">{w}</p>)}
                 </div>
               ))}
             </div>
           )}
           {(result.recurring?.length ?? 0) > 0 && (
-            <div className="rounded-xl border border-line bg-panel p-2.5 text-sm space-y-1">
+            <div className="rounded-lg bg-side p-3 text-sm space-y-1">
               <p className="text-xs font-semibold text-ink-2">定期の振込申請（{newRecurring.length}件を作る）</p>
               {result.recurring.map(r => (
                 <div key={`${r.plan_id}${r.month}`} className="text-xs text-ink-2">
@@ -73,16 +74,16 @@ export default function PreviewPanel({ onSent }: { onSent: () => void }) {
             </div>
           )}
           {result.items.length === 0 && (result.drafts?.length ?? 0) === 0 && (result.recurring?.length ?? 0) === 0 && <p className="text-sm text-ink-3">今日送る通知・作るものはありません（ONの流れがない、または期限の日ではありません）</p>}
-          <ul className="space-y-1.5">
+          <ul className="rows">
             {result.items.map((i, n) => (
-              <li key={`${i.rule}${i.stage}${i.user_id}${n}`} className="rounded-xl border border-line bg-panel p-2.5 text-sm">
+              <li key={`${i.rule}${i.stage}${i.user_id}${n}`} className="row text-sm">
                 <button type="button" className="flex min-h-10 w-full flex-wrap items-center gap-2 rounded-lg text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-inset" onClick={() => setOpen(open === n ? null : n)} aria-expanded={open === n}>
-                  <span className="rounded-sm bg-mark-soft px-1.5 py-0.5 text-[11px] text-mark">{RULE_LABEL[i.rule] ?? i.rule}</span>
+                  <span className="rounded-sm bg-soft px-1.5 py-0.5 text-[11px] text-ink-2">{RULE_LABEL[i.rule] ?? i.rule}</span>
                   <span className="rounded-sm bg-soft px-1.5 py-0.5 text-[11px] text-ink-2">{STAGE_LABEL[i.stage] ?? i.stage}</span>
                   <span className="font-medium text-ink">{i.user_name}</span>
                   <span className="text-xs text-ink-3 flex-1 min-w-40 truncate">{i.title}</span>
                   {i.already_sent && <span className="rounded-sm bg-ok-soft px-1.5 py-0.5 text-[11px] text-ok">送信済み</span>}
-                  <span aria-hidden className="shrink-0 text-xs text-ink-3">{open === n ? '▲' : '▼'}</span>
+                  <Icon name={open === n ? 'up' : 'down'} className="h-4 w-4 text-ink-3" />
                 </button>
                 {open === n && <pre className="mt-2 whitespace-pre-wrap rounded-lg bg-side p-2 text-xs text-ink-2 font-sans">{i.text}</pre>}
               </li>

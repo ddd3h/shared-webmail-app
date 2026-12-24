@@ -14,13 +14,13 @@ type Config = {
 };
 
 const Row = ({ title, enabled, onToggle, children }: { title: string; enabled: boolean; onToggle: (v: boolean) => void; children: React.ReactNode }) => (
-  <div className="rounded-xl border border-line bg-panel p-3 space-y-2">
+  <div className="space-y-2 border-t border-line py-4">
     <label className="flex min-h-10 cursor-pointer items-center gap-2 text-sm font-semibold text-ink md:min-h-0">
       <input type="checkbox" className="h-5 w-5 shrink-0 accent-primary md:h-4 md:w-4" checked={enabled} onChange={e => onToggle(e.target.checked)} aria-label={`${title}を有効にする`} />
       <span className="min-w-0">{title}</span>
       <span className={`ml-1 shrink-0 rounded-sm px-1.5 py-0.5 text-[11px] font-normal ${enabled ? 'bg-ok-soft text-ok' : 'bg-soft text-ink-3'}`}>{enabled ? 'ON' : 'OFF'}</span>
     </label>
-    <div className="text-xs text-ink-2 space-y-1.5 md:pl-6">{children}</div>
+    <div className="space-y-1.5 text-[0.8125rem] leading-relaxed text-ink-2 md:pl-6">{children}</div>
   </div>
 );
 
@@ -51,7 +51,7 @@ export default function SettingsPanel() {
   }
   useEffect(() => { void load(); }, []);
   if (!config) return loadError ? (
-    <div className="max-w-2xl rounded-xl border border-line bg-panel px-4 py-10 text-center" role="alert">
+    <div className="max-w-2xl border-y border-line px-4 py-10 text-center" role="alert">
       <p className="text-sm text-alert">設定を読み込めませんでした。時間をおいてもう一度お試しください。</p>
       <button type="button" onClick={() => { setConfig(null); void load(); }} className={`${btnPrimary} mt-3 min-h-10 md:min-h-0`}>再読み込み</button>
     </div>
@@ -67,7 +67,7 @@ export default function SettingsPanel() {
   }
 
   return (
-    <div className="space-y-3 max-w-2xl">
+    <div className="max-w-2xl space-y-3 [&>div+div]:mt-0">
       <p className="hidden text-xs text-ink-3 md:block">毎日、日本時間の9時以降に1回、期限に合わせてMattermostにDMを送ります（アプリ内の通知にも届きます）。最初はすべてOFFです。「プレビュー」で送る内容を確かめてからONにしてください。</p>
       <p className="text-xs text-ink-3 md:hidden">毎日9時以降に1回、ONにした流れを実行します。最初はすべてOFFです。プレビューで内容を確かめてからONにしてください。</p>
       <Notice msg={msg} />
@@ -121,7 +121,7 @@ export default function SettingsPanel() {
           <span>日間にログインがないとき</span>
         </label>
       </Row>
-      <button className={`${btnPrimary} min-h-10 w-full sm:w-auto md:min-h-0`} onClick={save} disabled={saving}>{saving ? '保存中…' : '保存する'}</button>
+      <button className={`${btnPrimary} w-full sm:w-auto`} onClick={save} disabled={saving}>{saving ? '保存中…' : '保存する'}</button>
     </div>
   );
 }

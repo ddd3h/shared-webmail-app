@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { api, btn, btnPrimary, currentMonth, inp, Notice, TYPE_LABEL, yen, type WorkerType } from '@/components/work/ui';
+import { api, btn, btnPrimary, currentMonth, inp, Notice, TYPE_LABEL, yen, type WorkerType, textAction } from '@/components/work/ui';
 
 type Profile = { birth_date: string | null; health_insured: boolean; employment_insured: boolean; standard_monthly: number | null; dependents: number; resident_tax: number; resident_tax_first: number | null };
 type Person = { id: string; name: string; worker_type: string; withholding_class: 'ko' | 'otsu'; plan: { amount: number; commute_amount: number; starts_month: string; ends_month: string | null } | null; profile: Profile | null };
@@ -76,10 +76,10 @@ export default function DeductionsPanel() {
       <p className="hidden text-xs text-ink-3 md:block">
         計算は、協会けんぽの料率（都道府県別）と標準報酬月額の等級表、国税庁の源泉徴収税額表（電算機計算の特例）に基づく概算で、年末調整で精算されます。組合健保・厚生年金基金、産休・育休の免除、賞与の控除は対象外です。標準報酬月額が変わったとき（算定・月額変更）は、ここで更新してください。
       </p>
-      {people.length === 0 ? <p className="rounded-xl border border-dashed border-line bg-panel px-4 py-8 text-center text-sm text-ink-3">対象の人がいません（役員・社員・正社員・パート）</p> : (
-        <ul className="space-y-1.5">
+      {people.length === 0 ? <p className="border-y border-line px-4 py-10 text-center text-sm text-ink-3">対象の人がいません（役員・社員・正社員・パート）</p> : (
+        <ul className="rows">
           {people.map(p => (
-            <li key={p.id} className="rounded-xl border border-line bg-panel p-2.5 text-sm space-y-2">
+            <li key={p.id} className="row text-sm space-y-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                 <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-medium text-ink">{p.name}</span>
@@ -91,8 +91,8 @@ export default function DeductionsPanel() {
                   </span>
                 </div>
                 <div className="inline-flex shrink-0 gap-2">
-                  <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs md:min-h-0 md:!px-2 md:!py-1`} onClick={() => startEdit(p)}>{p.profile ? '変更' : '登録'}</button>
-                  <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs md:min-h-0 md:!px-2 md:!py-1`} onClick={() => { setFormMsg(null); setOpen({ id: p.id, mode: 'estimate' }); setEst(null); }}>試算</button>
+                  <button className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => startEdit(p)}>{p.profile ? '変更' : '登録'}</button>
+                  <button className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => { setFormMsg(null); setOpen({ id: p.id, mode: 'estimate' }); setEst(null); }}>試算</button>
                 </div>
               </div>
               {open?.id === p.id && open.mode === 'edit' && (
@@ -119,8 +119,8 @@ export default function DeductionsPanel() {
                   <label className={field}>6月に払う給与の住民税（通知書の初回分・空なら月額と同じ）<input type="number" min={0} inputMode="numeric" className={inp} value={form.resident_tax_first} onChange={e => setForm({ ...form, resident_tax_first: e.target.value })} /></label>
                   {formMsg && <p role="alert" className="sm:col-span-2 rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{formMsg}</p>}
                   <div className="sm:col-span-2 flex gap-2">
-                    <button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={() => save(p)}>保存する</button>
-                    <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setOpen(null)}>やめる</button>
+                    <button className={btnPrimary} onClick={() => save(p)}>保存する</button>
+                    <button className={btn} onClick={() => setOpen(null)}>やめる</button>
                   </div>
                 </div>
               )}
@@ -129,8 +129,8 @@ export default function DeductionsPanel() {
                   <div className="flex flex-wrap items-end gap-2">
                     <label className={field}>支給の月（期間の月）<input type="month" className={inp} value={month} onChange={e => setMonth(e.target.value)} /></label>
                     <label className={`${field} flex-1 min-w-40`}>支給額（円・空なら、その月の固定報酬と加算から）<input type="number" min={0} inputMode="numeric" className={inp} value={amount} onChange={e => setAmount(e.target.value)} /></label>
-                    <button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={() => runEstimate(p)}>試算する</button>
-                    <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => setOpen(null)}>閉じる</button>
+                    <button className={btnPrimary} onClick={() => runEstimate(p)}>試算する</button>
+                    <button className={btn} onClick={() => setOpen(null)}>閉じる</button>
                   </div>
                   {formMsg && <p role="alert" className="rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{formMsg}</p>}
                   {est && (
@@ -144,7 +144,7 @@ export default function DeductionsPanel() {
                         </ul>
                       )}
                       {est.notes.map((n, i) => <p key={i} className="text-ink-3">・{n}</p>)}
-                      {est.warnings.map((w, i) => <p key={i} className="text-wait">⚠ {w}</p>)}
+                      {est.warnings.map((w, i) => <p key={i} className="text-wait">{w}</p>)}
                     </div>
                   )}
                 </div>

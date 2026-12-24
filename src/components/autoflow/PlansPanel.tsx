@@ -1,6 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
-import { api, btn, btnPrimary, currentMonth, inp, MonthNav, Notice, yen } from '@/components/work/ui';
+import { api, btn, btnPrimary, currentMonth, inp, MonthNav, Notice, yen, textAction } from '@/components/work/ui';
 import { defaultPlanLabel, type PayDateChoice } from '@/lib/fixed-pay';
 import { shortDate } from '@/lib/pay-schedule';
 import { WORKER_TYPE_LABEL, jstDateString, type WorkerType } from '@/lib/work';
@@ -22,7 +22,7 @@ const ERR: Record<string, string> = {
   already_in_transfer: 'すでに全銀ファイルに入っているので、ここでは取り消せません',
   invalid_body: '入力を確かめてください（固定報酬の名前に「賞与」は使えません。賞与は下の欄で登録します）',
 };
-const DRAFT_STATUS = { new: ['作る', 'bg-mark-soft text-mark'], exists: ['作成済み', 'bg-ok-soft text-ok'], conflict: ['作らない（その月の明細がすでにある）', 'bg-wait-soft text-wait'], skipped: ['作らない（作ったあとに消された。「下書きを作る」で作り直せます）', 'bg-soft text-ink-2'] } as const;
+const DRAFT_STATUS = { new: ['作る', 'bg-soft text-ink-2'], exists: ['作成済み', 'bg-ok-soft text-ok'], conflict: ['作らない（その月の明細がすでにある）', 'bg-wait-soft text-wait'], skipped: ['作らない（作ったあとに消された。「下書きを作る」で作り直せます）', 'bg-soft text-ink-2'] } as const;
 const errText = async (res: Response, fallback: string) => ERR[(await res.json().catch(() => ({})))?.error] ?? fallback;
 
 // 役員・社員・準業務委託の固定の月額（と通勤手当）、その月だけの加算、賞与。控除は「控除の自動計算」がONなら下書きに入り、OFFなら明細で経理が入れる。
@@ -114,13 +114,13 @@ export default function PlansPanel() {
     <div className="space-y-6 max-w-3xl">
       <Notice msg={msg} />
       <section className="space-y-2">
-        <h2 className="text-sm font-bold text-ink">固定報酬（毎月の月額）</h2>
+        <h2 className="text-base font-bold text-ink">固定報酬（毎月の月額）</h2>
         <p className="hidden text-xs text-ink-3 md:block">役員・社員・準業務委託は毎月の額が決まっているので、ここに登録すると、「流れの設定」で固定報酬をONにしたとき、毎月の締め日に給与明細の下書き（支払予定）を自動で作ります。通勤手当は別の行になり、月15万円までは非課税として所得税の対象から外します。社会保険料・所得税などの控除は、「流れの設定」で「控除の自動計算」をONにして「控除」のタブで登録すると、下書きに入ります（OFFのときは、できた下書きの明細で経理が入れます）。派遣と業務委託は対象外です。準業務委託の人は、これまでどおり業務報告書も出します。</p>
         <p className="text-xs text-ink-3 md:hidden">毎月の額を登録すると、締め日に給与明細の下書きを自動で作ります（控除は「控除」タブの登録で反映）。</p>
-        {plans.length === 0 ? <p className="rounded-xl border border-dashed border-line bg-panel px-4 py-6 text-center text-sm text-ink-3">まだ登録がありません</p> : (
-          <ul className="space-y-1.5">
+        {plans.length === 0 ? <p className="border-y border-line px-4 py-10 text-center text-sm text-ink-3">まだ登録がありません</p> : (
+          <ul className="rows">
             {plans.map(p => (
-              <li key={p.id} className={`rounded-xl border bg-panel p-2.5 text-sm flex flex-wrap items-center gap-x-2 gap-y-1.5 ${p.active ? 'border-line' : 'border-line opacity-60'}`}>
+              <li key={p.id} className={`row flex text-sm flex-wrap items-center gap-x-2 gap-y-1.5 ${p.active ? '' : 'opacity-60'}`}>
                 <span className="font-medium text-ink">{p.user_name}</span>
                 <span className="rounded-sm bg-soft px-1.5 py-0.5 text-[11px] text-ink-2">{typeLabel(p.worker_type)}</span>
                 <span className="text-ink-2">{p.label}</span>
@@ -128,15 +128,15 @@ export default function PlansPanel() {
                 {p.commute_amount > 0 && <span className="text-xs text-ink-2">＋通勤手当 {yen(p.commute_amount)}</span>}
                 <span className="text-xs text-ink-3 flex-1 min-w-32">{p.starts_month}〜{p.ends_month ?? '（続く）'}</span>
                 <div className="inline-flex shrink-0 gap-2">
-                  <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs md:min-h-0 md:!px-2 md:!py-1`} onClick={() => togglePlan(p)}>{p.active ? '止める' : '再開'}</button>
-                  <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs md:min-h-0 md:!px-2 md:!py-1`} onClick={() => { setPlanError(null); setEditId(p.id); setForm({ user_id: p.user_id, label: p.label, amount: String(p.amount), commute_amount: p.commute_amount ? String(p.commute_amount) : '', starts_month: p.starts_month, ends_month: p.ends_month ?? '' }); }}>変更</button>
-                  <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs text-alert md:min-h-0 md:!px-2 md:!py-1`} onClick={() => removePlan(p)}>削除</button>
+                  <button className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => togglePlan(p)}>{p.active ? '止める' : '再開'}</button>
+                  <button className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => { setPlanError(null); setEditId(p.id); setForm({ user_id: p.user_id, label: p.label, amount: String(p.amount), commute_amount: p.commute_amount ? String(p.commute_amount) : '', starts_month: p.starts_month, ends_month: p.ends_month ?? '' }); }}>変更</button>
+                  <button className={`${textAction} text-alert`} onClick={() => removePlan(p)}>削除</button>
                 </div>
               </li>
             ))}
           </ul>
         )}
-        <div className="rounded-xl border border-line bg-panel p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="rounded-lg bg-side p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
           <select aria-label="対象の人" className={inp} value={form.user_id} disabled={!!editing} onChange={e => setForm({ ...form, user_id: e.target.value })}>
             <option value="">人を選ぶ（役員・社員・準業務委託）</option>
             {users.map(u => <option key={u.id} value={u.id}>{u.name}（{typeLabel(u.worker_type)}）</option>)}
@@ -150,31 +150,31 @@ export default function PlansPanel() {
           </div>
           {planError && <p role="alert" className="sm:col-span-2 rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{planError}</p>}
           <div className="sm:col-span-2 flex gap-2">
-            <button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={savePlan}>{editId ? '変更を保存' : '登録する'}</button>
-            {editId && <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => { setEditId(null); setForm(blank); setPlanError(null); }}>やめる</button>}
+            <button className={btnPrimary} onClick={savePlan}>{editId ? '変更を保存' : '登録する'}</button>
+            {editId && <button className={btn} onClick={() => { setEditId(null); setForm(blank); setPlanError(null); }}>やめる</button>}
           </div>
         </div>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-bold text-ink">加算・賞与（その月だけ）</h2>
+        <h2 className="text-base font-bold text-ink">加算・賞与（その月だけ）</h2>
         <p className="hidden text-xs text-ink-3 md:block">「加算」はその月の下書きに足します（通勤手当や業務の追加分など）。「賞与」は、別の給与明細（支払予定）になり、「振込」の月次まとめに「賞与」として出ます（月次まとめの全銀データは総合振込です。賞与振込の区分で出したいときは、「給与の振込」のタブで作ります）。期間は、固定報酬の「月」と同じ、締め日で区切った月です。</p>
         <p className="text-xs text-ink-3 md:hidden">その月だけの加算（下書きに足す）や賞与（別の明細）を登録します。</p>
         <MonthNav month={month} onChange={setMonth} />
-        {extras === null ? <p className="text-sm text-ink-3">読み込み中…</p> : extras.length === 0 ? <p className="rounded-xl border border-dashed border-line bg-panel px-4 py-5 text-center text-sm text-ink-3">この月の加算・賞与はありません</p> : (
-          <ul className="space-y-1.5">
+        {extras === null ? <p className="text-sm text-ink-3">読み込み中…</p> : extras.length === 0 ? <p className="border-y border-line px-4 py-10 text-center text-sm text-ink-3">この月の加算・賞与はありません</p> : (
+          <ul className="rows">
             {extras.map(e => (
-              <li key={e.id} className="rounded-xl border border-line bg-panel p-2.5 text-sm flex flex-wrap items-center gap-2">
+              <li key={e.id} className="row flex text-sm flex-wrap items-center gap-2">
                 <span className="font-medium text-ink">{e.user_name}</span>
                 <span className={`rounded-sm px-1.5 py-0.5 text-[11px] ${e.kind === 'bonus' ? 'bg-soft text-ink-2' : 'bg-soft text-ink-2'}`}>{e.kind === 'bonus' ? '賞与' : '加算'}</span>
                 <span className="text-ink-2 flex-1 min-w-24">{e.label}</span>
                 <span className="font-semibold tabular-nums">{yen(e.amount)}</span>
-                <button className={`${btn} min-h-10 !px-3 !py-1.5 text-xs text-alert md:min-h-0 md:!px-2 md:!py-1`} onClick={() => removeExtra(e)}>取り消す</button>
+                <button className={`${textAction} text-alert`} onClick={() => removeExtra(e)}>取り消す</button>
               </li>
             ))}
           </ul>
         )}
-        <div className="rounded-xl border border-line bg-panel p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+        <div className="rounded-lg bg-side p-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
           <select aria-label="加算・賞与の対象の人" className={inp} value={ex.user_id} onChange={e => setEx({ ...ex, user_id: e.target.value })}>
             <option value="">人を選ぶ</option>
             {users.map(u => <option key={u.id} value={u.id}>{u.name}（{typeLabel(u.worker_type)}）</option>)}
@@ -186,12 +186,12 @@ export default function PlansPanel() {
           <input aria-label="名目" className={inp} placeholder={ex.kind === 'bonus' ? '名目（例: 夏季賞与）' : '名目（例: 通勤手当）'} value={ex.label} maxLength={40} onChange={e => setEx({ ...ex, label: e.target.value })} />
           <input aria-label="金額（円）" className={inp} type="number" min={1} inputMode="numeric" placeholder="金額（円）" value={ex.amount} onChange={e => setEx({ ...ex, amount: e.target.value })} />
           {extraError && <p role="alert" className="sm:col-span-2 rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{extraError}</p>}
-          <div className="sm:col-span-2"><button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={addExtra}>この月に追加</button></div>
+          <div className="sm:col-span-2"><button className={btnPrimary} onClick={addExtra}>この月に追加</button></div>
         </div>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-sm font-bold text-ink">下書きを今すぐ作る</h2>
+        <h2 className="text-base font-bold text-ink">下書きを今すぐ作る</h2>
         <p className="hidden text-xs text-ink-3 md:block">振込日を選ぶと、その日に払う分を、登録された固定報酬から作ります（自動の作成を待たずに作りたいとき）。何月分になるかは、人の区分の「締め日・振込日」で決まります（例: 役員が当月25日払い、準業務委託が翌月25日払いなら、11/25振込分は役員の11月分と準業務委託の10月分）。すでにある下書きは増えません。その月に手で入れた明細がある人は、二重に払わないよう作りません。自動で作った下書きを消した月は、毎日の自動作成では作り直さないので、その月を払わないときは下書きを消してください（ここで作ると作り直せます）。</p>
         <p className="text-xs text-ink-3 md:hidden">振込日を選んで、登録された固定報酬から下書きを今すぐ作れます（すでにある下書きは増えません）。</p>
         {payDates.length === 0 ? <p className="text-sm text-ink-3">固定報酬が登録されていないので、作るものはありません</p> : (
@@ -199,23 +199,23 @@ export default function PlansPanel() {
             <select aria-label="振込日" className={`${inp} max-w-md`} value={payDay} onChange={e => { setChosenPay(e.target.value); setDrafts(null); setDraftError(null); }}>
               {payDates.map(c => <option key={c.date} value={c.date}>{payDateText(c)}</option>)}
             </select>
-            <button className={`${btn} min-h-10 md:min-h-0`} onClick={() => generate(true)}>作る内容を確認</button>
-            <button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={() => generate(false)}>{shortDate(payDay)}振込分の下書きを作る</button>
+            <button className={btn} onClick={() => generate(true)}>作る内容を確認</button>
+            <button className={btnPrimary} onClick={() => generate(false)}>{shortDate(payDay)}振込分の下書きを作る</button>
           </div>
         )}
         {draftError && <p role="alert" className="rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{draftError}</p>}
         {drafts && (drafts.length === 0 ? <p className="text-sm text-ink-3">この月に払う固定報酬はありません</p> : (
-          <ul className="space-y-1">
+          <ul className="rows">
             {drafts.map(d => (
-              <li key={d.user_id} className="rounded-xl border border-line bg-panel p-2.5 text-sm flex flex-wrap items-center gap-2">
+              <li key={d.user_id} className="row flex text-sm flex-wrap items-center gap-2">
                 <span className="font-medium text-ink">{d.user_name}</span>
                 <span className="text-xs text-ink-3">{monthText(d.month)}</span>
                 <span className="text-ink-2 flex-1 min-w-24">{d.label}</span>
                 <span className="font-semibold tabular-nums">{yen(d.amount)}</span>
                 {d.deductions !== undefined && <span className="text-xs text-ink-2">控除 {yen(d.deductions)}</span>}
                 <span className={`rounded-sm px-1.5 py-0.5 text-[11px] ${DRAFT_STATUS[d.status][1]}`}>{DRAFT_STATUS[d.status][0]}</span>
-                {d.status === 'exists' && d.pay_date && d.pay_date !== payDay && <p className="basis-full text-xs text-wait">⚠ この下書きの支払日は {shortDate(d.pay_date)} です。{shortDate(payDay)}に払うなら、給与明細の画面で支払日を直してください</p>}
-                {d.warnings?.map((w, i) => <p key={i} className="basis-full text-xs text-wait">⚠ {w}</p>)}
+                {d.status === 'exists' && d.pay_date && d.pay_date !== payDay && <p className="basis-full text-xs text-wait">この下書きの支払日は {shortDate(d.pay_date)} です。{shortDate(payDay)}に払うなら、給与明細の画面で支払日を直してください</p>}
+                {d.warnings?.map((w, i) => <p key={i} className="basis-full text-xs text-wait">{w}</p>)}
               </li>
             ))}
           </ul>
