@@ -213,7 +213,7 @@ test.describe('画面', () => {
   test('「月次まとめ」が最初のタブ。一覧から全部を選んで、1つの全銀データを作り、履歴に出る', async ({ page, as }) => {
     await setUpMonth(as);
     await page.goto('/transfers');
-    await expect(page.getByRole('button', { name: '月次まとめ' })).toHaveClass(/border-blue-600/);
+    await expect(page.getByRole('button', { name: '月次まとめ' })).toHaveAttribute('aria-current', 'page');
     // the month shows the next month so that the expenses are in it
     await page.getByLabel('次の月').click();
     await expect(page.getByTestId('monthly-totals')).toContainText('合計');

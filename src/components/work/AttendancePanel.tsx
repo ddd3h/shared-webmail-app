@@ -81,7 +81,7 @@ export default function AttendancePanel({ userId }: { userId?: string }) {
             <div className="min-w-40">
               <div className="text-xs text-ink-3">{now ? now.toLocaleDateString('ja-JP', { timeZone: 'Asia/Tokyo', month: 'long', day: 'numeric', weekday: 'short' }) : ''}</div>
               <div className="text-4xl font-bold tabular-nums tracking-tight text-ink">{now ? now.toLocaleTimeString('ja-JP', { timeZone: 'Asia/Tokyo', hourCycle: 'h23', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '--:--:--'}</div>
-              <StatusMark chip progress={status === '勤務中' ? 'done' : status === '休憩中' ? 'doing' : status === '退勤済' ? 'off' : 'none'} label={status} className="mt-1" />
+              <StatusMark chip progress={status === '勤務中' ? 'done' : status === '休憩中' ? 'doing' : status === '退勤済み' ? 'off' : 'none'} label={status} className="mt-1" />
               {t.clock_in_at && <span className="ml-2 text-xs text-ink-3">出勤 {fmtTime(t.clock_in_at)}{t.clock_out_at ? ` / 退勤 ${fmtTime(t.clock_out_at)}` : ''}</span>}
             </div>
             <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap">
