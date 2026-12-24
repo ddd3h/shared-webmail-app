@@ -167,7 +167,7 @@ export default function ThreadRow({ t, index, wide, isSelected, isOpen, selectio
           />
         </div>
         {/* wide screens: who sent it (company logo, picture, or the first letter) */}
-        <div className="mr-1 hidden shrink-0 self-center md:block"><SenderAvatar email={t.from_email} name={t.from_name} size={32} /></div>
+        <div className="mr-1 hidden shrink-0 self-center md:block"><SenderAvatar email={t.from_email} name={t.from_name} size={32} className={isOpen ? 'bg-panel!' : ''} /></div>
 
         <div className={`min-w-0 flex-1 ${wide ? 'lg:flex lg:items-center lg:gap-4' : ''}`}>
           <div className={`flex items-center gap-2 leading-5.5 ${wide ? 'lg:contents' : ''}`}>
