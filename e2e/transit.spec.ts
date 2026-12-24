@@ -177,7 +177,7 @@ test.describe('画面', () => {
     expect(row).toMatchObject({ amount: 590, transit_from: '川越駅', transit_to: '新宿駅' });
     expect(row!.transit_summary).toContain('JR山手線');
     await page.getByRole('button', { name: /川越から新宿への電車/ }).click();
-    await expect(page.getByText('🚆 公共交通機関: 川越駅 → 新宿駅')).toBeVisible();
+    await expect(page.getByText('公共交通機関: 川越駅 → 新宿駅')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Yahoo!乗換案内' })).toHaveAttribute('href', /transit\.yahoo\.co\.jp/);
     await expect(page.getByText(/運賃 ¥590/)).toBeVisible();
   });

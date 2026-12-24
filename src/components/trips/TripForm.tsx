@@ -59,7 +59,7 @@ export default function TripForm({ initial, types, allowancesOnly = false, resub
     <Modal title={title} onClose={onClose}>
       <div className="space-y-3">
         {approvedEdit && (
-          <p className="rounded-lg border border-mark-line bg-mark-soft px-3 py-2 text-xs text-mark">
+          <p className="rounded-lg bg-soft px-3 py-2 text-xs text-ink-2">
             承認済みの出張申請です。保存すると承認待ちに戻り、再度承認が必要になります。
           </p>
         )}
@@ -68,7 +68,7 @@ export default function TripForm({ initial, types, allowancesOnly = false, resub
         ) : (
           <>
             {units.length > 0 && (
-              <div><label className="text-xs text-ink-2" htmlFor="trip-unit">部門</label>
+              <div><label className="label" htmlFor="trip-unit">部門</label>
                 <select id="trip-unit" className={inp} value={d.unit_id} onChange={e => setD({ ...d, unit_id: e.target.value })}>
                   {!d.unit_id && <option value="">選んでください</option>}
                   {units.map(u => <option key={u.id} value={u.id}>{u.name}{u.position ? `（${u.position}）` : ''}</option>)}
@@ -76,13 +76,13 @@ export default function TripForm({ initial, types, allowancesOnly = false, resub
                 <p className="mt-0.5 text-xs text-ink-3">{units.length > 1 ? 'どの部門の出張かを選びます。選んだ部門の承認者が承認します。' : '所属している部門です。この部門の承認者が承認します。'}</p>
               </div>
             )}
-            <div><label className="text-xs text-ink-2" htmlFor="trip-destination">出張先</label><input id="trip-destination" className={inp} placeholder="例: 名古屋（A社 本社）" value={d.destination} onChange={e => setD({ ...d, destination: e.target.value })} /></div>
+            <div><label className="label" htmlFor="trip-destination">出張先</label><input id="trip-destination" className={inp} placeholder="例: 名古屋（A社 本社）" value={d.destination} onChange={e => setD({ ...d, destination: e.target.value })} /></div>
             <div className="grid grid-cols-2 gap-2">
-              <div><label className="text-xs text-ink-2" htmlFor="trip-start">出発日</label><input id="trip-start" type="date" className={inp} value={d.start_date} onChange={e => setD({ ...d, start_date: e.target.value, end_date: d.end_date < e.target.value ? e.target.value : d.end_date })} /></div>
-              <div><label className="text-xs text-ink-2" htmlFor="trip-end">帰着日</label><input id="trip-end" type="date" className={inp} min={d.start_date} value={d.end_date} onChange={e => setD({ ...d, end_date: e.target.value })} /></div>
+              <div><label className="label" htmlFor="trip-start">出発日</label><input id="trip-start" type="date" className={inp} value={d.start_date} onChange={e => setD({ ...d, start_date: e.target.value, end_date: d.end_date < e.target.value ? e.target.value : d.end_date })} /></div>
+              <div><label className="label" htmlFor="trip-end">帰着日</label><input id="trip-end" type="date" className={inp} min={d.start_date} value={d.end_date} onChange={e => setD({ ...d, end_date: e.target.value })} /></div>
             </div>
             {d.start_date && d.start_date < today && <p className="text-xs text-wait bg-wait-soft rounded-lg px-3 py-2">出発日が過ぎています（事後申請になります）。</p>}
-            <div><label className="text-xs text-ink-2" htmlFor="trip-purpose">業務内容・目的</label><textarea id="trip-purpose" className={inp} rows={3} placeholder="例: A社 システム導入の立ち会い、現地での設定作業" value={d.purpose} onChange={e => setD({ ...d, purpose: e.target.value })} /></div>
+            <div><label className="label" htmlFor="trip-purpose">業務内容・目的</label><textarea id="trip-purpose" className={inp} rows={3} placeholder="例: A社 システム導入の立ち会い、現地での設定作業" value={d.purpose} onChange={e => setD({ ...d, purpose: e.target.value })} /></div>
           </>
         )}
         <AllowancePicker types={types} daily={d.daily} addons={d.addons} start={d.start_date} end={d.end_date} onChange={v => setD({ ...d, daily: v.daily, addons: v.addons })} />

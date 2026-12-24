@@ -1,4 +1,6 @@
 'use client';
+import PageHeader from '@/components/ui/PageHeader';
+import Tabs from '@/components/ui/Tabs';
 import { useEffect, useState } from 'react';
 import MyExpenses from '@/components/expenses/MyExpenses';
 import AdminExpenses from '@/components/expenses/AdminExpenses';
@@ -28,16 +30,8 @@ export default function ExpensesPage() {
   const tabs = [{ k: 'mine' as const, l: '自分の申請' }, ...(me.is_finance ? [{ k: 'admin' as const, l: me.role === 'admin' ? '承認・返金' : '全員の申請・返金' }] : [])];
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-ink">経費申請</h1>
-        <p className="hidden md:block text-xs text-ink-3 mt-0.5">経費の申請と承認、立替金の返金</p>
-      </div>
-      <div className="flex gap-1 overflow-x-auto whitespace-nowrap border-b border-line scrollbar-none">
-        {tabs.map(t => (
-          <button key={t.k} type="button" onClick={() => setTab(t.k)} aria-current={tab === t.k ? 'page' : undefined}
-            className={`shrink-0 px-4 py-2.5 text-sm font-medium -mb-px border-b-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-inset ${tab === t.k ? 'border-ink text-ink' : 'border-transparent text-ink-3 hover:text-ink'}`}>{t.l}</button>
-        ))}
-      </div>
+      <PageHeader title="経費申請" />
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
       <div key={tab} className="tab-fade">
         {tab === 'mine' ? <MyExpenses initialTripId={tripId} /> : <AdminExpenses meId={me.id} canReview={me.role === 'admin'} />}
       </div>

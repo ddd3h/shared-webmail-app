@@ -1,7 +1,10 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Notice, Stat, api, btn, btnPrimary, inp, yen, PanelSkeleton, modalFooter, textAction, LoadError } from '@/components/work/ui';
+import { Modal, Notice, Stat, Stats, api, btn, btnPrimary, inp, yen, PanelSkeleton, modalFooter, textAction, LoadError } from '@/components/work/ui';
 import { CATEGORIES, ClaimDetail, ClaimHeader, type Claim, type Summary } from './shared';
+import Empty from '@/components/ui/Empty';
+import Icon from '@/components/ui/Icon';
+import { ApplicationHead, ApplicationItem } from '@/components/ui/ApplicationRow';
 import FilterBar from '@/components/mobile/FilterBar';
 import { MILEAGE_CATEGORY } from '@/lib/expense';
 import { googleTransitLink, yahooTransitLink, type TransitRoute } from '@/lib/transit';
@@ -179,58 +182,55 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
     <div className="space-y-4">
       {!loaded && <PanelSkeleton />}
       {summary && (
-        <div className="tab-fade grid grid-cols-3 gap-2 sm:gap-3">
+        <Stats>
           <Stat label="承認待ち" value={yen(summary.pending.amount)} sub={`${summary.pending.count}件`} />
           <Stat label="返金待ちの立替金" value={yen(summary.to_reimburse.amount + summary.in_payslip.amount)} sub={summary.in_payslip.count > 0 ? `うち給与明細に合算済 ${yen(summary.in_payslip.amount)}` : `${summary.to_reimburse.count}件・承認済で、まだ返金されていない分`} />
           <Stat label="返金済みの合計" value={yen(summary.paid.amount)} sub={`${summary.paid.count}件`} />
-        </div>
+        </Stats>
       )}
       <Notice msg={msg} />
       {loadError && <LoadError message={loadError} onRetry={load} />}
       <FilterBar filters={FILTERS} value={filter} onChange={setFilter} action={{ label: '＋ 経費を申請', className: btnPrimary, onClick: () => openForm(blank()) }} />
 
-      <div className={`space-y-2 ${loaded ? 'tab-fade' : ''}`}>
-        {loaded && items.length === 0 && !loadError && (
-          <div className="rounded-xl border border-dashed border-line bg-panel px-4 py-10 text-center">
-            <p className="text-sm font-medium text-ink-2">申請はありません</p>
-            <p className="mt-1 text-xs text-ink-3">「＋」から新しく申請できます</p>
-          </div>
-        )}
+      <div className={loaded ? 'tab-fade' : ''}>
+        {items.length > 0 && <ApplicationHead />}
+        <ul className="rows">
+        {loaded && items.length === 0 && !loadError && <li><Empty icon="wallet" title="申請はありません" hint="「＋」から新しく申請できます" /></li>}
         {items.map(c => (
-          <div key={c.id} className="rounded-xl border border-line bg-panel">
-            <button type="button" className="w-full rounded-xl p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-inset" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}><ClaimHeader c={c} /></button>
+          <ApplicationItem key={c.id} open={open === c.id} onToggle={() => setOpen(open === c.id ? null : c.id)} line={<ClaimHeader c={c} />}>
             {open === c.id && (
-              <div className="border-t border-line p-3 space-y-3">
+              <>
                 <ClaimDetail c={c} />
                 {(c.can_edit ?? (c.status === 'pending' || c.status === 'rejected')) && (
                   <div className="flex flex-wrap gap-1 text-xs">
-                    <button type="button" className={`${textAction} text-mark`} onClick={() => openForm({ id: c.id, trip_id: c.trip?.id ?? '', unit_id: c.unit?.id ?? units?.[0]?.id ?? '', expense_date: c.expense_date, category: c.category, title: c.title, amount: String(c.amount), payment_method: c.payment_method, description: c.description || '', destination: c.mileage?.destination ?? '', origin: c.mileage?.origin ?? '', manual_km: '', transit_from: c.transit?.from ?? '', transit_to: c.transit?.to ?? '', transit_time: '', transit_summary: c.transit?.summary ?? '' }, c)}>
+                    <button type="button" className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => openForm({ id: c.id, trip_id: c.trip?.id ?? '', unit_id: c.unit?.id ?? units?.[0]?.id ?? '', expense_date: c.expense_date, category: c.category, title: c.title, amount: String(c.amount), payment_method: c.payment_method, description: c.description || '', destination: c.mileage?.destination ?? '', origin: c.mileage?.origin ?? '', manual_km: '', transit_from: c.transit?.from ?? '', transit_to: c.transit?.to ?? '', transit_time: '', transit_summary: c.transit?.summary ?? '' }, c)}>
                       {c.status === 'rejected' ? '修正して再申請' : c.status === 'approved' ? '変更して再承認' : '編集'}
                     </button>
                     {(c.status === 'pending' || c.status === 'rejected') && <button type="button" className={`${textAction} text-alert`} onClick={() => withdraw(c.id)}>取り下げ</button>}
                   </div>
                 )}
-              </div>
+              </>
             )}
-          </div>
+          </ApplicationItem>
         ))}
+        </ul>
       </div>
 
       {form && (
         <Modal title={form.id ? (editing?.status === 'rejected' ? '修正して再申請' : editing?.status === 'approved' ? '変更して再承認' : '申請を編集') : '経費を申請'} onClose={() => setForm(null)}>
           <div className="space-y-3">
             {editing?.status === 'approved' && (
-              <p className="rounded-lg border border-mark-line bg-mark-soft px-3 py-2 text-xs text-mark">
+              <p className="rounded-lg bg-soft px-3 py-2 text-xs text-ink-2">
                 承認済みの申請です。保存すると承認待ちに戻り、再度承認が必要になります。
               </p>
             )}
             <div className="grid grid-cols-2 gap-2">
-              <div><label className="text-xs text-ink-2" htmlFor="expense-date">利用日</label><input id="expense-date" type="date" className={inp} value={form.expense_date} onChange={e => setForm({ ...form, expense_date: e.target.value })} /></div>
-              <div><label className="text-xs text-ink-2" htmlFor="expense-category">勘定科目</label>
+              <div><label className="label" htmlFor="expense-date">利用日</label><input id="expense-date" type="date" className={inp} value={form.expense_date} onChange={e => setForm({ ...form, expense_date: e.target.value })} /></div>
+              <div><label className="label" htmlFor="expense-category">勘定科目</label>
                 <select id="expense-category" className={inp} value={form.category} onChange={e => editForm({ ...form, category: e.target.value })}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></div>
             </div>
             {units && units.length > 0 && (
-              <div><label className="text-xs text-ink-2" htmlFor="expense-unit">部門</label>
+              <div><label className="label" htmlFor="expense-unit">部門</label>
                 <select id="expense-unit" className={inp} value={form.unit_id} onChange={e => setForm({ ...form, unit_id: e.target.value })}>
                   {units.map(u => <option key={u.id} value={u.id}>{u.name}{u.position ? `（${u.position}）` : ''}</option>)}
                 </select>
@@ -245,22 +245,22 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
               const sel = options.find(t => t.id === form.trip_id);
               const outside = sel && (form.expense_date < sel.start_date || form.expense_date > sel.end_date);
               return (
-                <div><label className="text-xs text-ink-2" htmlFor="expense-trip">出張に紐付ける（任意）</label>
+                <div><label className="label" htmlFor="expense-trip">出張に紐付ける（任意）</label>
                   <select id="expense-trip" className={inp} value={form.trip_id} onChange={e => setForm({ ...form, trip_id: e.target.value })}>
                     <option value="">紐付けない</option>
-                    {options.map(t => <option key={t.id} value={t.id}>✈ {t.destination}（{t.start_date.slice(5).replace('-', '/')}〜{t.end_date.slice(5).replace('-', '/')}）</option>)}
+                    {options.map(t => <option key={t.id} value={t.id}>{t.destination}（{t.start_date.slice(5).replace('-', '/')}〜{t.end_date.slice(5).replace('-', '/')}）</option>)}
                   </select>
                   {outside && <p className="mt-1 text-xs text-wait">利用日が出張期間外です（事前に購入した切符などの場合はそのままで構いません）。</p>}
                 </div>
               );
             })()}
-            <div><label className="text-xs text-ink-2" htmlFor="expense-title">件名・用途</label><input id="expense-title" className={inp} placeholder="例: A社訪問の交通費（川越→新宿）" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></div>
+            <div><label className="label" htmlFor="expense-title">件名・用途</label><input id="expense-title" className={inp} placeholder="例: A社訪問の交通費（川越→新宿）" value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} /></div>
             {isMileage ? (
-              <div className="space-y-2 rounded-xl border border-mark-line bg-mark-soft p-3">
+              <div className="space-y-2 rounded-xl bg-soft p-3">
                 {(
                   <>
                     <p className="text-xs text-mark">出発地から行き先までの往復を、{mi ? `1kmあたり${mi.rate_per_km}円` : '1kmあたりの単価'}で計算します。出発地は自宅が初期値で、自宅以外から出発したときは書き換えられます。</p>
-                    <div><label className="text-xs text-ink-2" htmlFor="mileage-origin">出発地（住所・施設名）</label>
+                    <div><label className="label" htmlFor="mileage-origin">出発地（住所・施設名）</label>
                       <input id="mileage-origin" className={inp} placeholder="例: 東京都新宿区西新宿2-8-1" maxLength={300} value={form.origin} onChange={e => editForm({ ...form, origin: e.target.value })} />
                       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
                         {mi?.home_address
@@ -269,10 +269,10 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
                             : <button type="button" className="-mx-1 inline-flex min-h-10 items-center rounded-md px-1 text-mark hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark" onClick={() => editForm({ ...form, origin: mi.home_address! })}>自宅に戻す</button>)
                           : <span className="text-wait">自宅が未登録です。<a href="/profile#home" className="underline">プロフィールで自宅を登録</a>すると、ここに入ります。</span>}
                       </div></div>
-                    <div><label className="text-xs text-ink-2" htmlFor="mileage-destination">行き先（住所・施設名）</label>
+                    <div><label className="label" htmlFor="mileage-destination">行き先（住所・施設名）</label>
                       <input id="mileage-destination" className={inp} placeholder="例: 東京都港区芝公園4-2-8（東京タワー）" maxLength={300} value={form.destination} onChange={e => editForm({ ...form, destination: e.target.value })} /></div>
                     {mi && !mi.route_service && (
-                      <div><label className="text-xs text-ink-2" htmlFor="mileage-km">片道の距離（km）</label>
+                      <div><label className="label" htmlFor="mileage-km">片道の距離（km）</label>
                         <input id="mileage-km" type="number" min={0.1} step={0.1} className={`${inp} text-right`} value={form.manual_km} onChange={e => editForm({ ...form, manual_km: e.target.value })} />
                         <p className="mt-1 text-xs text-wait">ルートの自動検索を使わない設定のため、距離を自分で入力します。承認者が地図で確認します。</p></div>
                     )}
@@ -292,13 +292,13 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
             ) : (
               <>
             {form.category === '交通費' && (
-              <div className="space-y-2 rounded-xl border border-ok-line bg-ok-soft p-3" data-testid="transit-box">
-                <p className="text-xs text-ok">電車・バスで移動したときは、出発と到着を入れると、ルートの候補を調べられます（任意）。選んだルートは申請に残り、承認者が確認できます。</p>
+              <div className="space-y-2 rounded-xl bg-side p-3" data-testid="transit-box">
+                <p className="text-xs text-ink-2">電車・バスで移動したときは、出発と到着を入れると、ルートの候補を調べられます（任意）。選んだルートは申請に残り、承認者が確認できます。</p>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <div><label className="text-xs text-ink-2" htmlFor="transit-from">出発（駅・住所）</label><input id="transit-from" className={inp} placeholder="例: 川越駅" maxLength={300} value={form.transit_from} onChange={e => editForm({ ...form, transit_from: e.target.value })} /></div>
-                  <div><label className="text-xs text-ink-2" htmlFor="transit-to">到着（駅・住所）</label><input id="transit-to" className={inp} placeholder="例: 新宿駅" maxLength={300} value={form.transit_to} onChange={e => editForm({ ...form, transit_to: e.target.value })} /></div>
+                  <div><label className="label" htmlFor="transit-from">出発（駅・住所）</label><input id="transit-from" className={inp} placeholder="例: 川越駅" maxLength={300} value={form.transit_from} onChange={e => editForm({ ...form, transit_from: e.target.value })} /></div>
+                  <div><label className="label" htmlFor="transit-to">到着（駅・住所）</label><input id="transit-to" className={inp} placeholder="例: 新宿駅" maxLength={300} value={form.transit_to} onChange={e => editForm({ ...form, transit_to: e.target.value })} /></div>
                 </div>
-                <div className="max-w-[10rem]"><label className="text-xs text-ink-2" htmlFor="transit-time">出発時刻（任意）</label><input id="transit-time" type="time" className={inp} value={form.transit_time} onChange={e => editForm({ ...form, transit_time: e.target.value })} /></div>
+                <div className="max-w-[10rem]"><label className="label" htmlFor="transit-time">出発時刻（任意）</label><input id="transit-time" type="time" className={inp} value={form.transit_time} onChange={e => editForm({ ...form, transit_time: e.target.value })} /></div>
                 {form.transit_from.trim() && form.transit_to.trim() && (
                   <div className="flex flex-wrap gap-2">
                     {transitInApp && <button type="button" className={btn} disabled={transitBusy} onClick={showTransit}>{transitBusy ? '調べています…' : 'ルートを調べる'}</button>}
@@ -312,14 +312,14 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
                   <div className="space-y-2" data-testid="transit-result" role="radiogroup" aria-label="ルートの候補">
                     {transitRoutes.length > 1 && <p className="text-xs text-ink-2">ルートの候補です。使ったルートを選んでください（選んだルートが申請に残ります）。</p>}
                     {transitRoutes.map((r, i) => (
-                      <div key={i} data-testid="transit-option" className={`rounded-lg border bg-panel px-3 py-2 text-sm space-y-1 ${i === transitPick ? 'border-ok ring-1 ring-ok' : 'border-line'}`}>
+                      <div key={i} data-testid="transit-option" className={`rounded-lg border bg-panel px-3 py-2 text-sm space-y-1 ${i === transitPick ? 'border-ink ring-1 ring-ink' : 'border-line'}`}>
                         <label className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1">
                           {transitRoutes.length > 1 && <input type="radio" name="transit-route" className="h-4 w-4" aria-label={`候補${i + 1}${r.tags?.length ? `（${r.tags.join('・')}）` : ''}`} checked={i === transitPick} onChange={() => { setTransitPick(i); setForm({ ...form, transit_summary: r.summary }); }} />}
                           <span className="text-xs text-ink-2">約{r.minutes}分 ・ 乗換{r.transfers}回{r.fare_yen !== null ? ` ・ 運賃 ${yen(r.fare_yen)}` : ' ・ 運賃は分かりません'}</span>
-                          {r.tags?.map(t => <span key={t} className="rounded-full bg-ok-soft px-2 py-0.5 text-[11px] font-medium text-ok">{t}</span>)}
+                          {r.tags?.map(t => <span key={t} className="rounded-sm bg-soft px-1.5 py-0.5 text-[11px] font-medium text-ink-2">{t}</span>)}
                         </label>
                         <ol className="space-y-0.5 text-xs text-ink">
-                          {r.steps.map((s, j) => <li key={j}>{s.kind === 'walk' ? `🚶 徒歩 約${s.minutes}分` : `🚆 ${s.line ?? '電車・バス'}（${s.from ?? ''} → ${s.to ?? ''}）約${s.minutes}分`}</li>)}
+                          {r.steps.map((s, j) => <li key={j}>{s.kind === 'walk' ? `徒歩 約${s.minutes}分` : `${s.line ?? '電車・バス'}（${s.from ?? ''} → ${s.to ?? ''}）約${s.minutes}分`}</li>)}
                         </ol>
                       </div>
                     ))}
@@ -330,26 +330,26 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
               </div>
             )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <div><label className="text-xs text-ink-2" htmlFor="expense-amount">金額（円）</label><input id="expense-amount" type="number" min={1} className={`${inp} text-right`} value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
-                <div><label className="text-xs text-ink-2" htmlFor="expense-payment">支払方法</label>
+                <div><label className="label" htmlFor="expense-amount">金額（円）</label><input id="expense-amount" type="number" min={1} className={`${inp} text-right`} value={form.amount} onChange={e => setForm({ ...form, amount: e.target.value })} /></div>
+                <div><label className="label" htmlFor="expense-payment">支払方法</label>
                   <select id="expense-payment" className={inp} value={form.payment_method} onChange={e => setForm({ ...form, payment_method: e.target.value as 'personal' | 'company' })}><option value="personal">立替（自分で支払った）</option><option value="company">会社負担（会社カード等）</option></select></div>
               </div>
               {form.payment_method === 'personal' && <p className="text-xs text-ink-2 bg-soft rounded-lg px-3 py-2">承認後、立替金の返金対象になります。</p>}
               </>
             )}
-            <div><label className="text-xs text-ink-2" htmlFor="expense-description">備考</label><textarea id="expense-description" className={inp} rows={2} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></div>
+            <div><label className="label" htmlFor="expense-description">備考</label><textarea id="expense-description" className={inp} rows={2} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></div>
             <div>
               <span className="block text-xs text-ink-2">領収書（画像・PDF、1枚10MBまで、合計{MAX_FILES}枚まで）</span>
               {editing && editing.receipts.length > 0 && (
                 <ul className="my-2 space-y-1">
                   {editing.receipts.map(r => (
-                    <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg bg-side px-3 py-1.5 text-xs"><span className="truncate">📎 {r.filename}</span><button type="button" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-alert hover:bg-alert-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark" onClick={() => removeReceipt(r.id)}>削除</button></li>
+                    <li key={r.id} className="flex items-center justify-between gap-2 rounded-lg bg-side px-3 py-1.5 text-xs"><span className="truncate">{r.filename}</span><button type="button" className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2 text-alert hover:bg-alert-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark" onClick={() => removeReceipt(r.id)}>削除</button></li>
                   ))}
                 </ul>
               )}
               <input id="expense-receipts" type="file" multiple accept="image/*,application/pdf" className="peer sr-only" onChange={e => setFiles(Array.from(e.target.files || []))} />
               <label htmlFor="expense-receipts" className="mt-1 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-edge bg-side px-4 text-sm font-medium text-ink-2 hover:bg-soft peer-focus-visible:ring-2 peer-focus-visible:ring-mark peer-focus-visible:ring-offset-2">
-                <span aria-hidden>📎</span> 領収書を選択
+                <Icon name="clip" className="h-4 w-4" /> 領収書を選択
               </label>
               {files.length > 0 && <p className="mt-1 text-xs text-ink-3">{files.length}枚を添付します（{files.map(f => f.name).join('、')}）</p>}
             </div>

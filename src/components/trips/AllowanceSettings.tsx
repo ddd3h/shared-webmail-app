@@ -80,16 +80,16 @@ export default function AllowanceSettings({ onChanged }: { onChanged: () => void
       {draft && (
         <Modal title={draft.id ? '手当を編集' : '手当を追加'} onClose={() => setDraft(null)}>
           <div className="space-y-3">
-            <div><label className="text-xs text-ink-2" htmlFor="allowance-name">名称</label><input id="allowance-name" className={inp} placeholder="例: 現場作業手当" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></div>
+            <div><label className="label" htmlFor="allowance-name">名称</label><input id="allowance-name" className={inp} placeholder="例: 現場作業手当" value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} /></div>
             <div className="grid grid-cols-2 gap-2">
-              <div><label className="text-xs text-ink-2" htmlFor="allowance-kind">種類</label>
+              <div><label className="label" htmlFor="allowance-kind">種類</label>
                 <select id="allowance-kind" className={inp} value={draft.kind} onChange={e => setDraft({ ...draft, kind: e.target.value as 'daily' | 'addon' })}><option value="daily">日当（1つだけ選ぶ）</option><option value="addon">加算金（複数選べる）</option></select></div>
-              <div><label className="text-xs text-ink-2" htmlFor="allowance-unit">単位</label>
+              <div><label className="label" htmlFor="allowance-unit">単位</label>
                 <select id="allowance-unit" className={inp} value={draft.unit} onChange={e => setDraft({ ...draft, unit: e.target.value as Draft['unit'] })}><option value="per_day">1日あたり（日数分）</option><option value="per_night">1泊あたり（泊数分）</option><option value="per_trip">1回あたり（定額）</option></select></div>
-              <div><label className="text-xs text-ink-2" htmlFor="allowance-amount">金額（円）</label><input id="allowance-amount" type="number" min={0} className={`${inp} text-right`} value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} /></div>
-              <div><label className="text-xs text-ink-2" htmlFor="allowance-sort">表示順</label><input id="allowance-sort" type="number" min={0} className={`${inp} text-right`} value={draft.sort} onChange={e => setDraft({ ...draft, sort: e.target.value })} /></div>
+              <div><label className="label" htmlFor="allowance-amount">金額（円）</label><input id="allowance-amount" type="number" min={0} className={`${inp} text-right`} value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} /></div>
+              <div><label className="label" htmlFor="allowance-sort">表示順</label><input id="allowance-sort" type="number" min={0} className={`${inp} text-right`} value={draft.sort} onChange={e => setDraft({ ...draft, sort: e.target.value })} /></div>
             </div>
-            <div><label className="text-xs text-ink-2" htmlFor="allowance-desc">説明（申請画面に表示）</label><input id="allowance-desc" className={inp} placeholder="例: 客先・現場での作業がある場合" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></div>
+            <div><label className="label" htmlFor="allowance-desc">説明（申請画面に表示）</label><input id="allowance-desc" className={inp} placeholder="例: 客先・現場での作業がある場合" value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} /></div>
             <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg text-sm focus-within:ring-2 focus-within:ring-mark"><input type="checkbox" className="h-5 w-5 accent-primary md:h-4 md:w-4" checked={draft.is_active} onChange={e => setDraft({ ...draft, is_active: e.target.checked })} />申請画面で選べるようにする</label>
           </div>
           <div className={modalFooter}>

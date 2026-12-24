@@ -425,7 +425,7 @@ test.describe('経費の申請（画面）', () => {
     await expect(page.getByText('申請しました')).toBeVisible();
     const card = page.getByRole('button', { name: /自家用車: 自宅→/ });   // the title was made when the first figure came out, from home
     await card.click();
-    await expect(page.getByText(`🚗 自家用車: 東京都新宿区西新宿2-8-1 → ${dest}`)).toBeVisible();
+    await expect(page.getByText(`自家用車: 東京都新宿区西新宿2-8-1 → ${dest}`)).toBeVisible();
     expect(await db.expense_claims.findFirst({ where: { user_id: USERS.sato.id } })).toMatchObject({ mileage_origin: '東京都新宿区西新宿2-8-1', mileage_destination: dest });
     // editing it opens with that start, and "自宅に戻す" puts the home back
     await page.getByRole('button', { name: '編集' }).click();

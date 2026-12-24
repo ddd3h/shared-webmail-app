@@ -1,4 +1,6 @@
 'use client';
+import PageHeader from '@/components/ui/PageHeader';
+import Tabs from '@/components/ui/Tabs';
 import { useCallback, useEffect, useState } from 'react';
 import MyTrips from '@/components/trips/MyTrips';
 import AdminTrips from '@/components/trips/AdminTrips';
@@ -39,16 +41,8 @@ export default function TripsPage() {
   const tabs: { k: TabKey; l: string }[] = [{ k: 'mine', l: '自分の出張' }, ...(me.is_finance ? [{ k: 'admin' as const, l: me.role === 'admin' ? '承認' : '全員の出張' }, { k: 'settings' as const, l: '手当の設定' }] : [])];
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold text-ink">出張申請</h1>
-        <p className="hidden md:block text-xs text-ink-3 mt-0.5">出張の申請と承認、日当・加算金の計算、出張中の経費の紐付け</p>
-      </div>
-      <div className="flex gap-1 overflow-x-auto whitespace-nowrap border-b border-line scrollbar-none">
-        {tabs.map(t => (
-          <button key={t.k} type="button" onClick={() => setTab(t.k)} aria-current={tab === t.k ? 'page' : undefined}
-            className={`shrink-0 px-4 py-2.5 text-sm font-medium -mb-px border-b-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-inset ${tab === t.k ? 'border-ink text-ink' : 'border-transparent text-ink-3 hover:text-ink'}`}>{t.l}</button>
-        ))}
-      </div>
+      <PageHeader title="出張申請" />
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
       <div key={tab} className="tab-fade">
         {tab === 'mine' && <MyTrips types={types} />}
         {tab === 'admin' && <AdminTrips meId={me.id} types={types} canReview={me.role === 'admin'} />}

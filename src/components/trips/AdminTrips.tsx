@@ -1,6 +1,9 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Notice, Stat, api, btn, btnPrimary, inp, PanelSkeleton, modalFooter, LoadError } from '@/components/work/ui';
+import { Modal, Notice, Stat, Stats, api, btn, btnPrimary, inp, PanelSkeleton, modalFooter, LoadError } from '@/components/work/ui';
+import Empty from '@/components/ui/Empty';
+import { ApplicationHead, ApplicationItem } from '@/components/ui/ApplicationRow';
+import FilterPills from '@/components/ui/FilterPills';
 import TripForm, { draftFromTrip, type TripDraft } from './TripForm';
 import { TripDetail, TripHeader, type RateType, type Trip } from './shared';
 
@@ -55,30 +58,22 @@ export default function AdminTrips({ meId, types, canReview = true }: { meId: st
   return (
     <div className="space-y-4">
       {!loaded ? <PanelSkeleton cols={2} /> : !loadError ? (
-      <div className="tab-fade grid grid-cols-2 gap-2 sm:gap-3 max-w-md">
+      <Stats>
         <Stat label="承認待ちの出張" value={`${pending}件`} />
         {filter === 'pending' && <Stat label="承認待ちの手当合計" value={`¥${totalPending.toLocaleString('ja-JP')}`} />}
-      </div>
+      </Stats>
       ) : null}
       <Notice msg={msg} />
       {loadError && <LoadError message={loadError} onRetry={load} />}
-      <div className="-mx-2 flex items-center gap-2 overflow-x-auto px-2 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 scrollbar-none">
-        {FILTERS.map(f => (
-          <button key={f.k} type="button" onClick={() => setFilter(f.k)} aria-pressed={filter === f.k}
-            className={`min-h-10 shrink-0 rounded-full px-3.5 py-2 text-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-offset-1 ${filter === f.k ? 'bg-primary text-white' : 'bg-panel border border-line text-ink-2 hover:bg-side'}`}>{f.l}</button>
-        ))}
-      </div>
-      <div className={`space-y-2 ${loaded ? 'tab-fade' : ''}`}>
-        {loaded && items.length === 0 && !loadError && (
-          <div className="rounded-xl border border-dashed border-line bg-panel px-4 py-10 text-center">
-            <p className="text-sm font-medium text-ink-2">該当する出張はありません</p>
-          </div>
-        )}
+      <FilterPills filters={FILTERS} value={filter} onChange={setFilter} />
+      <div className={loaded ? 'tab-fade' : ''}>
+        {items.length > 0 && <ApplicationHead date="期間" title="行き先" meta="申請者・日数" amount="手当" />}
+        <ul className="rows">
+        {loaded && items.length === 0 && !loadError && <li><Empty icon="trip" title="該当する出張はありません" /></li>}
         {items.map(t => (
-          <div key={t.id} className="rounded-xl border border-line bg-panel">
-            <button type="button" className="w-full rounded-xl p-3 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark focus-visible:ring-inset" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? null : t.id)}><TripHeader t={t} showUser /></button>
+          <ApplicationItem key={t.id} open={open === t.id} onToggle={() => setOpen(open === t.id ? null : t.id)} line={<TripHeader t={t} showUser />}>
             {(open === t.id || t.status === 'pending') && (
-              <div className="border-t border-line p-3 space-y-3">
+              <>
                 <TripDetail t={t} />
                 <div className="flex flex-wrap items-center gap-2">
                   {t.status === 'pending' && canReview && (
@@ -93,16 +88,17 @@ export default function AdminTrips({ meId, types, canReview = true }: { meId: st
                   )}
                   {t.status === 'pending' && canReview && t.user.id === meId && <span className="text-xs text-wait">自分の申請です（管理者が複数いる場合は他の管理者が承認します）</span>}
                 </div>
-              </div>
+              </>
             )}
-          </div>
+          </ApplicationItem>
         ))}
+        </ul>
       </div>
 
       {reject && (
         <Modal title={reject.fromApproved ? '承認を取り消して却下' : '出張申請を却下'} onClose={() => setReject(null)}>
           {reject.fromApproved && <p className="mb-3 rounded-lg bg-wait-soft px-3 py-2 text-xs text-wait">承認済みの出張を却下に戻します。申請者に理由が表示されます。紐付いた経費はそのまま残ります。</p>}
-          <label className="text-xs text-ink-2" htmlFor="trip-reject-comment">理由（申請者に表示されます）</label>
+          <label className="label" htmlFor="trip-reject-comment">理由（申請者に表示されます）</label>
           <textarea id="trip-reject-comment" className={inp} rows={3} value={reject.comment} onChange={e => setReject({ ...reject, comment: e.target.value })} placeholder="例: 日程を調整してください" />
           <div className={modalFooter}>
             {rejectError && <p role="alert" className="w-full rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{rejectError}</p>}
