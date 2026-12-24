@@ -38,30 +38,30 @@ export default function VendorForm({ initial, admin, onClose, onSaved }: { initi
     <Modal title={d.id ? '取引先を編集' : '取引先を登録'} onClose={onClose}>
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-2">
-          <div><label className="text-xs text-ink-2">取引先名</label><input className={inp} placeholder="株式会社A" value={d.name} onChange={set('name')} /></div>
-          <div><label className="text-xs text-ink-2">フリガナ（任意）</label><input className={inp} value={d.name_kana} onChange={set('name_kana')} /></div>
+          <div><label className="label">取引先名</label><input className={inp} placeholder="株式会社A" value={d.name} onChange={set('name')} /></div>
+          <div><label className="label">フリガナ（任意）</label><input className={inp} value={d.name_kana} onChange={set('name_kana')} /></div>
         </div>
         <div className="grid grid-cols-[1fr_6rem] gap-2">
-          <div><label className="text-xs text-ink-2">銀行名</label><input className={inp} placeholder="みずほ銀行" value={d.bank_name} onChange={set('bank_name')} /></div>
-          <div><label className="text-xs text-ink-2">銀行コード</label><input className={inp} inputMode="numeric" maxLength={4} placeholder="0001" value={d.bank_code} onChange={set('bank_code')} /></div>
+          <div><label className="label">銀行名</label><input className={inp} placeholder="みずほ銀行" value={d.bank_name} onChange={set('bank_name')} /></div>
+          <div><label className="label">銀行コード</label><input className={inp} inputMode="numeric" maxLength={4} placeholder="0001" value={d.bank_code} onChange={set('bank_code')} /></div>
         </div>
         <div className="grid grid-cols-[1fr_6rem] gap-2">
-          <div><label className="text-xs text-ink-2">支店名</label><input className={inp} placeholder="新宿支店" value={d.branch_name} onChange={set('branch_name')} /></div>
-          <div><label className="text-xs text-ink-2">支店コード</label><input className={inp} inputMode="numeric" maxLength={3} placeholder="123" value={d.branch_code} onChange={set('branch_code')} /></div>
+          <div><label className="label">支店名</label><input className={inp} placeholder="新宿支店" value={d.branch_name} onChange={set('branch_name')} /></div>
+          <div><label className="label">支店コード</label><input className={inp} inputMode="numeric" maxLength={3} placeholder="123" value={d.branch_code} onChange={set('branch_code')} /></div>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div><label className="text-xs text-ink-2">預金種目</label>
+          <div><label className="label">預金種目</label>
             <select className={inp} value={d.account_type} onChange={set('account_type')}><option value="ordinary">普通</option><option value="checking">当座</option><option value="savings">貯蓄</option></select></div>
-          <div><label className="text-xs text-ink-2">口座番号</label><input className={inp} inputMode="numeric" maxLength={8} placeholder="1234567" value={d.account_number} onChange={set('account_number')} /></div>
+          <div><label className="label">口座番号</label><input className={inp} inputMode="numeric" maxLength={8} placeholder="1234567" value={d.account_number} onChange={set('account_number')} /></div>
         </div>
-        <div><label className="text-xs text-ink-2">口座名義（カナ）</label><input className={inp} placeholder="カ）エー" value={d.account_holder} onChange={set('account_holder')} /></div>
-        <div><label className="text-xs text-ink-2">メモ（任意）</label><input className={inp} value={d.notes} onChange={set('notes')} /></div>
+        <div><label className="label">口座名義（カナ）</label><input className={inp} placeholder="カ）エー" value={d.account_holder} onChange={set('account_holder')} /></div>
+        <div><label className="label">メモ（任意）</label><input className={inp} value={d.notes} onChange={set('notes')} /></div>
         {!admin && <p className="text-xs text-wait bg-wait-soft rounded-lg px-3 py-2">登録した口座は、管理者が請求書などと照合して「確認済」にするまで、振込の承認ができません。</p>}
         {error && <p role="alert" className="text-sm text-alert bg-alert-soft rounded-lg px-3 py-2">{error}</p>}
       </div>
       <div className="sticky -bottom-4 z-10 -mx-4 mt-4 -mb-[calc(env(safe-area-inset-bottom)+1rem)] flex justify-end gap-2 border-t border-line bg-panel px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-3 md:-mb-4 md:pb-3">
-        <button className={`${btn} min-h-10 md:min-h-0`} onClick={onClose}>閉じる</button>
-        <button className={`${btnPrimary} min-h-10 md:min-h-0`} disabled={saving || !d.name.trim() || !d.bank_name.trim() || !d.branch_name.trim() || !d.account_number || !d.account_holder.trim()} onClick={save}>{saving ? '保存中…' : '保存'}</button>
+        <button className={btn} onClick={onClose}>閉じる</button>
+        <button className={btnPrimary} disabled={saving || !d.name.trim() || !d.bank_name.trim() || !d.branch_name.trim() || !d.account_number || !d.account_holder.trim()} onClick={save}>{saving ? '保存中…' : '保存'}</button>
       </div>
     </Modal>
   );

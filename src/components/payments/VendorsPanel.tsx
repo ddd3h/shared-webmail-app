@@ -1,6 +1,7 @@
 'use client';
+import Empty from '@/components/ui/Empty';
 import { useCallback, useEffect, useState } from 'react';
-import { Notice, api, btnPrimary } from '@/components/work/ui';
+import { Notice, api, btnPrimary, textAction } from '@/components/work/ui';
 import VendorForm, { blankVendor, draftFromVendor, type VendorDraft } from './VendorForm';
 import { AccountInfo, type Vendor } from './shared';
 
@@ -32,18 +33,18 @@ export default function VendorsPanel({ admin, onChanged }: { admin: boolean; onC
       <p className="hidden text-xs text-ink-2 md:block md:text-sm">振込先の取引先と口座です。口座番号は暗号化して保存され、管理者以外には末尾4桁しか表示されません。{admin && '口座情報を変更すると「確認済」が外れ、再確認するまで承認・振込ができません。'}</p>
       <p className="text-xs text-ink-2 md:hidden">振込先の取引先と口座です。{admin ? '口座情報を変更すると「確認済」が外れ、再確認するまで承認・振込ができません。' : '登録した口座は、管理者が確認するまで承認されません。'}</p>
       <Notice msg={msg} />
-      <div className="flex justify-end"><button className={`${btnPrimary} min-h-10 md:min-h-0`} onClick={() => setForm(blankVendor())}>＋ 取引先を登録</button></div>
-      <div className="space-y-2">
-        {items.length === 0 && <p className="rounded-xl border border-dashed border-line bg-panel px-4 py-8 text-center text-sm text-ink-3">取引先はまだ登録されていません</p>}
+      <div className="flex justify-end"><button className={btnPrimary} onClick={() => setForm(blankVendor())}>＋ 取引先を登録</button></div>
+      <div className="rows">
+        {items.length === 0 && <Empty icon="bank" title="取引先はまだ登録されていません" />}
         {items.map(v => (
-          <div key={v.id} className={`rounded-xl border bg-panel p-3 space-y-2 ${v.is_active ? 'border-line' : 'border-line opacity-60'}`}>
-            <AccountInfo v={v} />
+          <div key={v.id} className={`row flex flex-wrap items-center gap-x-4 gap-y-2 ${v.is_active ? '' : 'opacity-60'}`}>
+            <div className="min-w-0 flex-1 basis-64"><AccountInfo v={v} plain /></div>
             {!v.is_active && <p className="text-xs text-ink-3">無効（新しい申請では選べません）</p>}
             {admin && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                {!v.verified && <button className="min-h-10 rounded-lg bg-ok px-3 py-2 text-white hover:bg-ok-strong md:min-h-0 md:rounded-sm md:px-2 md:py-1" onClick={() => verify(v)}>口座を確認済にする</button>}
-                <button className="inline-flex min-h-10 items-center rounded-lg px-2 text-mark hover:bg-side hover:underline md:min-h-0 md:px-0 md:hover:bg-transparent" onClick={() => setForm(draftFromVendor(v))}>編集</button>
-                <button className="inline-flex min-h-10 items-center rounded-lg px-2 text-alert hover:bg-alert-soft hover:underline md:min-h-0 md:px-0 md:hover:bg-transparent" onClick={() => remove(v)}>削除</button>
+                {!v.verified && <button className="btn-secondary btn-sm min-h-10 md:min-h-8" onClick={() => verify(v)}>口座を確認済にする</button>}
+                <button className={`${textAction} text-ink-2 hover:text-ink`} onClick={() => setForm(draftFromVendor(v))}>編集</button>
+                <button className={`${textAction} text-alert`} onClick={() => remove(v)}>削除</button>
               </div>
             )}
           </div>

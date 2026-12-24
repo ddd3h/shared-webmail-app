@@ -1,5 +1,8 @@
 'use client';
 import { dateLabel, yen } from '@/components/work/ui';
+import { ApplicationLine } from '@/components/ui/ApplicationRow';
+import Icon from '@/components/ui/Icon';
+import StatusMark, { type Progress } from '@/components/ui/StatusMark';
 import { ACCOUNT_TYPE_LABEL, FEE_BEARER_LABEL, STATUS_LABEL, transferAmount, type AccountType, type FeeBearer, type PaymentStatus } from '@/lib/payment';
 
 export type Vendor = {
@@ -17,46 +20,30 @@ export type Request = {
 };
 export type Summary = { pending: { count: number; amount: number }; approved: { count: number; amount: number }; paid: { count: number; amount: number }; overdue: number };
 
-/** Same figures card as work/ui's Stat, but the small note (count / overdue / hint) stays visible on phones too. */
-export function MoneyStat({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  return (
-    <div className="min-w-0 rounded-xl border border-line bg-panel p-2.5 sm:p-3">
-      <div className="text-[11px] sm:text-xs text-ink-3 leading-tight">{label}</div>
-      <div className="text-base sm:text-xl font-bold text-ink mt-0.5 tabular-nums break-words">{value}</div>
-      {sub && <div className="text-[10px] sm:text-[11px] text-ink-3 mt-0.5 leading-tight break-words">{sub}</div>}
-    </div>
-  );
-}
-
 /** "11/15 15日振込" */
 export const transferSlotText = (date: string, day: number) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))} ${day}日振込`;
 export const todayJst = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 
-const STYLE: Record<PaymentStatus, string> = { pending: 'bg-wait-soft text-wait', approved: 'bg-mark-soft text-mark', rejected: 'bg-alert-soft text-alert', paid: 'bg-ok-soft text-ok' };
-export const StatusBadge = ({ s }: { s: PaymentStatus }) => <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${STYLE[s]}`}>{STATUS_LABEL[s]}</span>;
+const PROGRESS: Record<PaymentStatus, Progress> = { pending: 'doing', approved: 'doing', rejected: 'no', paid: 'done' };
+export const StatusBadge = ({ s }: { s: PaymentStatus }) => <StatusMark chip progress={PROGRESS[s]} label={STATUS_LABEL[s]} />;
 
-export const VerifiedBadge = ({ v }: { v: Pick<Vendor, 'verified'> }) =>
-  v.verified
-    ? <span className="rounded-sm bg-ok-soft px-1.5 py-0.5 text-[10px] text-ok">口座確認済</span>
-    : <span className="rounded-sm bg-wait-soft px-1.5 py-0.5 text-[10px] text-wait">口座未確認</span>;
+export const VerifiedBadge = ({ v }: { v: Pick<Vendor, 'verified'> }) => <StatusMark progress={v.verified ? 'done' : 'open'} label={v.verified ? '口座確認済' : '口座未確認'} className={v.verified ? '' : '!text-wait'} />;
 
 export function RequestHeader({ r, showUser }: { r: Request; showUser?: boolean }) {
   const overdue = r.status === 'approved' && r.due_date < todayJst();
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
-          <span>期日 {dateLabel(r.due_date)}</span>
-          {r.transfer_date && r.transfer_day && <span className="rounded-sm bg-mark-soft px-1.5 py-0.5 text-mark" data-testid="transfer-slot">{transferSlotText(r.transfer_date, r.transfer_day)}</span>}
-          {(overdue || (r.transfer_late && r.transfer_date)) && <span className="rounded-sm bg-alert-soft px-1.5 py-0.5 text-alert">{overdue ? '期日超過' : '期日に間に合いません'}</span>}
-          {showUser && <span className="rounded-sm bg-soft px-1.5 py-0.5 text-ink-2">{r.user.name}</span>}
-        </div>
-        <div className="mt-0.5 text-sm font-medium text-ink wrap-break-word">{r.vendor.name} <span className="text-ink-3 font-normal">宛</span> {r.title}</div>
-      </div>
-      {r.recurring && <span className="rounded-sm bg-mark-soft px-1.5 py-0.5 text-[10px] text-mark" title="定期登録から自動で作られた申請です">定期</span>}
-      <StatusBadge s={r.status} />
-      <div className="shrink-0 text-right"><div className="text-[10px] text-ink-3">振込額</div><div className="text-base font-bold tabular-nums whitespace-nowrap">{yen(r.transfer_amount)}</div></div>
-    </div>
+    <ApplicationLine
+      date={<><span className="md:sr-only">期日 </span>{dateLabel(r.due_date)}</>}
+      title={<>{r.vendor.name} <span className="font-normal text-ink-3">宛</span> {r.title}</>}
+      meta={<>
+        {showUser && <span className="font-medium text-ink-2">{r.user.name}</span>}
+        {r.transfer_date && r.transfer_day && <span data-testid="transfer-slot">{transferSlotText(r.transfer_date, r.transfer_day)}</span>}
+        {r.recurring && <span className="text-ink-3" title="定期登録から自動で作られた申請です">定期</span>}
+        {(overdue || (r.transfer_late && r.transfer_date)) && <span className="font-semibold text-alert">{overdue ? '期日超過' : '期日に間に合いません'}</span>}
+      </>}
+      status={<StatusBadge s={r.status} />}
+      amount={yen(r.transfer_amount)}
+    />
   );
 }
 
@@ -75,11 +62,12 @@ export function Breakdown({ r }: { r: Pick<Request, 'amount' | 'deduction_amount
   );
 }
 
-export function AccountInfo({ v }: { v: Vendor }) {
+/** `plain`: without the gray box, for a place that is already one row of a list. */
+export function AccountInfo({ v, plain }: { v: Vendor; plain?: boolean }) {
   const full = v.account_number !== undefined;
   return (
-    <div className="rounded-lg bg-side px-3 py-2 text-xs text-ink-2 space-y-0.5">
-      <div className="flex flex-wrap items-center gap-2"><span className="font-semibold text-ink">{v.name}</span><VerifiedBadge v={v} /></div>
+    <div className={`space-y-0.5 text-xs text-ink-2 ${plain ? '' : 'rounded-lg bg-soft px-3 py-2'}`}>
+      <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-ink">{v.name}</span><VerifiedBadge v={v} /></div>
       <div>{v.bank_name}{full && v.bank_code ? `（${v.bank_code}）` : ''} / {v.branch_name}{full && v.branch_code ? `（${v.branch_code}）` : ''}</div>
       <div>{ACCOUNT_TYPE_LABEL[v.account_type]} {full ? <span className="font-mono tabular-nums">{v.account_number}</span> : v.account_masked}</div>
       {full && <div>名義: {v.account_holder}</div>}
@@ -92,7 +80,7 @@ export function DocLinks({ docs }: { docs: Doc[] }) {
   return (
     <div className="flex flex-wrap gap-2">
       {docs.map(d => (
-        <a key={d.id} href={`/api/payments/documents/${d.id}`} target="_blank" rel="noopener noreferrer" title="新しいタブで開きます" className="rounded-lg border border-line px-2 py-1 text-xs text-mark hover:bg-side">📎 {d.filename.length > 24 ? `${d.filename.slice(0, 21)}…` : d.filename}</a>
+        <a key={d.id} href={`/api/payments/documents/${d.id}`} target="_blank" rel="noopener noreferrer" title="新しいタブで開きます" className="inline-flex min-h-10 max-w-full items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 text-[0.8125rem] text-ink-2 hover:bg-soft hover:text-ink md:min-h-9"><Icon name="clip" className="h-3.5 w-3.5" />{d.filename.length > 24 ? `${d.filename.slice(0, 21)}…` : d.filename}</a>
       ))}
     </div>
   );
@@ -105,7 +93,7 @@ export function RequestDetail({ r }: { r: Request }) {
       <Breakdown r={r} />
       {(r.invoice_number || r.invoice_date) && <p className="text-xs text-ink-3">請求書: {r.invoice_number ?? '番号なし'}{r.invoice_date ? `（${r.invoice_date}）` : ''}</p>}
       {r.fee_bearer && <p className="text-[11px] text-ink-3">振込手数料: {FEE_BEARER_LABEL[r.fee_bearer]}</p>}
-      {r.recurring && <p className="text-[11px] text-mark">定期登録から自動で作られた申請です（金額・期日は作った時点の内容です）</p>}
+      {r.recurring && <p className="text-[11px] text-ink-3">定期登録から自動で作られた申請です（金額・期日は作った時点の内容です）</p>}
       {r.description && <p className="whitespace-pre-wrap wrap-break-word text-ink-2">{r.description}</p>}
       <DocLinks docs={r.documents} />
       {r.review_comment && (
