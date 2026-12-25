@@ -257,3 +257,6 @@ blockquote {
   user-select: none;
   white-space: nowrap;
 }
+
+/* An AI agent was found operating the browser (components/AgentGuard.tsx): everything but the cover is out of sight and out of the accessibility tree */
+html[data-agent-held] body > :not([data-agent-cover]) { visibility: hidden !important; }

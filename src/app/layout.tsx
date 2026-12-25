@@ -1,5 +1,6 @@
 import './globals.css';
 import type { ReactNode } from 'react';
+import AgentGuard from '@/components/AgentGuard';
 import SWClient from './sw-client';
 
 export const metadata = {
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-screen" suppressHydrationWarning>
         {children}
         <SWClient />
+        <AgentGuard />
       </body>
     </html>
   );

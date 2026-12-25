@@ -2,9 +2,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from '@/components/Modal';
 import AddressCheck, { type AddressResult } from '@/components/AddressCheck';
+import { waitForAgentProof } from '@/lib/agent-cover';
 import { isStandalone, rememberFlag } from '@/lib/device-key';
 
-// Every fetch of the page passes through here, so no screen has to handle these two things itself:
+// Every fetch of the page passes through here, so no screen has to handle these things itself:
 //
 // 1. The server says the session is over (401 from the app's own API): the person is taken to the login screen at once, remembering where they were
 //    (the login brings them back). Without this a screen whose session ended while it was open stays on screen with an empty list or an error.
@@ -13,6 +14,8 @@ import { isStandalone, rememberFlag } from '@/lib/device-key';
 // 3. The server says the address of the connection changed (403 `address_changed`, see lib/address-confirm.ts): the person proves who they are
 //    again in a dialog (passkey, or password and code), and the request is sent again. This one is answered on every path, /api/auth/* too
 //    (the page polls /api/auth/session), except the confirmation itself.
+// 4. The server says an AI agent operates this browser (403 `agent_detected`, see lib/agent-hold.ts): AgentGuard closes the screen until the person
+//    has stopped it and proved who they are, and the request is sent again.
 //
 // Not counted: the login steps themselves (/api/auth/*: a 401 there is an ordinary "wrong password" / "no device key"), which have their own handling.
 const IGNORED = ['/api/auth/', '/api/passkeys/auth', '/api/profile/password-reset', '/api/cron/'];
@@ -63,8 +66,8 @@ export default function SessionGuard() {
       if (res.status === 401 && !IGNORED.some(p => path.startsWith(p))) toLogin();
       if (res.status === 403 && !path.startsWith(CONFIRM_ADDRESS)) {
         const body = await res.clone().json().catch(() => null);
-        if (body?.error === 'address_changed') {
-          const r = await askAddress();
+        if (body?.error === 'address_changed' || body?.error === 'agent_detected') {
+          const r = await (body.error === 'agent_detected' ? waitForAgentProof() : askAddress());
           if (r === 'ended') { toLogin(); return res; }
           return original.call(window, again instanceof Request ? again.clone() : again, init);
         }
