@@ -82,7 +82,8 @@ test('担当者は、プロフィール画像で出る。画像がない人は�
   const asked: string[] = [];
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
   await page.route('**/api/users/*/avatar', r => { asked.push(new URL(r.request().url()).pathname); return r.fulfill({ contentType: 'image/png', body: png }); });
-  const linked = (await db.users.findUniqueOrThrow({ where: { id: USERS.sato.id } })).mattermost_user_id;
+  const before = await db.users.findMany({ where: { id: { in: [USERS.sato.id, USERS.keiri.id] } }, select: { id: true, mattermost_user_id: true } });
+  await db.users.update({ where: { id: USERS.keiri.id }, data: { mattermost_user_id: null } }); // (an earlier spec may have given one)
   await db.users.update({ where: { id: USERS.sato.id }, data: { mattermost_user_id: 'mm-split-sato' } });
   try {
     await db.threads.updateMany({ where: { subject: subjectOf(0) }, data: { assigned_user_id: USERS.sato.id } });
@@ -95,7 +96,7 @@ test('担当者は、プロフィール画像で出る。画像がない人は�
     await expect(who(1, `担当: ${USERS.keiri.name}`).locator('img')).toHaveCount(0);
     await expect(who(2, '未担当')).toBeVisible();
     expect(new Set(asked)).toEqual(new Set([`/api/users/${USERS.sato.id}/avatar`])); // nobody without a picture is asked for
-  } finally { await db.users.update({ where: { id: USERS.sato.id }, data: { mattermost_user_id: linked } }); }
+  } finally { for (const u of before) await db.users.update({ where: { id: u.id }, data: { mattermost_user_id: u.mattermost_user_id } }); }
 });
 
 test('一覧には、PCでもスマホでも差出人のアイコンが1つ出る（ロゴがなければ頭文字）', async ({ page }) => {
