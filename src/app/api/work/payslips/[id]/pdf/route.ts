@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSession, requireAuth } from '@/lib/auth';
 import { getActor, isFinance } from '@/lib/work-auth';
-import { generatePayslipPdf, payslipPdfTitle } from '@/lib/payslip-pdf';
+import { generatePayslipPdf } from '@/lib/payslip-pdf';
+import { payslipPdfTitle } from '@/lib/payslip-sheet';
+import { companyName, payslipAttendance } from '@/lib/payslip-server';
+import type { WorkerType } from '@/lib/work';
 
 // GET /api/work/payslips/:id/pdf - the statement as a PDF.
 // The owner can download their own statement; finance staff and admins can download anyone's (as with GET /api/work/payslips).
@@ -19,7 +22,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     include: {
       items: { orderBy: { sort: 'asc' } },
       expense_claims: { select: { id: true, title: true, amount: true, expense_date: true }, orderBy: { expense_date: 'asc' } },
-      user: { select: { id: true, name: true } },
+      user: { select: { id: true, name: true, worker_type: true, org_memberships: { select: { unit: { select: { name: true } } }, orderBy: [{ unit: { sort: 'asc' } }, { unit: { name: 'asc' } }] } } },
     },
   });
   // Do not tell someone who may not see the statement whether its id exists.
@@ -33,14 +36,18 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   let pdf: Uint8Array;
   try {
+    const worker_type = p.user.worker_type as WorkerType;
+    const [company, attendance] = await Promise.all([companyName(), payslipAttendance({ ...p, user: { id: p.user.id, worker_type } })]);
     pdf = await generatePayslipPdf({
       id: p.id,
       pay_month: p.pay_month,
       title: p.title,
-      status: p.status,
       pay_date: p.pay_date ? p.pay_date.toISOString().slice(0, 10) : null,
       note: p.note,
-      user: { name: p.user.name },
+      user: { name: p.user.name, worker_type },
+      company: company.name,
+      units: p.user.org_memberships.map(m => m.unit.name),
+      attendance,
       items: p.items.map(i => ({ kind: i.kind, label: i.label, amount: i.amount })),
       claims: p.expense_claims.map(c => ({ id: c.id, title: c.title, amount: c.amount, expense_date: c.expense_date.toISOString().slice(0, 10) })),
     });

@@ -12,9 +12,10 @@ vi.mock('@/lib/work-auth', () => ({
   getActor: vi.fn(),
   isFinance: vi.fn((a: { role: string; is_accounting?: boolean } | null) => !!a && (a.role === 'admin' || !!a.is_accounting)),
 }));
-vi.mock('@/lib/payslip-pdf', () => ({
-  generatePayslipPdf: vi.fn(),
-  payslipPdfTitle: vi.fn(() => '給与明細'),
+vi.mock('@/lib/payslip-pdf', () => ({ generatePayslipPdf: vi.fn() }));
+vi.mock('@/lib/payslip-server', () => ({
+  companyName: vi.fn(async () => ({ name: '株式会社サンプル', saved: '株式会社サンプル', fallback: '' })),
+  payslipAttendance: vi.fn(async () => null),
 }));
 
 import { GET } from '@/app/api/work/payslips/[id]/pdf/route';
@@ -28,7 +29,7 @@ const req = () => new NextRequest('http://localhost/api/work/payslips/slip-1/pdf
 const ctx = (id = 'slip-1') => ({ params: Promise.resolve({ id }) });
 const slip = {
   id: 'slip-1', user_id: 'u_owner', pay_month: '2026-12', title: '給与', status: 'paid', pay_date: new Date('2026-12-25T00:00:00Z'), note: 'メモ',
-  user: { id: 'u_owner', name: '佐藤 花子' },
+  user: { id: 'u_owner', name: '佐藤 花子', worker_type: 'regular', org_memberships: [{ unit: { name: '営業部' } }] },
   items: [{ kind: 'earning', label: '基本給', amount: 300000, sort: 0 }],
   expense_claims: [{ id: 'c1', title: '新幹線', amount: 2500, expense_date: new Date('2026-12-03T00:00:00Z') }],
 };
@@ -51,7 +52,7 @@ describe('GET /api/work/payslips/:id/pdf', () => {
     expect(res.headers.get('cache-control')).toContain('no-store');
     expect(Buffer.from(await res.arrayBuffer()).toString()).toMatch(/^%PDF-/);
     expect(generatePayslipPdf).toHaveBeenCalledWith(expect.objectContaining({
-      pay_month: '2026-12', pay_date: '2026-12-25', user: { name: '佐藤 花子' },
+      pay_month: '2026-12', pay_date: '2026-12-25', user: { name: '佐藤 花子', worker_type: 'regular' }, company: '株式会社サンプル', units: ['営業部'], attendance: null,
       items: [{ kind: 'earning', label: '基本給', amount: 300000 }],
       claims: [{ id: 'c1', title: '新幹線', amount: 2500, expense_date: '2026-12-03' }],
     }));
