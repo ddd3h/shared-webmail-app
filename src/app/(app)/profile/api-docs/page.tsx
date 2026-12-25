@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { API_TOKEN_SCOPE_LIST } from '@/lib/api-token-scopes';
-import { API_DOC_ENDPOINTS, API_DOC_ERRORS } from '@/lib/api-docs';
+import { API_DOC_ENDPOINTS, API_DOC_ERRORS, API_DOC_NOTES } from '@/lib/api-docs';
 import ApiDocsActions from '@/components/profile/ApiDocsActions';
 
 export const metadata: Metadata = { title: 'APIドキュメント' };
@@ -31,7 +31,7 @@ export default function ApiDocsPage() {
       <section className="border-t border-line pt-6 space-y-3">
         <h2 className="font-semibold text-ink">はじめかた</h2>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-ink-2">
-          <li>プロフィールの「APIトークン」タブで、<strong>許可するアクセス</strong>（経費申請・出張申請）を1つ以上選び、名前を付けて発行します（直近の確認から時間が経っていればパスワードの入れ直しを求めます）。</li>
+          <li>プロフィールの「APIトークン」タブで、<strong>許可するアクセス</strong>（{API_TOKEN_SCOPE_LIST.map(k => k.label).join('・')}）を1つ以上選び、名前を付けて発行します（直近の確認から時間が経っていればパスワードの入れ直しを求めます）。</li>
           <li>表示されたトークン（<code className="text-xs">swa_…</code>）は、その場で1回しか見られません。安全な場所に保存してください。許可するアクセスは、発行後にプロフィールの一覧の「アクセスを変更」から変更できます（有効なトークンのみ・有効期限は延びません）。</li>
           <li><code className="text-xs">Authorization: Bearer</code> に付けて、<code className="text-xs">/api/token/&lt;アクセス&gt;/…</code> を呼びます。</li>
         </ol>
@@ -70,7 +70,10 @@ export default function ApiDocsPage() {
         <section key={k.scope} className="border-t border-line pt-6 space-y-4" aria-label={k.label}>
           <div>
             <h2 className="font-semibold text-ink">{k.label}（<code className="text-sm">/api/token/{k.scope}</code>）</h2>
-            <p className="mt-1 text-sm text-ink-2">{k.description}。ルールは画面と同じです。返金・振込・経理の操作はできません。</p>
+            <p className="mt-1 text-sm text-ink-2">{k.description}。</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink-2">
+              {API_DOC_NOTES[k.scope].map(n => <li key={n}>{n}</li>)}
+            </ul>
           </div>
           <ul className="space-y-4">
             {API_DOC_ENDPOINTS[k.scope].map(e => (

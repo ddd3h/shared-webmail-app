@@ -10,6 +10,14 @@ export const API_TOKEN_SCOPES = {
     label: '出張申請',
     description: '自分の出張の申請・修正・取り下げ・取り消しと、承認者としての承認・却下',
   },
+  mail: {
+    label: 'メールの閲覧と下書き',
+    description: '自分が見られるメールの一覧（未読だけも可）・検索・本文の表示、既読にする、返信や新規メールの下書き作成。送信はできない',
+  },
+  mail_send: {
+    label: 'メールの送信',
+    description: '自分が返信できるメールボックスから、返信と新規メールをその場で送信する。送ったメールは取り消せない',
+  },
 } as const;
 
 export type ApiTokenScope = keyof typeof API_TOKEN_SCOPES;

@@ -149,10 +149,12 @@ export function ruleAllows(features: readonly FeatureId[], rule: FeatureRule): b
 
 // ── APIトークンのスコープと機能 ──────────────────────────────────────────────────────────
 
-/** スコープが関係する機能。スコープを増やしたらここにも足す（足し忘れは型エラーになる）。 */
-export const TOKEN_SCOPE_FEATURE: Record<ApiTokenScope, FeatureId> = {
+/** スコープが関係する機能。スコープを増やしたらここにも足す（足し忘れは型エラーになる）。null = どのアカウントでも使える（メールはオフにできない）。 */
+export const TOKEN_SCOPE_FEATURE: Record<ApiTokenScope, FeatureId | null> = {
   expenses: 'expenses',
   trips: 'expenses',
+  mail: null,
+  mail_send: null,
 };
 
 export function featureForTokenScope(scope: string | null): FeatureId | null {

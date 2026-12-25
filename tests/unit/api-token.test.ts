@@ -9,7 +9,7 @@ const at = (iso: string) => new Date(iso);
 
 describe('スコープの一覧', () => {
   it('経費申請と出張申請がある。知らないスコープは通さない', () => {
-    expect(API_TOKEN_SCOPE_LIST.map(s => s.scope)).toEqual(['expenses', 'trips']);
+    expect(API_TOKEN_SCOPE_LIST.map(s => s.scope)).toEqual(['expenses', 'trips', 'mail', 'mail_send']);
     expect(isApiTokenScope('expenses')).toBe(true);
     expect(isApiTokenScope('trips')).toBe(true);
     expect(isApiTokenScope('evaluations')).toBe(false);

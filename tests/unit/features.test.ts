@@ -103,6 +103,8 @@ describe('API token scopes follow the feature set', () => {
     expect(featureForTokenScope('expenses')).toBe('expenses');
     expect(featureForTokenScope('trips')).toBe('expenses');
     expect(featureForTokenScope('nope')).toBeNull();
+    expect(featureForTokenScope('mail')).toBeNull(); // mail cannot be switched off for an account
+    expect(featureForTokenScope('mail_send')).toBeNull();
     expect(featureForTokenScope(null)).toBeNull();
   });
 
@@ -110,6 +112,7 @@ describe('API token scopes follow the feature set', () => {
     expect(disabledScopeFeatures(FEATURE_IDS, ['expenses', 'trips'])).toEqual([]);
     expect(disabledScopeFeatures(['calendar'], ['expenses', 'trips'])).toEqual(['expenses']);
     expect(disabledScopeFeatures(['payments'], ['expenses'])).toEqual(['expenses']);
+    expect(disabledScopeFeatures([], ['mail', 'mail_send'])).toEqual([]);
   });
 });
 
