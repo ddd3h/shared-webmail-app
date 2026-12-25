@@ -89,7 +89,7 @@ for (const { name, width, height } of PHONES) {
 
     test('横に並んだ写真も、画面の幅に収まる', async ({ page }) => {
       await open(page, 'pictures', '写真が2枚並ぶメール');
-      const right = () => frame(page).evaluate((f: HTMLIFrameElement) => { const i = [...f.contentDocument!.images]; return i.length === 2 && i.every(x => x.complete && x.offsetWidth > 60) ? Math.max(...i.map(x => x.getBoundingClientRect().right)) - f.clientWidth : 999; });
+      const right = () => frame(page).evaluate((f: HTMLIFrameElement) => { const i = Array.from(f.contentDocument!.images); return i.length === 2 && i.every(x => x.complete && x.offsetWidth > 60) ? Math.max(...i.map(x => x.getBoundingClientRect().right)) - f.clientWidth : 999; });
       await expect.poll(right).toBeLessThanOrEqual(1);
     });
 
