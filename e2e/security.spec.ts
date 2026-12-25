@@ -678,7 +678,7 @@ test.describe('画面', () => {
     await expect(section.getByText('成功').first()).toBeVisible();
     page.once('dialog', d => d.accept());
     await section.getByRole('button', { name: /他の\d+台をすべてログアウト/ }).click();
-    await expect(page.getByRole('status')).toContainText('終了しました');
+    await expect(page.getByRole('status').filter({ hasText: '終了しました' })).toBeVisible(); // (the dev server has a status of its own: "Compiling...")
     expect(await sessionOf(other)).toBe(false);
     await ctx.close();
   });
