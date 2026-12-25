@@ -11,8 +11,9 @@ import { APP_ROOT } from '@/lib/app-root';
 /**
  * Send (or retry sending) a pending message by its DB id.
  * Called inline from route handlers (fire-and-forget).
+ * `onSent`: called as soon as the mail server has taken the mail, before the copy goes into the Sent folder (which can take a while).
  */
-export async function sendMailForMessage(messageId: string): Promise<void> {
+export async function sendMailForMessage(messageId: string, onSent?: () => void): Promise<void> {
   const msg = await prisma.messages.findUnique({
     where: { id: messageId },
     include: {
@@ -94,6 +95,7 @@ export async function sendMailForMessage(messageId: string): Promise<void> {
         data: { last_sent_at: new Date(), last_message_at: new Date() }
       })
     ]);
+    onSent?.();
 
     // Append to Sent folder via IMAP (best-effort)
     try {

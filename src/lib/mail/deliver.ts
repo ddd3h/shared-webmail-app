@@ -24,6 +24,8 @@ export type DeliverComposeParams = {
   html?: string | null;
   attachments?: DeliverAttachment[];
   auditActionType?: string;
+  /** Added to the audit row (a mail sent through an API token says so here). */
+  auditMetadata?: Record<string, unknown>;
 };
 
 export type DeliverReplyParams = {
@@ -38,6 +40,8 @@ export type DeliverReplyParams = {
   html?: string | null;
   attachments?: DeliverAttachment[];
   auditActionType?: string;
+  /** Added to the audit row (a mail sent through an API token says so here). */
+  auditMetadata?: Record<string, unknown>;
 };
 
 export type DeliverResult = { threadId: string; messageId: string };
@@ -183,7 +187,7 @@ export async function deliverCompose(params: DeliverComposeParams): Promise<Deli
     actionType: params.auditActionType || 'compose_sent',
     targetType: 'threads',
     targetId: thread.id,
-    metadata: { to: params.to, subject: params.subject },
+    metadata: { to: params.to, subject: params.subject, ...params.auditMetadata },
   });
 
   return { threadId: thread.id, messageId: msg.id };
@@ -266,7 +270,7 @@ export async function deliverReply(params: DeliverReplyParams): Promise<DeliverR
     actionType: params.auditActionType || 'reply_enqueued',
     targetType: 'threads',
     targetId: orig.thread_id,
-    metadata: { message_id: msg.id },
+    metadata: { message_id: msg.id, ...params.auditMetadata },
   });
 
   return { threadId: msg.thread_id, messageId: msg.id };
