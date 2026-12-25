@@ -110,7 +110,7 @@ function withKept(items: Thread[], kept: Thread[]): Thread[] {
   return [...items, ...missing].sort((a, b) => new Date(b.last).getTime() - new Date(a.last).getTime());
 }
 
-const PILL = 'flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[0.8125rem] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark md:min-h-7';
+const PILL = 'flex min-h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-2 text-[0.8125rem] max-[379px]:px-1.5 transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-mark md:min-h-7';
 const PILL_ON = 'bg-soft font-semibold text-ink';
 const PILL_OFF = 'text-ink-2 hover:bg-soft hover:text-ink';
 

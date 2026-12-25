@@ -128,6 +128,7 @@
 /* iOS zooms the page in when a field with smaller letters is tapped, and leaves it zoomed: 16px everywhere a person types or picks */
 @media (max-width: 767.98px) {
   input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), select, textarea, [contenteditable='true'] { font-size: 1rem; }
+  :is(input, textarea)::placeholder { font-size: 0.875rem; } /* the hint fits in the field again */
 }
 
 @utility btn-ghost {
