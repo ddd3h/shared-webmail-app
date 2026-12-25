@@ -6,6 +6,7 @@ import { clientIpFrom, sameNetwork } from '@/lib/client-ip';
 import { deviceFingerprint } from '@/lib/device';
 import { loadSecurityPolicy } from '@/lib/security-settings';
 import { recordSecurityEvent } from '@/lib/security-events';
+import { agentsAreStopped } from '@/lib/agent-hold';
 import { enabledFeatures, type FeatureId } from '@/lib/features';
 
 const SESSION_COOKIE = 'sid';
@@ -123,7 +124,8 @@ export type SessionEnd = 'idle' | 'ended';
 
 /** A session used from an address it was not proved from: `from` is where it began, `to` is the address of this request. */
 export type Moved = { from: string; to: string };
-export type Live = { session: Session; moved?: Moved } | { ended: SessionEnd };
+/** `agent`: held because an AI agent was found operating the browser (lib/agent-hold.ts) */
+export type Live = { session: Session; moved?: Moved; agent?: true } | { ended: SessionEnd };
 
 /**
  * The DB side of a session, checked on every request that matters: the session must still exist (revoked, user deleted), the account must still be
@@ -136,7 +138,7 @@ export async function checkLive(payload: SealedPayload, get: (name: string) => s
   const dbSession = await prisma.sessions.findUnique({
     where: { id: payload.sessionId },
     relationLoadStrategy: 'join',
-    select: { id: true, expires_at: true, created_at: true, ip_address: true, confirmed_ips: true, last_input_at: true, reauth_at: true, user: { select: { role: true, locked_at: true, feature_preset: true, feature_disabled: true } } },
+    select: { id: true, expires_at: true, created_at: true, ip_address: true, confirmed_ips: true, last_input_at: true, reauth_at: true, agent_held_at: true, user: { select: { role: true, locked_at: true, feature_preset: true, feature_disabled: true } } },
   });
   if (!dbSession) return ended();
   if (dbSession.expires_at < new Date()) {
@@ -187,6 +189,7 @@ export async function checkLive(payload: SealedPayload, get: (name: string) => s
       reauthAt: dbSession.reauth_at?.getTime(),
     },
     ...(moved ? { moved } : {}),
+    ...(dbSession.agent_held_at && agentsAreStopped(policy) ? { agent: true as const } : {}),
   };
 }
 
@@ -204,14 +207,14 @@ async function liveFromCookies(): Promise<Live | null> {
   return checkLive(payload, name => hdrs.get(name));
 }
 
-// For Route Handlers and Server Components (uses next/headers cookies). A session held for a changed address counts as none.
+// For Route Handlers and Server Components (uses next/headers cookies). A session that is held (changed address, AI agent) counts as none.
 export async function getSession(): Promise<Session | null> {
   const live = await liveFromCookies();
-  return live && 'session' in live && !live.moved ? live.session : null;
+  return live && 'session' in live && !live.moved && !live.agent ? live.session : null;
 }
 
-/** The session of this request, also while it is held for a changed address (`moved`). Only for the endpoints where the person confirms the address. */
-export async function getSessionAtNewAddress(): Promise<{ session: Session; moved?: Moved } | null> {
+/** The session of this request, also while it is held (`moved`: a changed address, `agent`: an AI agent). Only for the endpoints where the person proves who they are. */
+export async function getSessionWhileHeld(): Promise<{ session: Session; moved?: Moved; agent?: true } | null> {
   const live = await liveFromCookies();
   return live && 'session' in live ? live : null;
 }

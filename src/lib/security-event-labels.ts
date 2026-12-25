@@ -6,6 +6,7 @@ export const EVENT_LABEL: Record<string, string> = {
   new_device_login: '新しい端末からのログイン', login_country_blocked: '許可されていない国からのログイン', mfa_enabled: '2段階認証が有効になった', mfa_disabled: '2段階認証が解除された', mfa_reset: '管理者が2段階認証をリセット', mfa_recovery_used: '回復コードでログイン', mfa_locked: '認証コードの入力を何度も間違えた', policy_2fa_off: '「パスワード＋2段階認証」の必須設定がオフにされた', policy_2fa_on: '「パスワード＋2段階認証」が必須になった',
   device_login_refused: 'アプリの自動ログイン（端末の鍵）を拒否',
   bot_blocked: 'ロボット（AI・クローラ・スクリプト）の接続を拒否',
+  agent_blocked: 'AIによるブラウザの操作を見つけ、画面を閉じた', agent_confirmed: 'AIの操作を止めたあと、本人確認できたので使えるようにした', agent_confirm_failed: 'AIの操作を止めたあとの本人確認に失敗', agent_session_ended: 'AIの操作を止めたあと本人確認できず、セッションを終了',
   ip_unknown: '接続元のIPアドレスが分からないアクセスを拒否',
   lockdown_engaged: 'シャットアウト（全接続停止）を発動', lockdown_active: 'シャットアウト中のアクセスを記録', lockdown_expired: 'シャットアウトを自動解除', reachability: '接続元の応答を確認',
   account_reset_all: '管理者がアカウントを全リセット（パスキー・2段階認証・パスワード）', password_login_refused: 'パスキー登録済みのアカウントへのパスワードログインを拒否',

@@ -19,7 +19,7 @@ import { isTokenPath, scopeFromPath } from '@/lib/api-token';
 import { checkApiToken, tokenFailureResponse, touchApiToken } from '@/lib/api-token-server';
 import { featureRuleFor, ruleAllows } from '@/lib/features';
 
-const PUBLIC_PATHS = ['/login', '/reset-password', '/api/auth/login', '/api/auth/mfa/', '/api/auth/logout', '/api/auth/resume', '/api/cron/', '/api/passkeys/auth-options', '/api/passkeys/auth', '/share/mattermost/'];
+const PUBLIC_PATHS = ['/login', '/reset-password', '/api/auth/login', '/api/auth/mfa/', '/api/auth/logout', '/api/auth/resume', '/api/auth/agent-report', '/api/cron/', '/api/passkeys/auth-options', '/api/passkeys/auth', '/share/mattermost/'];
 const isStatic = (p: string) =>
   p.startsWith('/_next') || p.startsWith('/manifest') || p.startsWith('/sw.js') ||
   p.startsWith('/icon') || // icon-192.png, icon-512.png, icon-badge.png — must be fetchable unauthenticated (push notifications fetch these in the background, without a session cookie)
@@ -113,6 +113,15 @@ async function sweepResponse(req: NextRequest, ip: string, v: Extract<Verdict, {
 const CONFIRM_PATHS = ['/api/auth/confirm-address', '/confirm-address'];
 const isConfirmPath = (p: string) => CONFIRM_PATHS.some(c => p === c || p.startsWith(c + '/'));
 
+/** To the page where the person proves who they are, remembering where they were going. */
+function toConfirmPage(req: NextRequest, headers: Record<string, string>): NextResponse {
+  const url = new URL('/confirm-address', req.url);
+  const here = new URL(req.url);
+  here.searchParams.delete('_rsc');
+  url.searchParams.set('from', here.pathname + here.search);
+  return NextResponse.redirect(url, { headers });
+}
+
 const askedAt = new Map<string, number>();
 /** The note that a session was asked to confirm a new address: once per session and address in 10 minutes (the page polls). */
 async function noteAddressChange(session: Session, moved: Moved, path: string) {
@@ -131,15 +140,17 @@ async function heldForAddress(req: NextRequest, session: Session, moved: Moved):
   const headers = { 'Cache-Control': 'no-store' };
   let res: NextResponse;
   if (!isNavigation(req)) res = NextResponse.json({ error: 'address_changed' }, { status: 403, headers });
-  else {
-    const url = new URL('/confirm-address', req.url);
-    const here = new URL(req.url);
-    here.searchParams.delete('_rsc');
-    url.searchParams.set('from', here.pathname + here.search);
-    res = NextResponse.redirect(url, { headers });
-  }
+  else res = toConfirmPage(req, headers);
   await addPendingAddress(res, req, session.sessionId, moved.to); // this browser was refused from here: the proof that follows approves it
   return res;
+}
+
+/** A session in which an AI agent was found operating the browser: nothing is answered until the person has proved that it is them (lib/agent-hold.ts). */
+function heldForAgent(req: NextRequest): NextResponse {
+  if (isConfirmPath(req.nextUrl.pathname)) return NextResponse.next();
+  const headers = { 'Cache-Control': 'no-store' };
+  if (!isNavigation(req)) return NextResponse.json({ error: 'agent_detected' }, { status: 403, headers });
+  return toConfirmPage(req, headers);
 }
 
 /** Lockdown: every connection (pages, API, files, the scheduler's calls) is turned away until the admin lifts it on the server. */
@@ -238,6 +249,7 @@ export async function proxy(req: NextRequest) {
   }
   // From an address the session was not proved from (the DB knows the confirmed ones): held until the person confirms it, see lib/address-confirm.ts
   if (live.moved) return heldForAddress(req, live.session, live.moved);
+  if (live.agent) return heldForAgent(req);
 
   // Admin-only paths
   if (pathname.startsWith('/admin') || pathname.startsWith('/api/admin')) {

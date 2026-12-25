@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyAuthenticationResponse } from '@simplewebauthn/server';
-import { getSessionAtNewAddress, revokeSuspicious } from '@/lib/auth';
+import { getSessionWhileHeld, revokeSuspicious } from '@/lib/auth';
 import { PENDING_COOKIE, clearPendingAddresses, needsCode, newAddresses, pendingAddresses, proofMethod, withConfirmed } from '@/lib/address-confirm';
 import { clientIpFrom } from '@/lib/client-ip';
 import { prisma } from '@/lib/db';
@@ -13,15 +13,16 @@ import { verifyPassword } from '@/lib/password';
 import { checkRateLimit, resetRateLimit } from '@/lib/rate-limit';
 import { recordSecurityEvent } from '@/lib/security-events';
 
-// The address of this session changed (see lib/address-confirm.ts): the person proves who they are again, the way they log in, and the session
-// goes on from the new address. GET says whether that is needed here and how; POST gives the proof. Wrong proofs are limited per session:
+// This session is held, because its address changed (see lib/address-confirm.ts) or because an AI agent was found operating the browser
+// (lib/agent-hold.ts): the person proves who they are again, the way they log in, and the session goes on. One proof settles both.
+// GET says whether that is needed here, why and how; POST gives the proof. Wrong proofs are limited per session:
 // the fifth ends the session (a stolen cookie guessing the password gets five tries, then nothing).
 const MAX_WRONG = 5;
 const WINDOW_MS = 15 * 60_000;
 const NO_STORE = { 'Cache-Control': 'no-store' };
 
 async function load(req: NextRequest) {
-  const live = await getSessionAtNewAddress();
+  const live = await getSessionWhileHeld();
   if (!live) return null;
   const { session } = live;
   const row = await prisma.sessions.findUnique({
@@ -35,7 +36,7 @@ async function load(req: NextRequest) {
   const ip = clientIpFrom(name => req.headers.get(name));
   const pending = await pendingAddresses(req.cookies.get(PENDING_COOKIE)?.value, session.sessionId);
   const toApprove = newAddresses([ip, ...pending], [row.ip_address, ...row.confirmed_ips]);
-  return { session, row, user: row.user, ip, toApprove, method: proofMethod(row.user, row.user.passkey_credentials.length) };
+  return { session, row, user: row.user, ip, toApprove, agent: !!live.agent, needed: toApprove.length > 0 || !!live.agent, method: proofMethod(row.user, row.user.passkey_credentials.length) };
 }
 type Ctx = NonNullable<Awaited<ReturnType<typeof load>>>;
 
@@ -46,27 +47,29 @@ function unauthorized() {
   return res;
 }
 async function end(c: Ctx, reason: string) {
-  await revokeSuspicious(c.session.sessionId, c.session.userId, 'session_ip_mismatch', { expected: c.row.ip_address, got: c.toApprove, reason });
+  if (c.toApprove.length > 0) await revokeSuspicious(c.session.sessionId, c.session.userId, 'session_ip_mismatch', { expected: c.row.ip_address, got: c.toApprove, reason });
+  else await revokeSuspicious(c.session.sessionId, c.session.userId, 'agent_session_ended', { reason });
   return unauthorized();
 }
 
 export async function GET(req: NextRequest) {
   const c = await load(req);
   if (!c) return unauthorized();
-  if (c.toApprove.length > 0 && c.method === 'none') return end(c, 'no_proof_method'); // nothing to prove it with: the session ends, as it did before
-  return NextResponse.json({ needed: c.toApprove.length > 0, method: c.method, code: c.method === 'password' && needsCode(c.user) }, { headers: NO_STORE });
+  if (c.needed && c.method === 'none') return end(c, 'no_proof_method'); // nothing to prove it with: the session ends, as it did before
+  return NextResponse.json({ needed: c.needed, method: c.method, code: c.method === 'password' && needsCode(c.user), ...(c.agent ? { agent: true } : {}) }, { headers: NO_STORE });
 }
 
 export async function POST(req: NextRequest) {
   const c = await load(req);
   if (!c) return unauthorized();
-  if (c.toApprove.length === 0) { const res = NextResponse.json({ ok: true }, { headers: NO_STORE }); clearPendingAddresses(res); return res; }
+  if (!c.needed) { const res = NextResponse.json({ ok: true }, { headers: NO_STORE }); clearPendingAddresses(res); return res; }
   if (c.method === 'none') return end(c, 'no_proof_method');
 
   const sid = c.session.sessionId;
   const triesKey = `confirm-address:${sid}`;
   const wrong = async (error: string) => {
-    await recordSecurityEvent({ type: 'session_ip_confirm_failed', severity: 'warn', ip: c.ip, userId: c.session.userId, detail: { error, expected: c.row.ip_address, got: c.toApprove } });
+    if (c.toApprove.length > 0) await recordSecurityEvent({ type: 'session_ip_confirm_failed', severity: 'warn', ip: c.ip, userId: c.session.userId, detail: { error, expected: c.row.ip_address, got: c.toApprove } });
+    else await recordSecurityEvent({ type: 'agent_confirm_failed', severity: 'warn', ip: c.ip, userId: c.session.userId, detail: { error } });
     if (!checkRateLimit(triesKey, MAX_WRONG - 1, WINDOW_MS).allowed) return end(c, 'too_many_wrong_proofs');
     return NextResponse.json({ error }, { status: 400, headers: NO_STORE });
   };
@@ -99,8 +102,9 @@ export async function POST(req: NextRequest) {
   // the countries the login is limited to hold for every address the session is used from
   for (const ip of c.toApprove) if (!(await countryAllowed(await lookupIp(ip).catch(() => null)))) return end(c, 'country_not_allowed');
 
-  await prisma.sessions.update({ where: { id: sid }, data: { confirmed_ips: withConfirmed(c.row.confirmed_ips, c.toApprove) } });
-  await recordSecurityEvent({ type: 'session_ip_confirmed', severity: 'info', ip: c.ip, userId: c.session.userId, detail: { expected: c.row.ip_address, approved: c.toApprove, method: c.method } });
+  await prisma.sessions.update({ where: { id: sid }, data: { confirmed_ips: withConfirmed(c.row.confirmed_ips, c.toApprove), ...(c.agent ? { agent_held_at: null, agent_cleared_at: new Date() } : {}) } });
+  if (c.agent) await recordSecurityEvent({ type: 'agent_confirmed', severity: 'info', ip: c.ip, userId: c.session.userId, detail: { method: c.method } });
+  if (c.toApprove.length > 0) await recordSecurityEvent({ type: 'session_ip_confirmed', severity: 'info', ip: c.ip, userId: c.session.userId, detail: { expected: c.row.ip_address, approved: c.toApprove, method: c.method } });
   const res = NextResponse.json({ ok: true }, { headers: NO_STORE });
   clearPendingAddresses(res);
   return res;

@@ -48,7 +48,7 @@ export function startEmbeddedCollab(projectRoot: string) {
 
   // The person behind the socket: the same cookie and the same rules as every request of the app (lib/auth.ts checkLive):
   // the session still exists, the account is not locked, it is not idle or too old, and the socket comes from an address the
-  // session was proved from. A session held for a changed address may not join until the person confirms it in the app.
+  // session was proved from. A session that is held (changed address, AI agent) may not join until the person confirms it in the app.
   async function verifySession(req: http.IncomingMessage): Promise<{ userId: string } | null> {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
     if (!token) return null;
@@ -60,7 +60,7 @@ export function startEmbeddedCollab(projectRoot: string) {
       return Array.isArray(v) ? v.join(', ') : v ?? null;
     };
     const live = await liveFromToken(token, header).catch(() => null);
-    if (!live || !('session' in live) || live.moved) return null;
+    if (!live || !('session' in live) || live.moved || live.agent) return null;
     return { userId: live.session.userId };
   }
 

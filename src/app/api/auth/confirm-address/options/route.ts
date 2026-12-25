@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { generateAuthenticationOptions } from '@simplewebauthn/server';
-import { getSessionAtNewAddress } from '@/lib/auth';
+import { getSessionWhileHeld } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { storeChallenge } from '@/lib/passkey-challenge';
 import { getRpConfig } from '@/lib/passkey-rp';
 import { checkRateLimit } from '@/lib/rate-limit';
 
-// POST: the challenge for confirming a changed address with the passkey (see ../route.ts). Only the passkeys of the person of this session are offered.
+// POST: the challenge for proving with the passkey that it is the person (a changed address, or a session held for an AI agent) (see ../route.ts). Only the passkeys of the person of this session are offered.
 export async function POST(req: NextRequest) {
-  const live = await getSessionAtNewAddress();
+  const live = await getSessionWhileHeld();
   if (!live) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   const sid = live.session.sessionId;
   const limit = checkRateLimit(`confirm-address-options:${sid}`, 20, 5 * 60_000);
