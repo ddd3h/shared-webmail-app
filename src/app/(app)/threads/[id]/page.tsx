@@ -120,6 +120,7 @@ function ThreadDetailPageInner({ params }: Props) {
   const [showScrollBottom, setShowScrollBottom] = useState(false);
   const subjectRef = useRef<HTMLHeadingElement>(null); // the phone's subject, which scrolls away with the mail
   const [subjectGone, setSubjectGone] = useState(false);
+  const [scrolling, setScrolling] = useState(false); // on a phone the jump buttons lie over the text: only there while it moves
   const list = useContext(MailListContext); // the list beside this mail
   const split = useSplitView();
 
@@ -200,9 +201,11 @@ function ThreadDetailPageInner({ params }: Props) {
       const subject = subjectRef.current?.getBoundingClientRect();
       setSubjectGone(!!subject && subject.height > 0 && subject.bottom < 56); // 56: the bar that stays
     }
-    window.addEventListener('scroll', onScroll, { passive: true });
+    let still: ReturnType<typeof setTimeout>;
+    const onMove = () => { onScroll(); setScrolling(true); clearTimeout(still); still = setTimeout(() => setScrolling(false), 1500); };
+    window.addEventListener('scroll', onMove, { passive: true });
     onScroll();
-    return () => window.removeEventListener('scroll', onScroll);
+    return () => { window.removeEventListener('scroll', onMove); clearTimeout(still); };
   }, []);
 
   function flashMsg(type: 'success' | 'error', text: string) {
@@ -744,7 +747,7 @@ function ThreadDetailPageInner({ params }: Props) {
       {/* Jump to the top / the reply, on long mail. On a phone they sit above the bottom bar (about 6rem tall).
           Not while a reply or a forward is being written: they would cover its send button. */}
       {!(showReply || showForward) && (
-        <div className="fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] right-4 z-40 flex flex-col gap-2 md:bottom-6 md:right-6">
+        <div className={`fixed bottom-[calc(env(safe-area-inset-bottom)+6.5rem)] right-4 z-40 flex flex-col gap-2 transition-[opacity,visibility] duration-200 md:bottom-6 md:right-6 ${scrolling ? '' : 'max-md:invisible max-md:opacity-0'}`}>
           {showScrollTop && (
             <button type="button" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })} title="ページ先頭へ" aria-label="ページ先頭へ"
               className="grid h-11 w-11 place-items-center rounded-full border border-line bg-panel text-ink-2 shadow-lg hover:bg-soft focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:h-9 md:w-9">
