@@ -249,8 +249,8 @@ async function evaluations() {
 }
 
 async function relaxSecurity() {
-  for (const [key, value] of [['SECURITY_REQUIRE_2FA', 'off'], ['SECURITY_DEVICE_BINDING', 'off']]) await prisma.app_settings.upsert({ where: { key }, create: { key, value }, update: { value } });
-  console.log('✓ 「パスワード＋2段階認証」の必須と端末の確認をオフにしました（テスト用）');
+  for (const [key, value] of [['SECURITY_REQUIRE_2FA', 'off'], ['SECURITY_DEVICE_BINDING', 'off'], ['SECURITY_BLOCK_AGENTS', 'off']]) await prisma.app_settings.upsert({ where: { key }, create: { key, value }, update: { value } });
+  console.log('✓ 「パスワード＋2段階認証」の必須・端末の確認・AIによる操作の停止をオフにしました（テスト用）');
 }
 
 async function main() {
