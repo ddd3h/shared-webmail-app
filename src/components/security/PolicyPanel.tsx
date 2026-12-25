@@ -11,7 +11,7 @@ export default function PolicyPanel() {
 
   async function save() {
     if (!p) return;
-    const res = await fetch('/api/admin/security/policy', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ allowed_cidrs: p.allowed_cidrs, trusted_cidrs: p.trusted_cidrs ?? '', allowed_countries: p.allowed_countries, session_max_days: Number(p.session_max_days), new_device_alert: p.new_device_alert, device_binding: p.device_binding, require_2fa: p.require_2fa, mfa_trust_days: Number(p.mfa_trust_days), block_bots: p.block_bots, remember_days: Number(p.remember_days), idle_minutes: Number(p.idle_minutes), reauth_minutes: Number(p.reauth_minutes ?? 15) }) });
+    const res = await fetch('/api/admin/security/policy', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ allowed_cidrs: p.allowed_cidrs, trusted_cidrs: p.trusted_cidrs ?? '', allowed_countries: p.allowed_countries, session_max_days: Number(p.session_max_days), new_device_alert: p.new_device_alert, device_binding: p.device_binding, require_2fa: p.require_2fa, mfa_trust_days: Number(p.mfa_trust_days), block_bots: p.block_bots, block_agents: p.block_agents, remember_days: Number(p.remember_days), idle_minutes: Number(p.idle_minutes), reauth_minutes: Number(p.reauth_minutes ?? 15) }) });
     const e = await res.json().catch(() => ({}));
     setMsg(res.ok ? { ok: true, text: '保存しました' } : { ok: false, text: e.message ?? '保存できませんでした。入力を確認してください' });
   }
@@ -52,6 +52,10 @@ export default function PolicyPanel() {
       <div className="rounded-lg bg-side p-3 space-y-1">
         <label className="flex items-start gap-2 text-sm font-medium text-ink"><input type="checkbox" className="mt-1" checked={p.block_bots} onChange={e => setP({ ...p, block_bots: e.target.checked })} />AI・クローラ・スクリプトなどのロボットからの接続を拒否する（推奨）</label>
         <p className="text-xs text-ink-3">ChatGPT・Claude・Google などのAIの収集ロボット、curl・Python・自動操作ブラウザなどを、自己申告（User-Agent）で見分けて断ります。なりすまされると防げないため、IP固定のセッションや2段階認証と併用します。監視ツールなどを通すときは、環境変数 BOT_ALLOW_UA に名前を書きます。</p>
+      </div>
+      <div className="rounded-lg bg-side p-3 space-y-1">
+        <label className="flex items-start gap-2 text-sm font-medium text-ink"><input type="checkbox" className="mt-1" checked={p.block_agents} onChange={e => setP({ ...p, block_agents: e.target.checked })} />AIによるブラウザの操作を止める（推奨）</label>
+        <p className="text-xs text-ink-3">Claude in Chrome・ChatGPT・Comet など、人の代わりにブラウザを動かすAIと、自動操作のツールが対象です。見つけると画面を閉じ、本人がAIを止めて、パスキーかパスワードで確認するまで使えません。接続元のアドレスはブロックしません。名乗らず、人とそっくりに動かすAIは見分けられないことがあります。本人が発行したAPIトークンでの利用は、対象外です。</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div><label className="label">セッションの最長日数（操作を続けていても、この日数でログアウト）</label><input className="input" type="number" min={1} max={90} value={p.session_max_days} onChange={e => setP({ ...p, session_max_days: Number(e.target.value) })} /></div>

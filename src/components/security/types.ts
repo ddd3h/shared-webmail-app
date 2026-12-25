@@ -13,7 +13,7 @@ export type Overview = {
 };
 export type Person = { id: string; name: string; email: string; mfa: boolean; passkeys: number; created_at: string; last_login_at: string | null };
 export type People = { locked: { id: string; name: string; email: string }[]; people: Person[] };
-export type Policy = { allowed_cidrs: string; trusted_cidrs: string; allowed_countries: string; session_max_days: number; new_device_alert: boolean; device_binding: boolean; require_2fa: boolean; mfa_trust_days: number; block_bots: boolean; remember_days: number; idle_minutes: number; reauth_minutes?: number; your_ip: string };
+export type Policy = { allowed_cidrs: string; trusted_cidrs: string; allowed_countries: string; session_max_days: number; new_device_alert: boolean; device_binding: boolean; require_2fa: boolean; mfa_trust_days: number; block_bots: boolean; block_agents: boolean; remember_days: number; idle_minutes: number; reauth_minutes?: number; your_ip: string };
 
 export { EVENT_LABEL, reasonLabel } from '@/lib/security-event-labels';
 export const SEVERITY_STYLE = { info: 'bg-soft text-ink-2', warn: 'bg-wait-soft text-wait', alert: 'bg-alert-soft text-alert' } as const;

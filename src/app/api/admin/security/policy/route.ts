@@ -25,6 +25,7 @@ const schema = z.object({
   require_2fa: z.boolean().optional(),
   mfa_trust_days: z.number().int().min(0).max(90).optional(),
   block_bots: z.boolean().optional(),
+  block_agents: z.boolean().optional(),
   remember_days: z.number().int().min(0).max(90).optional(),
   idle_minutes: z.number().int().min(0).max(MAX_IDLE_MINUTES).optional(),
   reauth_minutes: z.number().int().min(0).max(MAX_REAUTH_MINUTES).optional(),
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
   if (!(await adminActor())) return forbidden();
   const p = await loadSecurityPolicy();
   const [cidrs, countries, trusted] = await Promise.all([getSetting('SECURITY_ALLOWED_CIDRS'), getSetting('SECURITY_ALLOWED_COUNTRIES'), getSetting('SECURITY_TRUSTED_CIDRS')]);
-  return NextResponse.json({ reauth_minutes: await reauthMinutes(), allowed_cidrs: cidrs ?? '', trusted_cidrs: trusted ?? '', allowed_countries: countries ?? '', session_max_days: p.sessionMaxDays, new_device_alert: p.newDeviceAlert, device_binding: p.deviceBinding, require_2fa: p.require2fa, mfa_trust_days: p.mfaTrustDays, block_bots: p.blockBots, remember_days: p.rememberDays, idle_minutes: p.idleMinutes, your_ip: getClientIp(req) });
+  return NextResponse.json({ reauth_minutes: await reauthMinutes(), allowed_cidrs: cidrs ?? '', trusted_cidrs: trusted ?? '', allowed_countries: countries ?? '', session_max_days: p.sessionMaxDays, new_device_alert: p.newDeviceAlert, device_binding: p.deviceBinding, require_2fa: p.require2fa, mfa_trust_days: p.mfaTrustDays, block_bots: p.blockBots, block_agents: p.blockAgents, remember_days: p.rememberDays, idle_minutes: p.idleMinutes, your_ip: getClientIp(req) });
 }
 
 // PUT /api/admin/security/policy
@@ -63,10 +64,11 @@ export async function PUT(req: NextRequest) {
   const current = await loadSecurityPolicy();
   const require_2fa = d.require_2fa ?? current.require2fa;
   const block_bots = d.block_bots ?? current.blockBots;
+  const block_agents = d.block_agents ?? current.blockAgents;
   const remember_days = d.remember_days ?? current.rememberDays;
   const idle_minutes = d.idle_minutes ?? current.idleMinutes;
   const trustedBefore = current.trustedRules;
-  await saveSecurityPolicy({ ...d, require_2fa, mfa_trust_days: d.mfa_trust_days ?? current.mfaTrustDays, block_bots, remember_days, idle_minutes }, actor.id);
+  await saveSecurityPolicy({ ...d, require_2fa, mfa_trust_days: d.mfa_trust_days ?? current.mfaTrustDays, block_bots, block_agents, remember_days, idle_minutes }, actor.id);
   if (d.reauth_minutes !== undefined) { await setSetting('SECURITY_REAUTH_MINUTES', String(d.reauth_minutes), false, actor.id); forgetReauthMinutes(); }
   if (trustedLines && trustedLines.join('\n') !== trustedBefore.join('\n')) {
     // a trusted address is never blocked automatically: a change to the list is a change to the defences, so it is recorded loudly
@@ -76,6 +78,6 @@ export async function PUT(req: NextRequest) {
     // turning the second step off is the one change that weakens every account at once: leave a loud record
     await recordSecurityEvent({ type: require_2fa ? 'policy_2fa_on' : 'policy_2fa_off', severity: require_2fa ? 'info' : 'alert', userId: actor.id });
   }
-  await logAudit({ actorUserId: actor.id, actionType: 'security_policy_update', targetType: 'app_settings', metadata: { rules: lines.length, trusted: trustedLines ?? trustedBefore, countries: d.allowed_countries, session_max_days: d.session_max_days, new_device_alert: d.new_device_alert, device_binding: d.device_binding, require_2fa, mfa_trust_days: d.mfa_trust_days ?? current.mfaTrustDays, block_bots, remember_days, idle_minutes } });
+  await logAudit({ actorUserId: actor.id, actionType: 'security_policy_update', targetType: 'app_settings', metadata: { rules: lines.length, trusted: trustedLines ?? trustedBefore, countries: d.allowed_countries, session_max_days: d.session_max_days, new_device_alert: d.new_device_alert, device_binding: d.device_binding, require_2fa, mfa_trust_days: d.mfa_trust_days ?? current.mfaTrustDays, block_bots, block_agents, remember_days, idle_minutes } });
   return NextResponse.json({ ok: true });
 }
