@@ -32,10 +32,11 @@ export function botKind(ua: string | null | undefined, allow: string[] = [], sig
   if (!s) return 'no_user_agent';
   const lower = s.toLowerCase();
   if (allow.some(a => a && lower.includes(a.toLowerCase()))) return null;
-  if (signatureAgent?.trim() || AGENT_RE.test(s)) return 'ai_agent';
   if (AI_RE.test(s)) return 'ai_crawler';
+  if (AGENT_RE.test(s)) return 'ai_agent';
   if (HEADLESS_RE.test(s)) return 'headless';
   if (SCRIPT_RE.test(s)) return 'script';
+  if (signatureAgent?.trim()) return 'ai_agent'; // last: a crawler or a script that signs its requests stays what it is
   return null;
 }
 

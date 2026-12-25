@@ -36,6 +36,8 @@ describe('botKind', () => {
     for (const token of ['Claude-Agent/1.0', 'Google-Agent', 'Manus-User/1.0']) expect(botKind(`${BROWSERS[0]}; ${token}`), token).toBe('ai_agent');
     expect(botKind(BROWSERS[0], [], '"https://chatgpt.com"')).toBe('ai_agent'); // an ordinary Chrome User-Agent: only the header tells
     expect(botKind(BROWSERS[0], [], '')).toBeNull();
+    expect(botKind('GPTBot/1.1', [], '"https://openai.com"')).toBe('ai_crawler'); // signing does not make a crawler or a script anything milder
+    expect(botKind('curl/8.5.0', [], '"https://example.com"')).toBe('script');
     expect(botKind(BROWSERS[0], [], null)).toBeNull();
     expect(botKind('Playwright/1.56.1 (x64)', ['Playwright/'], '"https://chatgpt.com"')).toBeNull();
   });
