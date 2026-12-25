@@ -116,6 +116,13 @@ function Diagram({ data, editable, onChanged }: { data: OrgData; editable: boole
     setTimeout(() => flow.fitView({ padding: 0.2, duration: 300 }), 50);
   }
 
+  const tools = (
+    <>
+      {editable && <button type="button" className={btn} onClick={arrange}>自動で整列</button>}
+      <button type="button" className={btn} onClick={() => flow.fitView({ padding: 0.2, duration: 300 })}>全体を表示</button>
+    </>
+  );
+
   return (
     <div className="space-y-2">
       <Notice msg={msg} />
@@ -124,7 +131,9 @@ function Diagram({ data, editable, onChanged }: { data: OrgData; editable: boole
           ? 'カードはドラッグで移動できます。「全体を表示」で全体を見渡せ、線の✕でつながりを外せます。「一覧」に切り替えると大きな文字で読めます。'
           : '背景をドラッグすると動かせ、「全体を表示」で全体を見渡せます。「一覧」に切り替えると大きな文字で読めます。'}
       </p>
-      <div data-testid="org-diagram" className="h-[70vh] min-h-[420px] w-full overflow-hidden rounded-lg border border-line bg-side">
+      {/* on a phone the diagram is too narrow to have the buttons on it: they would cover the top card */}
+      <div className="flex flex-wrap items-center gap-2 md:hidden">{tools}</div>
+      <div data-testid="org-diagram" className="h-[70dvh] min-h-[420px] w-full overflow-hidden rounded-lg border border-line bg-side">
         <ReactFlow<UnitNode, Edge<CutEdgeData>>
           nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes}
           onNodesChange={onNodesChange}
@@ -136,10 +145,7 @@ function Diagram({ data, editable, onChanged }: { data: OrgData; editable: boole
         >
           <Background gap={20} />
           <Controls showInteractive={false} aria-label="拡大・縮小" className="max-md:[&>button]:!h-10 max-md:[&>button]:!w-10" />
-          <Panel position="top-left" className="flex flex-wrap items-center gap-2">
-            {editable && <button type="button" className={btn} onClick={arrange}>自動で整列</button>}
-            <button type="button" className={btn} onClick={() => flow.fitView({ padding: 0.2, duration: 300 })}>全体を表示</button>
-          </Panel>
+          <Panel position="top-left" className="flex flex-wrap items-center gap-2 max-md:hidden">{tools}</Panel>
         </ReactFlow>
       </div>
       <p className="hidden text-xs text-ink-3 md:block">
