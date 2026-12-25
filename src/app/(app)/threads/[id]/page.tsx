@@ -10,6 +10,7 @@ import StatusMark, { PROGRESS_CHIP } from '@/components/ui/StatusMark';
 import { MAIL_CHANGED, MailListContext } from '@/components/threads/mail-list-context';
 import { STATUS_LABELS, STATUS_PROGRESS, type ThreadAssignee } from '@/components/threads/ThreadRow';
 import { useSplitView } from '@/hooks/useMediaQuery';
+import MessageBody from '@/components/threads/MessageBody';
 import ComposeForm, { type SendPayload } from '@/components/ComposeForm';
 import { refreshMail } from '@/lib/unread-client';
 import { escapeHtml, quoteOf, replyTarget } from '@/lib/mail/compose-body';
@@ -81,167 +82,6 @@ function getInitial(msg: Message) {
   return (msg.from.name?.[0] || msg.from.email[0]).toUpperCase();
 }
 
-// Detect if HTML email contains quoted/previous content
-function htmlHasQuote(html: string): boolean {
-  return /<blockquote/i.test(html)
-    || /class="gmail_quote"/i.test(html)
-    || /class="gmail_extra"/i.test(html)
-    || /class="yahoo_quoted"/i.test(html)
-    || /id="divRplyFwdMsg"/i.test(html)
-    || /id="appendonsend"/i.test(html);
-}
-
-// Find the line index where quoted content begins in plain text
-function findTextQuoteBoundary(text: string): number | null {
-  const lines = text.split('\n');
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i];
-    // Classic "> " quoting
-    if (line.startsWith('>')) {
-      return i > 1 && lines[i - 1].trim() === '' ? i - 1 : i;
-    }
-    // "On [date], [name] wrote:" (single or two-line version)
-    const twoLine = line + ' ' + (lines[i + 1] || '');
-    if (/^On .{5,250} wrote:\s*$/.test(twoLine) || /^On .{5,250} wrote:\s*$/.test(line)) {
-      return i > 1 && lines[i - 1].trim() === '' ? i - 1 : i;
-    }
-    // Outlook-style separators
-    if (/_{10,}/.test(line) || /^-{5,}\s*(Original Message|転送済みのメッセージ)\s*-{5,}$/i.test(line)) {
-      return i > 1 && lines[i - 1].trim() === '' ? i - 1 : i;
-    }
-  }
-  return null;
-}
-
-function linkifyText(text: string, onEmail?: (addr: string) => void): (string | JSX.Element)[] {
-  const parts: (string | JSX.Element)[] = [];
-  const re = /(https?:\/\/\S+)|([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})/g;
-  let lastIndex = 0;
-  let match;
-  while ((match = re.exec(text)) !== null) {
-    if (match.index > lastIndex) parts.push(text.slice(lastIndex, match.index));
-    if (match[1]) {
-      const url = match[1].replace(/[.,!?;:'")\]>]+$/, '');
-      parts.push(<a key={match.index} href={url} target="_blank" rel="noopener noreferrer" className="text-mark hover:underline break-all">{url}</a>);
-    } else {
-      const addr = match[2];
-      parts.push(<a key={match.index} href={`mailto:${addr}`} onClick={e => { e.preventDefault(); onEmail?.(addr); }} className="text-mark hover:underline break-all">{addr}</a>);
-    }
-    lastIndex = match.index + match[0].length;
-  }
-  if (lastIndex < text.length) parts.push(text.slice(lastIndex));
-  return parts;
-}
-
-function MessageBody({ html, text }: { html: string | null; text: string | null }) {
-  const [quoteExpanded, setQuoteExpanded] = useState(false);
-  const router = useRouter();
-  const composeTo = (addr: string) => router.push(`/threads?compose=${encodeURIComponent(addr)}`);
-  const quoteToggleClass = 'mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-md bg-soft px-3 text-xs font-medium text-ink-2 transition-colors hover:bg-line focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:min-h-7';
-
-  if (html) {
-    const hasQuote = htmlHasQuote(html);
-    const quoteHideStyle = !quoteExpanded && hasQuote
-      ? 'blockquote,.gmail_quote,.gmail_extra,.yahoo_quoted,[id="divRplyFwdMsg"],[id="appendonsend"]{display:none!important}'
-      : '';
-    const srcDoc = `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><style>
-html,body{margin:0;padding:0}
-body{font-family:'Hiragino Sans','Noto Sans JP','Noto Sans CJK JP','Yu Gothic UI',Meiryo,system-ui,sans-serif;font-size:15px;line-height:1.8;color:#171b22;word-break:break-word;overflow-wrap:break-word}
-a{color:#2257d6}img{max-width:100%!important;height:auto!important}
-table{max-width:100%!important}td,th{word-break:normal;overflow-wrap:break-word}th{white-space:nowrap}
-blockquote{border-left:2px solid #c9ced6;margin:8px 0;padding:4px 12px;color:#5f6773}
-pre{white-space:pre-wrap;font-family:inherit;word-break:break-word}
-${quoteHideStyle}
-</style></head><body>${html}</body></html>`;
-    return (
-      <div>
-        <iframe
-          key={quoteExpanded ? 'expanded' : 'collapsed'}
-          srcDoc={srcDoc}
-          sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-          className="w-full border-0 block"
-          style={{ minHeight: 24 }}
-          onLoad={(e) => {
-            const iframe = e.currentTarget;
-            const doc = iframe.contentDocument;
-            if (doc) {
-              // The iframe keeps the browser's default 150px height until we size it, and
-              // documentElement.scrollHeight is never smaller than the iframe viewport. Collapse it
-              // once so the measurement is the mail's own height (margins included) and a short
-              // mail does not keep a large empty area below it.
-              const resize = () => {
-                const body = doc.body;
-                if (!body) return;
-                iframe.style.height = '0px';
-                iframe.style.height = Math.max(doc.documentElement.scrollHeight, body.scrollHeight) + 'px';
-              };
-              resize();
-              // many mails carry images without width/height, so the height is only final once they arrive
-              for (const img of Array.from(doc.images)) {
-                if (img.complete) continue;
-                img.addEventListener('load', resize, { once: true });
-                img.addEventListener('error', resize, { once: true });
-              }
-              doc.addEventListener('click', (ev) => {
-                const a = (ev.target as HTMLElement)?.closest?.('a[href^="mailto:"]') as HTMLAnchorElement | null;
-                if (a) {
-                  ev.preventDefault();
-                  const addr = decodeURIComponent(a.getAttribute('href')!.slice(7).split('?')[0].split(',')[0]);
-                  composeTo(addr);
-                }
-              });
-            }
-          }}
-          title="メール本文"
-        />
-        {hasQuote && (
-          <button
-            type="button"
-            aria-expanded={quoteExpanded}
-            onClick={() => setQuoteExpanded(v => !v)}
-            className={quoteToggleClass}
-          >
-            <span className="tracking-widest leading-none">···</span>
-            {quoteExpanded ? '引用を閉じる' : '前のメールを表示'}
-          </button>
-        )}
-      </div>
-    );
-  }
-
-  if (text) {
-    const boundary = findTextQuoteBoundary(text);
-    const bodyClass = 'whitespace-pre-wrap break-words font-sans text-[15px] leading-[1.8] text-ink';
-    if (boundary === null) {
-      return <pre className={bodyClass}>{linkifyText(text, composeTo)}</pre>;
-    }
-    const lines = text.split('\n');
-    const main = lines.slice(0, boundary).join('\n').trimEnd();
-    const quote = lines.slice(boundary).join('\n');
-    return (
-      <div>
-        <pre className={bodyClass}>{linkifyText(main, composeTo)}</pre>
-        <button
-          type="button"
-          aria-expanded={quoteExpanded}
-          onClick={() => setQuoteExpanded(v => !v)}
-          className={quoteToggleClass}
-        >
-          <span className="tracking-widest leading-none">···</span>
-          {quoteExpanded ? '引用を閉じる' : '前のメールを表示'}
-        </button>
-        {quoteExpanded && (
-          <pre className="mt-3 whitespace-pre-wrap break-words border-l-2 border-edge pl-3 font-sans text-[15px] leading-[1.8] text-ink-3">
-            {linkifyText(quote, composeTo)}
-          </pre>
-        )}
-      </div>
-    );
-  }
-
-  return <p className="text-sm text-ink-3">本文なし</p>;
-}
-
 function ThreadDetailPageInner({ params }: Props) {
   const { id } = use(params);
   const [data, setData] = useState<ThreadData | null>(null);
@@ -278,6 +118,8 @@ function ThreadDetailPageInner({ params }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const [showScrollTop, setShowScrollTop] = useState(false);
   const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const subjectRef = useRef<HTMLHeadingElement>(null); // the phone's subject, which scrolls away with the mail
+  const [subjectGone, setSubjectGone] = useState(false);
   const list = useContext(MailListContext); // the list beside this mail
   const split = useSplitView();
 
@@ -355,6 +197,8 @@ function ThreadDetailPageInner({ params }: Props) {
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       setShowScrollTop(scrollY > 300);
       setShowScrollBottom(maxScroll - scrollY > 300);
+      const subject = subjectRef.current?.getBoundingClientRect();
+      setSubjectGone(!!subject && subject.height > 0 && subject.bottom < 56); // 56: the bar that stays
     }
     window.addEventListener('scroll', onScroll, { passive: true });
     onScroll();
@@ -664,14 +508,19 @@ function ThreadDetailPageInner({ params }: Props) {
         </div>
       )}
 
-      {/* It starts where it sticks (the top of the window), so it does not move when the scrolling begins */}
-      <div className="sticky top-0 z-30 border-b border-line bg-panel px-4 pb-2 pt-2 md:px-6 md:pt-3">
-        <div className="flex items-start gap-1.5">
+      {/* It starts where it sticks (the top of the window), so it does not move when the scrolling begins.
+          On a phone only the first row stays (this box is not there: `contents`); the subject, in full, and the chips scroll away with the mail. */}
+      <div className="max-md:contents md:sticky md:top-0 md:z-30 md:border-b md:border-line md:bg-panel md:px-6 md:pb-2 md:pt-3">
+        <div className="flex items-center gap-1.5 max-md:sticky max-md:top-0 max-md:z-30 max-md:border-b max-md:border-line max-md:bg-panel max-md:px-4 max-md:py-1.5 md:items-start">
           <Link href={backUrl} aria-label={backLabel} title={`${backLabel}へ戻る`}
             className="-ml-2.5 grid h-10 w-10 shrink-0 place-items-center rounded-lg text-ink-2 hover:bg-soft hover:text-ink focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-mark md:h-8.5 md:w-8.5 split:hidden">
             <Icon name="left" strokeWidth={1.9} />
           </Link>
-          <h1 title={data.subject || undefined} className="line-clamp-2 min-w-0 flex-1 self-center break-words text-base font-bold leading-snug text-ink md:text-lg">
+          {/* phone: where the mail is; once the subject has gone up, the subject */}
+          <p data-testid="mail-bar-title" aria-hidden={subjectGone} className={`min-w-0 flex-1 truncate text-sm md:hidden ${subjectGone ? 'font-semibold text-ink' : 'text-ink-3'}`}>
+            {subjectGone ? data.subject || '(件名なし)' : data.mailbox.name}
+          </p>
+          <h1 title={data.subject || undefined} className="line-clamp-2 min-w-0 flex-1 self-center break-words text-lg font-bold leading-snug text-ink max-md:hidden">
             {data.subject || '(件名なし)'}
           </h1>
           <button type="button" onClick={openForward} className="btn btn-secondary max-md:hidden">転送</button>
@@ -698,7 +547,9 @@ function ThreadDetailPageInner({ params }: Props) {
           </Link>
         </div>
 
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <h1 ref={subjectRef} className="break-words px-4 pt-3.5 text-lg font-bold leading-snug text-ink md:hidden">{data.subject || '(件名なし)'}</h1>
+
+        <div className="mt-1.5 flex items-center gap-1.5 max-md:mt-2.5 max-md:px-4 md:flex-wrap">
           {isTeam && (
             <Menu title="ステータスを変更" className={`${chip} font-semibold ${PROGRESS_CHIP[STATUS_PROGRESS[data.status] ?? 'off']}`}
               button={<><StatusMark progress={STATUS_PROGRESS[data.status] ?? 'off'} label={STATUS_LABELS[data.status] ?? data.status} />{down}</>}>
@@ -712,32 +563,32 @@ function ThreadDetailPageInner({ params }: Props) {
           )}
 
           {isTeam && (canAssign ? (
-            <Menu title="担当者を変更" className={`${plainChip} hover:bg-soft hover:text-ink`}
-              button={<>{assigneeIcon}<span className="max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '担当を決める'}</span>{down}</>}>
+            <Menu title="担当者を変更" shrink className={`${plainChip} hover:bg-soft hover:text-ink`}
+              button={<>{assigneeIcon}<span className="min-w-0 max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '担当を決める'}</span>{down}</>}>
               <MenuLabel>担当者</MenuLabel>
               <MenuItem selected={!data.assigned_user} onClick={() => changeAssign('')}>未担当</MenuItem>
               {users.map(u => <MenuItem key={u.id} selected={data.assigned_user?.id === u.id} onClick={() => changeAssign(u.id)}><UserAvatar userId={u.id} name={u.name} hasPicture={!!u.mattermost_user_id} className="h-5.5 w-5.5 text-[10.5px]" />{u.name}</MenuItem>)}
             </Menu>
           ) : (
-            <span title="担当変更権限がありません" className={`${plainChip} !text-ink-3`}>{assigneeIcon}<span className="max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '未担当'}</span></span>
+            <span title="担当変更権限がありません" className={`${plainChip} min-w-0 !text-ink-3`}>{assigneeIcon}<span className="min-w-0 max-w-28 truncate">{data.assigned_user ? data.assigned_user.name : '未担当'}</span></span>
           ))}
 
           {/* 重要度 (重要度モード): which panel of the list the mail is in */}
           {!data.is_spam && (
             <Menu testId="importance-chip" title="重要度を変更" width="min-w-64" className={`${plainChip} hover:bg-soft hover:text-ink`} button={<>{IMPORTANCE_LABELS[data.importance]}{down}</>}>
-              <MenuLabel>重要度{importanceReasonLabel(data.importance_reason) && <span className="ml-1.5 font-normal">{data.importance_manual ? '手で変更済み' : `自動判定: ${importanceReasonLabel(data.importance_reason)}`}</span>}</MenuLabel>
+              <MenuLabel note={importanceReasonLabel(data.importance_reason) && (data.importance_manual ? '手で変更済み' : `自動判定: ${importanceReasonLabel(data.importance_reason)}`)}>重要度</MenuLabel>
               {IMPORTANCE_LEVELS.map(level => (
                 <MenuItem key={level} testId={`importance-set-${level}`} selected={data.importance === level} onClick={() => changeImportance(level)}>{IMPORTANCE_LABELS[level]}</MenuItem>
               ))}
               <MenuLine />
-              <label data-keep-open className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-xs text-ink-2 hover:bg-soft md:min-h-8">
+              <label data-keep-open className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-xs text-ink-2 hover:bg-soft max-md:min-h-12 max-md:px-3 max-md:text-sm md:min-h-8">
                 <input type="checkbox" data-testid="importance-remember" className="h-4 w-4 shrink-0 rounded border-edge accent-primary" checked={rememberSender} onChange={e => setRememberSender(e.target.checked)} />
                 この差出人のメールも今後この段にする
               </label>
             </Menu>
           )}
 
-          <span title={data.mailbox.email_address || data.mailbox.name} className="inline-flex min-h-7 min-w-0 max-w-full items-center px-1 text-xs text-ink-3">
+          <span title={data.mailbox.email_address || data.mailbox.name} className="inline-flex min-h-7 min-w-0 max-w-full items-center px-1 text-xs text-ink-3 max-md:hidden">
             <span className="truncate">{data.mailbox.name}</span>
           </span>
         </div>
@@ -847,7 +698,7 @@ function ThreadDetailPageInner({ params }: Props) {
         </div>
 
         {/* Reply composer */}
-        <div ref={replyBoxRef} className="mt-3 max-w-3xl scroll-mt-32">
+        <div ref={replyBoxRef} className="mt-3 max-w-3xl scroll-mt-16 md:scroll-mt-32">
           {showReply ? (
             <ComposeForm
               mode="reply"
@@ -874,7 +725,7 @@ function ThreadDetailPageInner({ params }: Props) {
 
         {/* Forward composer */}
         {showForward && (
-          <div ref={forwardBoxRef} className="mt-4 max-w-3xl scroll-mt-32">
+          <div ref={forwardBoxRef} className="mt-4 max-w-3xl scroll-mt-16 md:scroll-mt-32">
             <ComposeForm
               mode="forward"
               defaultMailboxId={data?.mailbox?.id}
