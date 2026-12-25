@@ -63,7 +63,8 @@ export default function AgentGuard() {
     };
     // out of the window, over a frame (the text of a mail), while something is dragged, in a context menu: the way from there on is not seen
     const onOut = (e: PointerEvent) => { if (!e.relatedTarget || e.relatedTarget instanceof HTMLIFrameElement) pointer.lost(); };
-    const onLost = () => pointer.lost();
+    // (a field that loses the focus also sends a blur through here: only that of the window counts)
+    const onLost = (e: Event) => { if (e.type !== 'blur' || e.target === window) pointer.lost(); };
     // without it a busy page looks like a jumping pointer: such a browser is judged by the certain signs alone
     const judgesPointer = typeof PointerEvent !== 'undefined' && 'getCoalescedEvents' in PointerEvent.prototype;
 
