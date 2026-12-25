@@ -71,7 +71,7 @@
 | `ApplicationRow` | `ui/ApplicationRow.tsx` | 経費・出張・振込申請の1件 |
 | `UserAvatar` | `UserAvatar.tsx` | アプリの利用者のプロフィール画像（Mattermostの画像。なければ頭文字）。担当者・既読の人・アカウントメニューで使う |
 | `SenderAvatar` | `SenderAvatar.tsx` | 差出人のアイコン（会社のロゴや写真。なければ頭文字）。メールの一覧ではPC・スマホの両方に出す |
-| `Menu` | `ui/Menu.tsx` | 「⋯」などから開くメニュー |
+| `Menu` | `ui/Menu.tsx` | 「⋯」などから開くメニュー。スマホでは下からのシート、PCでは窓の外に出ない位置に開く |
 | `ConfirmDialog` / `AlertDialog` | `ui/Dialog.tsx` | 実行の前の確認 / お知らせ |
 | `Notice` / `Empty` | `ui/Notice.tsx` / `ui/Empty.tsx` | 結果の知らせ / 中身がないとき |
 | `Modal` | `Modal.tsx` | 入力のダイアログ（スマホでは下からのシート）。下のボタンの列には `work/ui.tsx` の `modalFooter` を使う |
