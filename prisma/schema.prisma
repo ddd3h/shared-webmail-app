@@ -722,6 +722,10 @@ model sessions {
   // other addresses the person proved who they are from (password / passkey again) after the address changed inside this session:
   // the session works from these too, so a line whose address alternates or rotates asks only once per address
   confirmed_ips    String[] @default([])
+  // an AI agent was found operating the browser (lib/agent-hold.ts): since when the session is held (null = it is not), and when the person last
+  // proved that it is them
+  agent_held_at    DateTime?
+  agent_cleared_at DateTime?
   created_at       DateTime @default(now())
 
   user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
