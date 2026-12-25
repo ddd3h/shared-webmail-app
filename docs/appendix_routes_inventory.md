@@ -120,6 +120,13 @@
 | PATCH | `/api/token/expenses/[id]` | `src/app/api/token/expenses/[id]/route.ts` |
 | DELETE | `/api/token/expenses/[id]` | `src/app/api/token/expenses/[id]/route.ts` |
 | POST | `/api/token/expenses/[id]/review` | `src/app/api/token/expenses/[id]/review/route.ts` |
+| GET | `/api/token/mail` | `src/app/api/token/mail/route.ts` |
+| GET | `/api/token/mail/mailboxes` | `src/app/api/token/mail/mailboxes/route.ts` |
+| GET | `/api/token/mail/[id]` | `src/app/api/token/mail/[id]/route.ts` |
+| POST | `/api/token/mail/[id]/read` | `src/app/api/token/mail/[id]/read/route.ts` |
+| POST | `/api/token/mail/drafts` | `src/app/api/token/mail/drafts/route.ts` |
+| POST | `/api/token/mail_send` | `src/app/api/token/mail_send/route.ts` |
+| POST | `/api/token/mail_send/[id]/reply` | `src/app/api/token/mail_send/[id]/reply/route.ts` |
 | GET | `/api/token/trips` | `src/app/api/token/trips/route.ts` |
 | POST | `/api/token/trips` | `src/app/api/token/trips/route.ts` |
 | GET | `/api/token/trips/[id]` | `src/app/api/token/trips/[id]/route.ts` |

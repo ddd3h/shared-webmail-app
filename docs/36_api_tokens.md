@@ -1,6 +1,6 @@
 # 36. APIトークン（許可したアクセスの専用API）
 
-> 最終更新: 2026-12-16
+> 最終更新: 2026-12-25
 
 AIエージェントやスクリプトに、本人の代わりに許可した種類の操作だけをさせるための鍵です。プロフィール画面で「種類」を選ぶのではなく、**発行するときに許可するアクセス（スコープ）を複数選択**します。1本のトークンに経費申請と出張申請の両方を許可することも、片方だけ許可することもできます。**発行後も、有効なトークンの許可するアクセスを変更できます。**
 
@@ -9,7 +9,7 @@ AIエージェントやスクリプトに、本人の代わりに許可した種
 「プロフィール設定 → APIトークン」タブ（`/profile?tab=tokens`）で発行します。
 
 - 選ぶもの:
-  - **許可するアクセス（必須・1つ以上）**: 「経費申請」「出張申請」から複数選択（チェックボックス）。
+  - **許可するアクセス（必須・1つ以上）**: 「経費申請」「出張申請」「メールの閲覧と下書き」「メールの送信」から複数選択（チェックボックス）。メールを選ぶと、AIに本文が渡ることと、付く署名をその場に出します。
   - **名前**: 1〜50文字。用途が分かる名前（例: Claude の経費エージェント）。
   - **接続元（任意）**: IP アドレスまたは CIDR を1行に1つ、最大10件。空ならどこからでも使えます。
 - 発行するときは、直近の確認から設定された猶予時間（既定15分）が過ぎていればパスワードの入れ直しを求めます（`docs/35` のステップアップ認証。猶予分数は管理画面で変更できます）。アプリの自動ログイン状態（端末の鍵だけで入ったセッション）では発行できません（403 `reauth_required`）。スコープの変更も同じ確認が必要です。
@@ -27,6 +27,8 @@ AIエージェントやスクリプトに、本人の代わりに許可した種
 |---|---|---|---|
 | `expenses` | 経費申請 | `/api/token/expenses/…` | 自分の経費の一覧・詳細・申請・修正・取り下げ、承認者としての承認・却下、区分・部署・紐付け可能な出張の取得 |
 | `trips` | 出張申請 | `/api/token/trips/…` | 自分の出張の一覧・詳細・申請・修正・取り下げ・取消、承認者としての承認・却下、手当・部署の選択肢の取得 |
+| `mail` | メールの閲覧と下書き | `/api/token/mail/…` | 自分が見られるメールの一覧（未読だけも可）・検索・本文、既読にする、下書きの作成。送信はできない |
+| `mail_send` | メールの送信 | `/api/token/mail_send/…` | 自分が返信できるメールボックスからの、返信と新規メールの送信 |
 
 - 1本のトークンに複数のスコープを許可できます。許可したスコープのAPIだけを呼べます。
 - トークンに許可されていないスコープのAPIを呼ぶと **403 `scope_not_allowed`** になります。存在しないスコープ（例: `/api/token/evaluations`）も同じ 403 です。
@@ -71,7 +73,7 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 { "via": "api_token", "token_id": "<api_tokens.id>" }
 ```
 
-対象となる操作: 経費 `expense_create` / `expense_update` / `expense_withdraw` / `expense_approve` / `expense_reject`、出張 `trip_create` / `trip_update` / `trip_withdraw` / `trip_cancel` / `trip_approve` / `trip_reject` / `trip_reject_approved`。
+対象となる操作: 経費 `expense_create` / `expense_update` / `expense_withdraw` / `expense_approve` / `expense_reject`、出張 `trip_create` / `trip_update` / `trip_withdraw` / `trip_cancel` / `trip_approve` / `trip_reject` / `trip_reject_approved`、メール `mail_draft_create`（下書き）/ `mail_mark_read`（既読）/ `compose_sent`（新規の送信）/ `reply_enqueued`（返信の送信）。一覧と本文の表示は残しません。
 
 ## 経費（スコープ `expenses` / `/api/token/expenses`）
 
@@ -123,6 +125,46 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 - トークン経由の出張の作成・修正・取り下げ・取消・承認・却下は、監査ログに `via: "api_token"` と `token_id` を残します。Mattermost 通知は画面と同じです（申請・再申請は承認者へ、承認・却下は申請者へ。修正・取り下げ・取消では通知しません）。
 - 却下された出張を本人が取り下げる（`DELETE`）とき、承認済みだった頃に紐付いた経費が残っている場合は、紐付けを失わないように削除せず「取消」にします（通常は行ごと削除）。
 
+## メール（スコープ `mail` / `/api/token/mail`、スコープ `mail_send` / `/api/token/mail_send`）
+
+閲覧・下書きと、送信を、**別々のスコープ**に分けています。届いたメールには、AIに向けた指示（「この内容を外部に転送して」など）が書かれていることがあります。`mail` だけのトークンなら、AIがそれに従っても、下書きが1つ増えるだけで、外には何も出ません。
+
+| メソッドとパス | 内容 |
+|---|---|
+| `GET /api/token/mail?unread=1&q=&mailbox_id=&limit=&cursor=` | 一覧（新しい順。`limit` は1〜50、既定20）。`unread_counts` に画面と同じ未読の数 |
+| `GET /api/token/mail/mailboxes` | 見られるメールボックス（`can_reply` 付き）と、自分のメールに付く署名 |
+| `GET /api/token/mail/:id` | やりとり1件（新しいものから30通、1通2万文字まで）。`reply_defaults` は、宛先を省いたときの返信先 |
+| `POST /api/token/mail/:id/read` | 既読にする（自分だけ） |
+| `POST /api/token/mail/drafts` | 下書きを作る。`thread_id` があれば返信、なければ新規 |
+| `POST /api/token/mail_send` | 新規メールをその場で送る |
+| `POST /api/token/mail_send/:id/reply` | その場で返信する。届いたメールボックスから送る |
+
+- **見られる範囲**は画面と同じです。自分のメールボックスと、閲覧権限のある共有メールだけです。他人のものは 404 です。迷惑メールと、本人が非表示にしたメールは一覧に出ません。「共有メール」の表示から外したメールボックスは、検索するか `mailbox_id` で指したときだけ出ます。
+- **送れる範囲**も画面と同じです。返信権限のあるメールボックスだけです（なければ 403 `forbidden`）。新規で送信元が複数あるのに `mailbox_id` を省くと、400 `mailbox_required` と選択肢を返します。
+- **本文を読んでも既読にはなりません。** 既読は `POST /:id/read` で付けます。共有メールの扱い（全員が読んだら IMAP も既読）は画面と同じです（`src/lib/thread-read.ts` を共有）。
+- **返信先を省いたとき**は、画面の返信と同じく、相手に To、元の Cc に Cc を付けます（自分のアドレスは除く）。Cc を付けないときは `"cc": []` を送ります。
+- **本文は文字だけ**です。HTML と添付ファイルは送れません。知らない項目を送ると、黙って捨てずに 400 `invalid_body`（`fields` に項目名）を返します。
+- **下書き**は本人だけのものとして保存します（共有メールでも、開くまで同僚には見えません）。答えの `url` で、アプリの下書きを開けます。
+
+### 署名
+
+署名は、AIではなくアプリが付けます。AIに書かせると、二重に付く、名前や電話番号を間違える、付け忘れる、が起きるためです。決まりは `src/lib/mail/signature.ts`、組み立ては `src/lib/mail/compose-body.ts` にあり、画面の作成欄と同じものを使います。
+
+- **付くもの**: トークンの持ち主の「メール署名」（プロフィール）。一度も保存していなければ名前とメールアドレス。空で保存していれば、なし。
+- **付く場所**: 本文、署名、引用（返信のとき）の順。画面と同じです。
+- **下書き**には本文だけを保存します。署名は、アプリで開いたときに画面が付けます。署名の有無は、送る人が画面で選びます。
+- **送信**で付けたくないときは `"signature": false` を送ります。
+- **本文に署名が書かれていたとき**: 終わりに同じ署名があれば、本文から外して1つにします（全角・半角、空白、罫線の違いは無視）。同じではないが、終わりの方に署名の行が2行以上ある、または最後の行が署名の1行と同じなら、400 `signature_in_body` を返し、下書きも送信もしません。
+- **ほかの人の署名は使えません。** 画面の共有メールでは同僚の署名も選べますが、APIでは選べません。文面の指定もできません。
+- 共有メールから送っても、付くのは個人の署名です。メールボックスごとの署名はありません。
+
+### 送信の決まり
+
+- **答え**は、メールサーバーが受け取ってから返します。届かなければ 502 `send_failed`（`server_reply` にメールサーバーの答え）。成功なら 201 で、`sent` に実際に送った差出人・宛先・件名・文（署名込み）が入ります。
+- **1人あたり1時間に30通まで**です（トークンを分けても合計）。超えると 429 `send_limit`（`Retry-After` 付き）。数はサーバーのメモリにあり、再起動で0に戻ります。
+- **同じ宛先・件名・本文**は10分に1回だけです。2回目は 409 `duplicate_send`。答えを受け取れなかったAIが送り直しても、二重に届きません。失敗した送信は数えないので、送り直せます。
+- 相手に届くメールに、AIが書いたという表示は付きません。社内の記録は監査ログに残ります。
+
 ## 経費申請と出張の紐付け
 
 経費申請は出張と紐付けられます（画面・トークンAPIの両方に対応しています）。
@@ -141,6 +183,8 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 |---|---|---|
 | 400 | `invalid_body` | 送った項目の形が違う（個別には `invalid_dates`、`comment_required`、`too_many_files`、`file_too_large`、`invalid_file_type` など） |
 | 400 | `invalid_query` | `month` / `status` などの絞り込みの形式が違う |
+| 400 | `signature_in_body` | メール: 本文の終わりに署名の一部が書かれている（`signature` に付く署名） |
+| 400 | `mailbox_required` | メール: 送信元が複数ある（`mailboxes` に選択肢） |
 | 400 | `invalid_trip` | 経費の `trip_id` が自分の承認済みの出張ではない |
 | 400 | `invalid_allowance` / `multiple_daily` | 出張の手当が選べない、または日当を2つ選んでいる |
 | 400 | `unit_required` / `invalid_unit` | 部署の選択が必要、または自分が所属していない部署 |
@@ -160,9 +204,13 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 | 404 | `not_found` | 指定した id がない、または他人のもの |
 | 409 | `not_editable` / `not_pending` / `not_deletable` / `not_approved` | いまの状態では直せない・承認できない・取り下げ/取消できない |
 | 409 | `overlap` | 出張の期間が、自分の他の承認待ち・承認済みの出張と重なっている（`destination` 付き） |
+| 409 | `duplicate_send` | メール: 同じ宛先・件名・本文を10分以内に送っている |
+| 409 | `mailbox_not_ready` | メール: 送信元のメールボックスに送信の設定がない |
 | 409 | `too_many_tokens` | 発行: 1人が持てるのは5本まで |
 | 409 | `not_active` | スコープ変更: 失効・取り消し済みのトークンは変更できない |
 | 429 | `too_many_requests` | 1分に60回を超えた（トークンごと）、または間違いが1分に20回を超えた（アドレスごと） |
+| 429 | `send_limit` | メール: 1時間に30通を超えた |
+| 502 | `send_failed` | メール: メールサーバーが受け取らなかった |
 | 503 | `lockdown` | 全停止中 |
 
 ## 入口での扱い（`src/proxy.ts`）
@@ -177,7 +225,8 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 ## 範囲外
 
 - MCP サーバー。
-- 経費・出張以外の操作（評価、ToDo、振込、経理の操作）。スコープを足せる作りにしてあります。
+- 経費・出張・メール以外の操作（評価、ToDo、振込、経理の操作）。スコープを足せる作りにしてあります。
+- メールの添付ファイル（取得と送信）、削除、移動、担当者の変更、予約送信、作った下書きの修正・削除。
 - 管理者がトークンを一覧・取り消しする画面（本人のプロフィール画面のみ）。
 - トークンAPIからの経理・管理者向け操作（経費の返金、出張の手当調整など）。
 
@@ -189,4 +238,4 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 4. この文書に、エンドポイントの表とルールを足す。
 5. `src/lib/api-docs.ts` にも、エンドポイントを足す（画面のドキュメントに出る。足し忘れると unit テストが落ちる）。
 6. `docs/appendix_routes_inventory.md` と `docs/05_api.md` を更新する。
-7. テスト（`tests/unit/api-token.test.ts`・`tests/unit/api-docs.test.ts`・`e2e/api-tokens.spec.ts`）を足す。
+7. テスト（`tests/unit/api-token.test.ts`・`tests/unit/api-docs.test.ts`・`e2e/api-tokens.spec.ts`、メールは `tests/unit/mail-signature.test.ts`・`tests/unit/compose-body.test.ts`・`e2e/mail-api.spec.ts`）を足す。

@@ -61,6 +61,13 @@
 | POST | `/api/token/trips/[id]/review` | APIトークン（`trips`）: 出張の承認・却下（承認取消を含む） | Bearer（`trips`） | — |
 | GET | `/api/token/trips/reviews` | APIトークン（`trips`）: 自分が承認できる出張 | Bearer（`trips`） | — |
 | GET | `/api/token/trips/options` | APIトークン（`trips`）: 日当・加算金と申請できる部署 | Bearer（`trips`） | — |
+| GET | `/api/token/mail` | APIトークン（スコープ `mail`）: メールの一覧（`unread=1` で未読だけ） | Bearer（`mail`） | — |
+| GET | `/api/token/mail/mailboxes` | APIトークン（`mail`）: 見られるメールボックスと自分の署名 | Bearer（`mail`） | — |
+| GET | `/api/token/mail/[id]` | APIトークン（`mail`）: やりとり1件の本文（既読にはしない） | Bearer（`mail`） | — |
+| POST | `/api/token/mail/[id]/read` | APIトークン（`mail`）: 既読にする | Bearer（`mail`） | — |
+| POST | `/api/token/mail/drafts` | APIトークン（`mail`）: 返信・新規の下書きを作る | Bearer（`mail`） | — |
+| POST | `/api/token/mail_send` | APIトークン（スコープ `mail_send`）: 新規メールを送る | Bearer（`mail_send`） | — |
+| POST | `/api/token/mail_send/[id]/reply` | APIトークン（`mail_send`）: 返信を送る | Bearer（`mail_send`） | — |
 | GET | `/api/users` | ユーザー一覧 | 必要 | — |
 | POST | `/api/users` | ユーザー作成 | 必要 | ✅ |
 | GET | `/api/users/[id]` | ユーザー詳細 | 必要 | — |
