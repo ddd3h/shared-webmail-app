@@ -10,6 +10,9 @@ import { PointerWatch, certainSign, type AgentSign } from '@/lib/agent-signals';
 // once the agent is stopped (the server holds the session until then, see lib/agent-hold.ts). On the pages without a session (login) the
 // screen opens again by itself when the agent is gone.
 const CHECK_EVERY_MS = 1000;
+const LOST_ON = ['blur', 'visibilitychange', 'pointercancel', 'dragend', 'contextmenu'] as const;
+// pressing one of these opens a list or a calendar of the browser itself, and the page does not see the pointer move inside it
+const OPENS_OWN_WINDOW = 'select, input[type=date], input[type=time], input[type=month], input[type=datetime-local], input[type=color], input[type=file]';
 const isConfirmPage = () => window.location.pathname === '/confirm-address'; // that page asks for the proof itself
 
 export default function AgentGuard() {
@@ -56,8 +59,9 @@ export default function AgentGuard() {
       if (!e.isTrusted) return;
       if (e.pointerType !== 'mouse') { pointer.lost(); return; }
       if (pointer.press({ x: e.clientX, y: e.clientY }, performance.now())) void report('pointer');
+      if (e.target instanceof Element && e.target.closest(OPENS_OWN_WINDOW)) pointer.lost();
     };
-    // out of the window, or over a frame (the text of a mail): the way from there on is not seen
+    // out of the window, over a frame (the text of a mail), while something is dragged, in a context menu: the way from there on is not seen
     const onOut = (e: PointerEvent) => { if (!e.relatedTarget || e.relatedTarget instanceof HTMLIFrameElement) pointer.lost(); };
     const onLost = () => pointer.lost();
     // without it a busy page looks like a jumping pointer: such a browser is judged by the certain signs alone
@@ -69,16 +73,14 @@ export default function AgentGuard() {
       window.addEventListener('pointermove', onMove, passive);
       window.addEventListener('pointerdown', onDown, passive);
       window.addEventListener('pointerout', onOut, passive);
-      window.addEventListener('blur', onLost);
-      document.addEventListener('visibilitychange', onLost);
+      for (const type of LOST_ON) window.addEventListener(type, onLost, passive);
     }
     function stop() {
       window.clearInterval(timer);
       window.removeEventListener('pointermove', onMove, passive);
       window.removeEventListener('pointerdown', onDown, passive);
       window.removeEventListener('pointerout', onOut, passive);
-      window.removeEventListener('blur', onLost);
-      document.removeEventListener('visibilitychange', onLost);
+      for (const type of LOST_ON) window.removeEventListener(type, onLost, passive);
     }
     const signOff = onAgentHeld(() => { if (!isConfirmPage()) setCover('session'); });
     check();
