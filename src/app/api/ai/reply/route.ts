@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSession, requireAuth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { getSetting } from '@/lib/settings';
+import { htmlToText } from '@/lib/html-text';
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
 
@@ -16,21 +17,6 @@ async function getOpenRouterConfig() {
     model: dbModel || process.env.OPENROUTER_MODEL || 'anthropic/claude-3.5-haiku',
     extraPrompt: dbExtraPrompt || '',
   };
-}
-
-// Strip HTML to plain text for prompt context
-function htmlToText(html: string): string {
-  return html
-    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
-    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/\s{2,}/g, ' ')
-    .trim();
 }
 
 // POST /api/ai/reply
