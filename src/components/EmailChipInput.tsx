@@ -112,13 +112,14 @@ export default function EmailChipInput({ chips, onChange, placeholder }: Props) 
           return (
             <span
               key={i}
-              className={`inline-flex items-center gap-1 pl-2.5 pr-1 py-2 sm:py-0.5 rounded-md text-xs font-medium border max-w-[240px] sm:max-w-[200px] ${
+              className={`inline-flex items-center gap-1 pl-2.5 pr-1 py-2 sm:py-0.5 rounded-md text-xs font-medium border max-w-[calc(100%-1rem)] sm:max-w-[200px] ${
                 valid
                   ? 'bg-soft text-ink border-soft'
                   : 'bg-alert-soft text-alert border-alert-line'
               }`}
             >
-              <span className="truncate">
+              {/* on a phone the whole address shows, over two lines if it must: who gets the mail has to be readable */}
+              <span className="truncate max-sm:whitespace-normal max-sm:wrap-anywhere">
                 {name ? <span className="mr-1">{name}</span> : null}
                 {name ? <span className="opacity-70 font-normal">&lt;{email}&gt;</span> : email}
               </span>
@@ -151,7 +152,8 @@ export default function EmailChipInput({ chips, onChange, placeholder }: Props) 
             }, 150);
           }}
           placeholder={chips.length === 0 ? placeholder : ''}
-          className="flex-1 min-w-[140px] min-h-10 sm:min-h-0 bg-transparent border-0 outline-hidden text-base sm:text-xs text-ink-2 placeholder-ink-3 py-1 sm:py-0.5"
+          // beside the last address until it is tapped, so it does not keep an empty line open on a phone
+          className={`flex-1 ${chips.length > 0 ? 'min-w-3 focus:min-w-[140px]' : 'min-w-[140px]'} sm:min-w-[140px] min-h-10 sm:min-h-0 bg-transparent border-0 outline-hidden text-base sm:text-xs text-ink-2 placeholder-ink-3 py-1 sm:py-0.5`}
         />
       </div>
 

@@ -1028,7 +1028,7 @@ export default function ComposeForm({
   );
 
   const fileInput = (
-    <label className={`cursor-pointer inline-flex items-center justify-center gap-1 text-xs font-medium text-ink-2 hover:text-ink min-w-10 min-h-10 sm:min-w-0 sm:min-h-0 sm:px-2.5 sm:py-1.5 rounded-lg hover:bg-soft transition-colors focus-within:ring-2 focus-within:ring-mark focus-within:ring-offset-1 border border-line bg-panel`} title="ファイル添付">
+    <label className={`cursor-pointer inline-flex items-center justify-center gap-1 text-xs font-medium text-ink-2 hover:text-ink min-w-10 min-h-10 shrink-0 px-2.5 sm:min-w-0 sm:min-h-0 sm:px-2.5 sm:py-1.5 rounded-lg hover:bg-soft transition-colors focus-within:ring-2 focus-within:ring-mark focus-within:ring-offset-1 border border-line bg-panel`} title="ファイル添付">
       <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13" />
       </svg>
