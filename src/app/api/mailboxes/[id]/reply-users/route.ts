@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSession, requireAuth } from '@/lib/auth';
+import { effectiveSignature } from '@/lib/mail/signature';
 
 // GET /api/mailboxes/[id]/reply-users
 // Returns users with can_reply permission, with their effective signatures.
@@ -36,9 +37,7 @@ export async function GET(
   const users = perms.map(p => ({
     id: p.user.id,
     name: p.user.name,
-    signature:
-      p.user.signature ??
-      (p.user.name ? `${p.user.name}${p.user.email ? '\n' + p.user.email : ''}` : ''),
+    signature: effectiveSignature(p.user),
   }));
 
   return NextResponse.json(users);

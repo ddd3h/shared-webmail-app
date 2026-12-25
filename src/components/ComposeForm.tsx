@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import type { RichEditorHandle, CollabUser } from './RichEditor';
 import { useDraft, type DraftData } from '@/hooks/useDraft';
 import { useSharedSignature } from '@/hooks/useSharedSignature';
+import { effectiveSignature } from '@/lib/mail/signature';
 import { useYjsSaver } from '@/hooks/useYjsSaver';
 import { noteDraftEvent } from '@/lib/editor-jump-ring';
 import { pickCollabSeed } from '@/lib/collab/draft-seed';
@@ -206,7 +207,7 @@ export default function ComposeForm({
     fetch('/api/user/signature')
       .then(r => r.json())
       .then(d => {
-        const sig = d.signature ?? (d.name ? `${d.name}${d.email ? '\n' + d.email : ''}` : '');
+        const sig = effectiveSignature(d);
         if (sig) setOwnSignature(sig);
         if (d.name) setDisplayName(d.name); // collaboration cursor label
       })

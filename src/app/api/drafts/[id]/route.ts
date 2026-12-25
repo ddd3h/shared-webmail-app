@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSession, requireAuth } from '@/lib/auth';
+import { effectiveSignature } from '@/lib/mail/signature';
 import { draftTargetOk } from '@/lib/rbac';
 import { checkAccess } from '@/lib/draft-access';
 import { deleteStoredFiles } from '@/lib/attachment-storage';
@@ -23,7 +24,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   // A shared draft starts with the signature of the person who made it (whoever opens it later), so say what that is.
   const creator = draft.is_shared ? await prisma.users.findUnique({ where: { id: draft.user_id }, select: { name: true, email: true, signature: true } }) : null;
-  const creator_signature = creator ? (creator.signature ?? (creator.name ? `${creator.name}${creator.email ? '\n' + creator.email : ''}` : '')) : null;
+  const creator_signature = creator ? effectiveSignature(creator) : null;
 
   const response: Record<string, unknown> = { ...draft, attachments, creator_signature };
   if (draft.yjs_state) {
