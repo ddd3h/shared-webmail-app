@@ -101,14 +101,14 @@ function Readers({ readers, className = '' }: { readers: ThreadReader[]; classNa
 }
 
 // Who takes care of it (shared mail). Nobody yet: an empty, dashed circle.
-function Assignee({ person, wide }: { person: ThreadAssignee | null; wide: boolean }) {
+function Assignee({ person, wide }: { person: ThreadAssignee | null; wide: boolean }) { // the name beside it: on a phone, and in a wide list
   const label = person ? `担当: ${person.name}` : '未担当';
   return (
     <span role="img" aria-label={label} title={label} className={`flex shrink-0 items-center gap-1.5 ${wide ? 'lg:order-4 split:w-32' : ''}`}>
       {person
         ? <UserAvatar userId={person.id} name={person.name} hasPicture={person.has_picture} tone="dark" className="h-5.5 w-5.5 text-[10.5px]" />
         : <span className="block h-5.5 w-5.5 rounded-full border-[1.5px] border-dashed border-edge" />}
-      {wide && <span className={`hidden min-w-0 truncate text-xs split:block ${person ? 'text-ink-2' : 'text-ink-3'}`}>{person?.name ?? '未担当'}</span>}
+      <span className={`min-w-0 max-w-32 truncate text-xs ${wide ? 'md:max-split:hidden split:max-w-none' : 'md:hidden'} ${person ? 'text-ink-2' : 'text-ink-3'}`}>{person?.name ?? '未担当'}</span>
     </span>
   );
 }
@@ -172,11 +172,12 @@ export default function ThreadRow({ t, index, wide, isSelected, isOpen, selectio
         <div className={`min-w-0 flex-1 ${wide ? 'lg:flex lg:items-center lg:gap-4' : ''}`}>
           <div className={`flex items-center gap-2 leading-5.5 ${wide ? 'lg:contents' : ''}`}>
             <span className={`min-w-0 flex-1 truncate text-sm ${wide ? 'lg:w-36 lg:flex-none split:w-48' : ''} ${strong || 'text-ink-2'}`}>{t.from_name || t.from_email?.split('@')[0] || '(不明)'}</span>
-            {isTeam && t.readers.length > 0 && <Readers readers={t.readers} className={wide ? 'lg:order-2' : ''} />}
+            {isTeam && t.readers.length > 0 && <Readers readers={t.readers} className={`max-md:hidden ${wide ? 'lg:order-2' : ''}`} />}
             <time dateTime={t.last} className={`shrink-0 text-xs tabular-nums ${wide ? 'lg:order-5 lg:w-21 lg:text-right' : ''} ${isUnread ? 'font-semibold text-ink-2' : 'text-ink-3'}`}>{formatDate(t.last)}</time>
           </div>
-          <div className={`flex items-center gap-2 leading-5.5 ${wide ? 'lg:contents' : ''}`}>
-            <span className={`flex min-w-0 flex-1 items-center gap-1.5 ${wide ? 'lg:order-1' : ''}`}>
+          {/* phone: the subject has a line to itself, and the state and the person of shared mail come below it */}
+          <div className={`flex items-center gap-x-2 leading-5.5 max-md:flex-wrap ${wide ? 'lg:contents' : ''}`}>
+            <span className={`flex min-w-0 flex-1 items-center gap-1.5 max-md:basis-full ${wide ? 'lg:order-1' : ''}`}>
               {((isTeam && showMailbox) || isSearching) && mailboxDot(t.mailbox_id, t.mailbox)}
               {isSearching && <span className="max-w-24 shrink-0 truncate text-xs text-ink-3">{t.mailbox}</span>}
               {/* a real link: Tab reaches it, and Ctrl/⌘-click opens a new browser tab. A plain click is the row's. */}
@@ -191,6 +192,7 @@ export default function ThreadRow({ t, index, wide, isSelected, isOpen, selectio
             </span>
             {isTeam && <span className={`shrink-0 ${wide ? 'lg:order-3 lg:w-18' : ''}`}><StatusMark progress={STATUS_PROGRESS[t.status] ?? 'off'} label={STATUS_LABELS[t.status] || t.status} /></span>}
             {isTeam && <Assignee person={t.assigned_user ?? null} wide={wide} />}
+            {isTeam && t.readers.length > 0 && <Readers readers={t.readers} className="ml-auto md:hidden" />}
           </div>
         </div>
       </div>
