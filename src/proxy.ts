@@ -46,7 +46,7 @@ function toLogin(req: NextRequest, reason?: 'idle' | 'expired'): NextResponse {
 function denied(req: NextRequest, status: 403 | 429, error: string, retryAfterSec?: number): NextResponse {
   const headers = retryAfterSec ? { 'Retry-After': String(retryAfterSec) } : undefined;
   if (req.nextUrl.pathname.startsWith('/api/')) return NextResponse.json({ error }, { status, headers });
-  return new NextResponse(status === 429 ? 'アクセスが多すぎます。しばらくしてからもう一度お試しください。' : error === 'bots_not_allowed' ? 'ロボットによるアクセスは許可されていません。' : 'アクセスが許可されていません。', { status, headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
+  return new NextResponse(status === 429 ? 'アクセスが多すぎます。しばらくしてからもう一度お試しください。' : error === 'bots_not_allowed' ? 'ロボットやAIによるアクセスは許可されていません。' : 'アクセスが許可されていません。', { status, headers: { ...headers, 'content-type': 'text/plain; charset=utf-8' } });
 }
 
 let lastUnknownNoteAt = 0;
@@ -83,17 +83,19 @@ async function botRules(req: NextRequest, ip: string): Promise<NextResponse | nu
   // route gives it anything); blocking it would also auto-block the chat server and stop every later preview.
   if (isMattermostBotUserAgent(req.headers.get('user-agent'))) return null;
   if (botBlockForcedOff()) return null;
-  const kind = botKind(req.headers.get('user-agent'), botAllowList());
+  const kind = botKind(req.headers.get('user-agent'), botAllowList(), req.headers.get('signature-agent'));
   if (!kind) return null;
-  if (!(await loadSecurityPolicy()).blockBots) return null;
+  const policy = await loadSecurityPolicy();
+  if (!(kind === 'ai_agent' ? policy.blockAgents : policy.blockBots)) return null;
   const key = `${ip}|${kind}`;
   if (Date.now() - (botNoted.get(key) ?? 0) > 60_000) {
     if (botNoted.size > 500) botNoted.clear();
     botNoted.set(key, Date.now());
     await recordSecurityEvent({ type: 'bot_blocked', severity: 'info', ip, detail: { kind, ua: req.headers.get('user-agent')?.slice(0, 200) ?? null, path: req.nextUrl.pathname } });
   }
-  // The address of a robot is blocked too (an hour the first time, for good when it comes back).
-  await blockIp({ ip, reason: `自動ブロック: ロボットの接続（${BOT_KIND_LABEL[kind]}）`, minutes: AUTO_BLOCK_MINUTES, source: 'auto' });
+  // The address of a robot is blocked too (an hour the first time, for good when it comes back). Not that of an AI agent: it works for a
+  // person, perhaps on the line the whole office uses.
+  if (kind !== 'ai_agent') await blockIp({ ip, reason: `自動ブロック: ロボットの接続（${BOT_KIND_LABEL[kind]}）`, minutes: AUTO_BLOCK_MINUTES, source: 'auto' });
   return denied(req, 403, 'bots_not_allowed');
 }
 

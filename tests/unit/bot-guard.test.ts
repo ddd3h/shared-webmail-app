@@ -32,6 +32,13 @@ describe('botKind', () => {
     for (const ua of ['Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/126.0.0.0 Safari/537.36', 'Mozilla/5.0 PhantomJS/2.1.1', 'Playwright/1.56.1 (x64; ubuntu 24.04) node/22.0', 'Mozilla/5.0 Chrome/126 Puppeteer', 'Lighthouse'])
       expect(botKind(ua), ua).toBe('headless');
   });
+  it('ブラウザを操作するAIを、User-Agent か署名のヘッダーで見分ける', () => {
+    for (const token of ['Claude-Agent/1.0', 'Google-Agent', 'Manus-User/1.0']) expect(botKind(`${BROWSERS[0]}; ${token}`), token).toBe('ai_agent');
+    expect(botKind(BROWSERS[0], [], '"https://chatgpt.com"')).toBe('ai_agent'); // an ordinary Chrome User-Agent: only the header tells
+    expect(botKind(BROWSERS[0], [], '')).toBeNull();
+    expect(botKind(BROWSERS[0], [], null)).toBeNull();
+    expect(botKind('Playwright/1.56.1 (x64)', ['Playwright/'], '"https://chatgpt.com"')).toBeNull();
+  });
   it('User-Agent が無い接続は断る', () => {
     expect(botKind(undefined)).toBe('no_user_agent');
     expect(botKind(null)).toBe('no_user_agent');
