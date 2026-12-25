@@ -170,7 +170,7 @@ export default function ComposeForm({
   // carried across the switch (carryRef) instead of being lost when the editor is rebuilt.
   const collab = isTeam;
   const carryRef = useRef<string | null>(null);
-  // the body of an old shared draft saved only as HTML (from before the body was kept in Yjs): put into the empty doc once
+  // the body of a draft that is saved only as HTML (from before the body was kept in Yjs, or made by the mail API): put into the empty doc once
   const legacySeedRef = useRef<string | null>(null);
 
   // For team replies, all participants must share ONE draft (= one Yjs room).
@@ -294,7 +294,7 @@ export default function ComposeForm({
       .then(async d => {
         if (!d.id) { loadedDraftRef.current = null; setDraftReady(true); return; } // gone (sent, deleted): start empty
         if (d.to_raw) setToChips(d.to_raw.split(/[,;]\s*/).map((s: string) => s.trim()).filter(Boolean));
-        if (d.cc_raw) {
+        if (typeof d.cc_raw === 'string') { // '' = made with no Cc on purpose (the mail API): the Cc of the mail that is answered is not filled in
           const cc = d.cc_raw.split(/[,;]\s*/).map((s: string) => s.trim()).filter(Boolean);
           setCcChips(cc);
           if (cc.length) setShowCc(true);
@@ -314,7 +314,7 @@ export default function ComposeForm({
         if (d.html_body && !d.yjs_state_b64) {
           setEditorBody(d.html_body);
           richContentRef.current = d.html_body;
-          if (d.is_shared) legacySeedRef.current = d.html_body;
+          legacySeedRef.current = d.html_body; // (only a shared editor starts from it; a draft made by the mail API in a shared mailbox is not shared until it is opened)
         }
         if (ydocRef.current) applyYjsState((await loadYjsLibs()).Y, ydocRef.current);
         setDraftReady(true);
