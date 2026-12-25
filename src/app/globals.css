@@ -125,6 +125,11 @@
   .btn-sm { padding-left: 0.875rem; padding-right: 0.875rem; }
 }
 
+/* iOS zooms the page in when a field with smaller letters is tapped, and leaves it zoomed: 16px everywhere a person types or picks */
+@media (max-width: 767.98px) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), select, textarea, [contenteditable='true'] { font-size: 1rem; }
+}
+
 @utility btn-ghost {
   @apply btn bg-transparent text-ink-2 hover:bg-soft hover:text-ink;
 }
