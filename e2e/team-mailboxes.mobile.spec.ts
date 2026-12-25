@@ -13,7 +13,7 @@ test.describe('スマホ: 共有メールのメールボックス', () => {
     await page.goto('/threads');
     await page.locator('button', { hasText: '共有メール' }).first().click();
     const menu = page.getByTestId('team-mailbox-menu');
-    const entry = (name: string | RegExp) => page.getByTestId('mail-list').getByRole('button', { name }).last();
+    const entry = (name: string | RegExp) => page.getByRole('dialog').getByRole('button', { name }).last(); // the menu comes up from the bottom
     await menu.click();
     for (const name of Object.values(BOX_NAMES)) {
       const b = (await entry(new RegExp(name)).boundingBox())!;

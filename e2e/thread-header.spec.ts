@@ -17,10 +17,11 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await db.messages.deleteMany({}); await db.threads.deleteMany({}); });
 
-// the top of the sticky header (the row with the subject), measured while scrolling
+// the top of the part that stays (PC: the subject and the chips. Phone: the row with 返信), measured while scrolling
 const headerTop = (page: Page) => page.evaluate(() => {
-  const h1 = Array.from(document.querySelectorAll('h1')).find(h => h.textContent?.includes('スクロールの確認用メール')); // not the list's own heading
-  const bar = h1?.closest('.sticky') as HTMLElement | null;
+  const h1 = Array.from(document.querySelectorAll('h1')).filter(h => h.textContent?.includes('スクロールの確認用メール')); // not the list's own heading
+  let bar: Element | null | undefined = [document.querySelector('[data-testid="mail-bar-title"]'), ...h1].find(e => e?.checkVisibility());
+  while (bar && getComputedStyle(bar).position !== 'sticky') bar = bar.parentElement;
   return bar ? Math.round(bar.getBoundingClientRect().top) : null;
 });
 
