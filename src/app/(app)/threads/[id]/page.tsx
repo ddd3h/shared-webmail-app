@@ -12,6 +12,7 @@ import { STATUS_LABELS, STATUS_PROGRESS, type ThreadAssignee } from '@/component
 import { useSplitView } from '@/hooks/useMediaQuery';
 import ComposeForm, { type SendPayload } from '@/components/ComposeForm';
 import { refreshMail } from '@/lib/unread-client';
+import { escapeHtml, quoteOf, replyTarget } from '@/lib/mail/compose-body';
 import { IMPORTANCE_LABELS, IMPORTANCE_LEVELS, importanceReasonLabel, type ImportanceLevel } from '@/lib/importance';
 
 type Props = { params: Promise<{ id: string }> };
@@ -110,10 +111,6 @@ function findTextQuoteBoundary(text: string): number | null {
     }
   }
   return null;
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function linkifyText(text: string, onEmail?: (addr: string) => void): (string | JSX.Element)[] {
@@ -371,17 +368,13 @@ function ThreadDetailPageInner({ params }: Props) {
 
   function openReply() {
     const mailboxEmail = data?.mailbox?.email_address;
-    const lastIncoming = data?.messages?.slice().reverse().find(
-      m => m.direction === 'incoming' && m.from.email !== mailboxEmail
-    );
-    const replyTarget = lastIncoming || data?.messages?.[data.messages.length - 1];
-    lastIncomingIdRef.current = replyTarget?.id || '';
-    if (lastIncoming) {
+    const { target, incoming } = replyTarget((data?.messages ?? []).map(m => ({ ...m, from_email: m.from.email, from_name: m.from.name })), mailboxEmail);
+    lastIncomingIdRef.current = target?.id || '';
+    if (target && incoming) {
+      const lastIncoming = target;
       setReplyInitialTo([lastIncoming.from.email]);
       setReplyInitialCc((lastIncoming.cc || '').split(/,\s*/).map((s: string) => s.trim()).filter(Boolean));
-      const qHtml = lastIncoming.html_body
-        || `<pre style="white-space:pre-wrap;font-family:inherit">${escapeHtml(lastIncoming.text_body || '')}</pre>`;
-      setReplyQuote({ header: `${formatDate(lastIncoming.sent_at)}、${lastIncoming.from.name || lastIncoming.from.email || ''}:`, html: qHtml });
+      setReplyQuote(quoteOf(lastIncoming));
     } else {
       setReplyInitialTo([]);
       setReplyInitialCc([]);

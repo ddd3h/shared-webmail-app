@@ -6,6 +6,7 @@ import type { RichEditorHandle, CollabUser } from './RichEditor';
 import { useDraft, type DraftData } from '@/hooks/useDraft';
 import { useSharedSignature } from '@/hooks/useSharedSignature';
 import { effectiveSignature } from '@/lib/mail/signature';
+import { buildMailBody } from '@/lib/mail/compose-body';
 import { useYjsSaver } from '@/hooks/useYjsSaver';
 import { noteDraftEvent } from '@/lib/editor-jump-ring';
 import { pickCollabSeed } from '@/lib/collab/draft-seed';
@@ -526,14 +527,7 @@ export default function ComposeForm({
   function buildSendPayload(): SendPayload {
     const editorHtml = editorRef.current?.getHTML() || '';
     const editorText = editorRef.current?.getText() || '';
-    const sigSection = signature && sigVisible
-      ? `<p>${signature.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</p>`
-      : '';
-    let html = editorHtml + sigSection;
-    if (mode === 'reply' && quote) {
-      html += `<p style="color:#6b7280;font-size:12px;margin-top:16px">${quote.header}</p><blockquote style="border-left:3px solid #d1d5db;margin:8px 0;padding:4px 12px;color:#6b7280">${quote.html}</blockquote>`;
-    }
-    const text = signature && sigVisible ? `${editorText}\n\n${signature}` : editorText;
+    const { html, text } = buildMailBody({ html: editorHtml, text: editorText, signature: sigVisible ? signature : '', quote: mode === 'reply' ? quote : null });
     return {
       mailboxId: selectedMailbox, to: toChips, cc: ccChips, bcc: bccChips, subject, html, text,
       draftAttachmentIds: savedAtts.map(a => a.id),
