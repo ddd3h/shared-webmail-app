@@ -34,6 +34,8 @@
 | POST | `/api/auth/login` | パスワードログイン | 不要 | — |
 | POST | `/api/auth/logout` | ログアウト | 不要 | — |
 | GET | `/api/auth/session` | セッション確認 | 必要 | — |
+| POST | `/api/auth/agent-report` | 画面が、AIによる操作を見つけたことを伝える（自分のログインが保留になる。[24_security.md](24_security.md)） | 不要 | — |
+| GET / POST | `/api/auth/confirm-address` | 保留中のログイン（接続元が変わった・AIによる操作）の本人確認。保留中の API は 403 `address_changed` / `agent_detected` | 必要（保留中でも可） | — |
 | GET | `/api/passkeys/register-options` | Passkey登録チャレンジ取得 | 必要 | — |
 | POST | `/api/passkeys/register` | Passkey登録 | 必要 | — |
 | POST | `/api/passkeys/auth-options` | Passkey認証チャレンジ取得 | 不要 | — |

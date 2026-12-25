@@ -4,7 +4,7 @@
 
 ```bash
 npm run seed:demo                        # デモデータを入れる（何度実行しても増えない）
-npm run seed:demo -- --relax-security    # 入れたうえで「パスワード＋2段階認証」の必須と端末の確認をオフにする
+npm run seed:demo -- --relax-security    # 入れたうえで「パスワード＋2段階認証」の必須・端末の確認・AIによる操作の停止をオフにする
 npm run seed:demo -- --reset             # デモデータだけを消す
 ```
 

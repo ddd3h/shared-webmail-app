@@ -100,6 +100,7 @@
 | 種類 | 例 |
 |---|---|
 | AI・データ収集のクローラ | GPTBot・ChatGPT-User・OAI-SearchBot・ClaudeBot・Claude-Web・anthropic-ai・PerplexityBot・CCBot・Google-Extended・Bytespider・Amazonbot・Applebot・Meta-ExternalAgent・cohere-ai・Diffbot・SemrushBot・AhrefsBot など |
+| 名乗るAIエージェント（ブラウザを操作するAI） | `Signature-Agent` ヘッダーを付けるもの（ChatGPT のクラウドのブラウザなど）・Claude-Agent・Google-Agent・Manus-User |
 | スクリプト・自動ツール | curl・wget・python-requests・Go-http-client・okhttp・axios・node-fetch・Postman・Googlebot などの `bot/` や `+http://…` を名乗るもの |
 | 自動操作ブラウザ | HeadlessChrome・PhantomJS・Puppeteer・Playwright・Selenium・Lighthouse |
 | User-Agent が無い接続 | （空） |
@@ -108,9 +109,34 @@
 - 例外（監視ツールなど）は `BOT_ALLOW_UA="UptimeRobot,..."`（User-Agent に含まれる文字。カンマ区切り）。
 - **`/api/cron/`（定期処理）は対象外**です（スクリプトから、鍵つきで呼ぶため）。`/robots.txt` はロボットにも見せます（403だと「何も禁止されていない」と読む実装があるため）。
 - **Mattermostのリンクプレビュー用クローラ（`Mattermost-Bot/…`）は対象外**です。遮断するとMattermostサーバーごと自動ブロックされ、以後のプレビューが動かなくなるためです。これが読めるのは公開ページと、下の署名付きプレビューURLだけです。
-- 断ったことは「セキュリティイベント」に `bot_blocked` として残ります（同じアドレス・同じ種類は1分に1回）。そのアドレスも自動でブロックします（初回は60分、また来たら永久）。同じ回線の人が巻き込まれるので、自社の回線は「信頼するアドレス」に入れてください（ロボットの接続は403のままで、アドレスはブロックしません）。
+- 断ったことは「セキュリティイベント」に `bot_blocked` として残ります（同じアドレス・同じ種類は1分に1回）。そのアドレスも自動でブロックします（初回は60分、また来たら永久）。同じ回線の人が巻き込まれるので、自社の回線は「信頼するアドレス」に入れてください（ロボットの接続は403のままで、アドレスはブロックしません）。名乗るAIエージェントだけは、アドレスをブロックしません（人の代わりに動くので、会社の回線かもしれないため）。オン／オフも、下の「AIによるブラウザの操作を止める」のほうで切り替えます。
 - お願いの仕組みも併用: `public/robots.txt`（全ロボットに全面禁止）、全ページの `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageai, noai`、`<meta name="robots">`。
 - **限界**: これは**名乗る相手にしか効きません**。User-Agent を偽装するスクリプトや、普通のChromeを自動操作するものは、この遮断だけでは止まりません。そちらは、これまでの仕組み（ログインした接続元のアドレスにセッションを固定・パスワード＋2段階認証・リクエストの上限・探索（スイーピング）の検知）で守ります。
+
+### AIによるブラウザの操作を止める
+
+Claude in Chrome・ChatGPT・Comet・Muse のように、**本人のブラウザ（または本人のログイン）を使って人の代わりに操作するAI**を止めます。User-Agent も Cookie も接続元のアドレスも本人のものなので、上の遮断では見分けられません。そこで、画面の中で見分けます。
+
+1. **確実な印**（`certainSign`）: 自動操作の印 `navigator.webdriver` と、AIが動いているあいだだけ画面に足す部品（Claude in Chrome・ChatGPT）。部品は `<html>`・`<body>` の直下にあるときだけ数えます（届いたメールの本文に同じ id を書いて、読んだ人を締め出すことができないように）。
+2. **ポインタの動き**（`PointerWatch`）: 人のポインタは途中を通ってボタンに着きますが、AIのポインタは1回で飛びます。離れた場所への直近5回のクリックのうち3回が、途中の動きなし（2点以下）なら、AIと見ます。公開されている操作の記録（Claude in Chrome・ChatGPT・Playwright）では、AIはクリックごとに動きが1〜2回、人は10〜100回でした。
+
+判定に使わないもの: タッチ・ペン・キーボードの操作、文字の入り方（音声入力やパスワード管理ソフトは、キーを押さずに文字を入れるため）。
+
+**見つけたとき**
+
+- 画面（`src/components/AgentGuard.tsx`）が、どの印だったかだけを `POST /api/auth/agent-report` でサーバーに伝えます。ポインタの位置や入力した内容は送りません。
+- サーバーは、そのログインを**保留**にします（`sessions.agent_held_at`、`src/lib/agent-hold.ts`）。保留のあいだは、API は 403 `agent_detected`、画面は `/confirm-address` へ。開いている画面は全体を覆い、後ろの内容は見えず、読み上げの対象からも外れます（書きかけの内容は残ります）。
+- 本人がAIを止めて、パスキー（登録がなければパスワード＋認証コード）で確かめると、続きから使えます。確実な印が出ているあいだは確認できません。5回まちがえるとログインが終わります（`agent_session_ended`）。
+- 確認のあと30分は、ポインタの動きだけでは保留にしません（リモートデスクトップなど、人なのに動きが飛ぶ環境で、何度も聞かれないように）。確実な印は、すぐまた保留にします。
+- **接続元のアドレスはブロックしません**。本人の、たいていは会社の回線だからです。
+- ログイン画面では、確実な印が出ているあいだだけ画面を覆います。
+- 「検知したできごと」に `agent_blocked`（どの印か・だれのログインか）・`agent_confirmed`・`agent_confirm_failed` が残ります。攻撃の集計には数えません（本人の操作の延長なので）。
+
+**止め方・逃げ道**: 管理画面の「アクセスの条件」の「AIによるブラウザの操作を止める」（既定はオン）。オフにすると、保留中のログインもすぐ使えるようになります。管理者も入れなくなったときは、環境変数 `BOT_BLOCK=off` で、ロボットの遮断と一緒に止められます。
+
+**AIに仕事を任せたいとき**は、下のAPIトークンを使います（対象外です）。
+
+**限界**: 名乗らず、画面に印も出さず、ポインタを人のように動かすAIは見分けられません。ブラウザを完全に操れる人は、この確認そのものを外せます。クリックせずに画面を読むだけのAIは、確実な印がなければ見つかりません。スマホのブラウザでは、確実な印だけが頼りです。AIの側が部品の id を変えたときは、`src/lib/agent-signals.ts` の `MARKERS` を直します。
 
 - `/api/token/` は、本人が発行したAPIトークンで呼ぶ専用の道です。ここではロボットの判定をしません。アドレスを新たにブロックすることもしません（ブロック一覧は効きます）。管理画面の「使えるネットワーク」も掛かりません（トークンごとに接続元を決められます）。トークンは発行時に許可したスコープ（経費申請・出張申請など）のAPIだけを呼べ、呼び出すたびに入口とルートの両方でトークン・スコープ・接続元を確かめます。詳しくは [36. APIトークン](36_api_tokens.md)。
 
@@ -300,7 +326,8 @@ cd ~/shared-webmail-app && node --env-file=.env scripts/lockdown.mjs release
 | `SECURITY_IDLE_MINUTES` | 設定キー（画面から変更）。操作がないときに自動ログアウトするまでの分数（既定10・0で無効・最大1440） |
 | `SECURITY_TRUSTED_CIDRS` | 設定キー（画面から変更）。信頼するアドレス（ホワイトリスト）。1行に1つ、`# メモ` 可 |
 | `SECURITY_BLOCK_BOTS` | 設定キー（画面から変更）。`off` でロボットの遮断を無効化（既定はオン） |
-| `BOT_BLOCK` | `off` でロボットの遮断を、画面の設定に関わらず全体で無効化 |
+| `SECURITY_BLOCK_AGENTS` | 設定キー（画面から変更）。`off` で、AIによるブラウザの操作を止める仕組みを無効化（既定はオン）。E2Eは、それ自体が自動操作のブラウザなので、既定で `off` |
+| `BOT_BLOCK` | `off` で、ロボットの遮断とAIによる操作の停止を、画面の設定に関わらず全体で無効化 |
 | `BOT_ALLOW_UA` | ロボット遮断の例外にする User-Agent の一部（カンマ区切り。監視ツールなど）。E2Eは `Playwright/,HeadlessChrome`（Playwright のAPIクライアントと、手で開くヘッドレスのブラウザ） |
 | `MATTERMOST_PREVIEW_ALLOWED_IPS` | MattermostのOGPプレビューを許可する送信元IP（カンマ区切り、`/16`より狭いCIDR可）。空ならプレビュー無効。管理画面からも設定可 |
 | `MATTERMOST_PREVIEW_TTL_DAYS` | OGPプレビューURLの有効期限（既定30日・1〜365日） |
@@ -313,10 +340,11 @@ cd ~/shared-webmail-app && node --env-file=.env scripts/lockdown.mjs release
 - ログインの回数・探索の判定は**メモリ上**です（1台構成が前提）。再起動すると数分の記録は消えます（ログインの失敗回数はDBでも数えるので、そちらは残ります）。複数台にするなら Redis などへの移行が必要です。
 - IPの国・ネットワークの判定は外部サービス（ip-api.com）に頼っています。失敗したときは「許可」側に倒れます（利用を止めないため）。
 - ロボットの遮断は User-Agent の自己申告が頼りです（上の説明のとおり、偽装には効きません）。
+- AIによるブラウザの操作は、100%は見分けられません（「AIによるブラウザの操作を止める」の限界）。
 - 端末の識別はCookieです。Cookieを消すと「新しい端末」になります。
 
 ## テスト
-アプリのログイン維持は `e2e/remember-login.spec.ts`（実際のブラウザの WebCrypto で、鍵の作成・署名・自動の入り直し・盗難・リプレイ・別端末・期限・ログアウト・重要操作の制限）と `tests/unit/remember-login.test.ts`。ロボットの遮断は `e2e/bots.spec.ts` と `tests/unit/bot-guard.test.ts`。MattermostのOGPプレビューは `tests/unit/mattermost-preview.test.ts` と `tests/api/mattermost-preview-route.test.ts`（署名・期限・改ざん・IP・User-Agent・本文を載せないこと）。`e2e/security.spec.ts`（ログイン・総当たり・スイーピング・新しい端末・セッション・ロック・アクセス制限・Cookie使い回し・CSRF・ヘッダー・画面）、`tests/api/auth-login.test.ts`、`tests/unit/security-basics.test.ts`（TOTPはRFC 6238のテストベクトル付き）。信頼するアドレスは `tests/unit/trusted-ips.test.ts` と `e2e/security.spec.ts` の「アクセス元の制限（管理者）」。2段階認証は `e2e/mfa.spec.ts`（設定・コード誤り・使い回し・総当たり・回復コード・信頼ブラウザ・管理者リセット・画面）と `tests/api/mfa-login.test.ts`。インシデント通知は `tests/unit/security-alert.test.ts`（重大イベントの判定・30分の抑制・1時間の上限・HTMLエスケープ）、`tests/unit/security-incident-email.test.ts`（本文・JST・エスケープ）、`tests/unit/notify-mail.test.ts`（設定の解決順・送信・未設定・SMTPエラー）、`tests/api/security-incident.test.ts`（権限・入力検証・記録・メール失敗・全端末ログアウト・シャットアウト）、`e2e/security-incident.spec.ts`（画面からの報告と未設定時の表示）。通知設定の変更検知は `tests/api/admin-settings-notify.test.ts`、イベント記録からメールへの接続は `tests/unit/security-events-alert.test.ts`、手動シャットアウトは `tests/unit/lockdown-manual.test.ts`。
+アプリのログイン維持は `e2e/remember-login.spec.ts`（実際のブラウザの WebCrypto で、鍵の作成・署名・自動の入り直し・盗難・リプレイ・別端末・期限・ログアウト・重要操作の制限）と `tests/unit/remember-login.test.ts`。ロボットの遮断は `e2e/bots.spec.ts` と `tests/unit/bot-guard.test.ts`。AIによる操作の停止は `e2e/ai-agents.spec.ts`（見つける・人は止めない・本人確認で戻る・別のタブ・ログイン画面・管理画面）と `tests/unit/agent-signals.test.ts`。MattermostのOGPプレビューは `tests/unit/mattermost-preview.test.ts` と `tests/api/mattermost-preview-route.test.ts`（署名・期限・改ざん・IP・User-Agent・本文を載せないこと）。`e2e/security.spec.ts`（ログイン・総当たり・スイーピング・新しい端末・セッション・ロック・アクセス制限・Cookie使い回し・CSRF・ヘッダー・画面）、`tests/api/auth-login.test.ts`、`tests/unit/security-basics.test.ts`（TOTPはRFC 6238のテストベクトル付き）。信頼するアドレスは `tests/unit/trusted-ips.test.ts` と `e2e/security.spec.ts` の「アクセス元の制限（管理者）」。2段階認証は `e2e/mfa.spec.ts`（設定・コード誤り・使い回し・総当たり・回復コード・信頼ブラウザ・管理者リセット・画面）と `tests/api/mfa-login.test.ts`。インシデント通知は `tests/unit/security-alert.test.ts`（重大イベントの判定・30分の抑制・1時間の上限・HTMLエスケープ）、`tests/unit/security-incident-email.test.ts`（本文・JST・エスケープ）、`tests/unit/notify-mail.test.ts`（設定の解決順・送信・未設定・SMTPエラー）、`tests/api/security-incident.test.ts`（権限・入力検証・記録・メール失敗・全端末ログアウト・シャットアウト）、`e2e/security-incident.spec.ts`（画面からの報告と未設定時の表示）。通知設定の変更検知は `tests/api/admin-settings-notify.test.ts`、イベント記録からメールへの接続は `tests/unit/security-events-alert.test.ts`、手動シャットアウトは `tests/unit/lockdown-manual.test.ts`。
 
 ## ゼロトラストの観点（毎回の確認・パスワードの入れ直し・セッション切れ→ログイン）
 
