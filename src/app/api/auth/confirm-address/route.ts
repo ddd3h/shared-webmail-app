@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
   const triesKey = `confirm-address:${sid}`;
   const wrong = async (error: string) => {
     if (c.toApprove.length > 0) await recordSecurityEvent({ type: 'session_ip_confirm_failed', severity: 'warn', ip: c.ip, userId: c.session.userId, detail: { error, expected: c.row.ip_address, got: c.toApprove } });
-    else await recordSecurityEvent({ type: 'agent_confirm_failed', severity: 'warn', ip: c.ip, userId: c.session.userId, detail: { error } });
+    else await recordSecurityEvent({ type: 'agent_confirm_failed', severity: 'warn', ip: c.ip, userId: c.session.userId, email: c.session.email, detail: { error } });
     if (!checkRateLimit(triesKey, MAX_WRONG - 1, WINDOW_MS).allowed) return end(c, 'too_many_wrong_proofs');
     return NextResponse.json({ error }, { status: 400, headers: NO_STORE });
   };
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
   for (const ip of c.toApprove) if (!(await countryAllowed(await lookupIp(ip).catch(() => null)))) return end(c, 'country_not_allowed');
 
   await prisma.sessions.update({ where: { id: sid }, data: { confirmed_ips: withConfirmed(c.row.confirmed_ips, c.toApprove), ...(c.agent ? { agent_held_at: null, agent_cleared_at: new Date() } : {}) } });
-  if (c.agent) await recordSecurityEvent({ type: 'agent_confirmed', severity: 'info', ip: c.ip, userId: c.session.userId, detail: { method: c.method } });
+  if (c.agent) await recordSecurityEvent({ type: 'agent_confirmed', severity: 'info', ip: c.ip, userId: c.session.userId, email: c.session.email, detail: { method: c.method } });
   if (c.toApprove.length > 0) await recordSecurityEvent({ type: 'session_ip_confirmed', severity: 'info', ip: c.ip, userId: c.session.userId, detail: { expected: c.row.ip_address, approved: c.toApprove, method: c.method } });
   const res = NextResponse.json({ ok: true }, { headers: NO_STORE });
   clearPendingAddresses(res);

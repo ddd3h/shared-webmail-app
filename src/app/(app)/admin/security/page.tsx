@@ -1,5 +1,6 @@
 'use client';
 import FoldCard from '@/components/mobile/FoldCard';
+import { AGENT_SIGN_LABEL, type AgentSign } from '@/lib/agent-signals';
 import { useCallback, useEffect, useState } from 'react';
 import AttackAnalyticsPanel from '@/components/security/AttackAnalyticsPanel';
 import BlocksPanel from '@/components/security/BlocksPanel';
@@ -49,7 +50,7 @@ function OverviewTab() {
             {data.events.map(e => (
               <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2 text-sm">
                 <span className={`badge ${SEVERITY_STYLE[e.severity]}`}>{SEVERITY_LABEL[e.severity]}</span>
-                <span className="text-ink">{EVENT_LABEL[e.type] ?? e.type}</span>
+                <span className="text-ink">{EVENT_LABEL[e.type] ?? e.type}{e.type === 'agent_blocked' && `（${AGENT_SIGN_LABEL[e.detail?.sign as AgentSign] ?? '不明'}）`}</span>
                 {e.ip && <span className="font-mono text-xs text-ink-3">{e.ip}</span>}
                 {e.email && <span className="text-xs text-ink-3">{e.email}</span>}
                 <span className="ml-auto tabular-nums text-xs text-ink-3">{when(e.at)}</span>

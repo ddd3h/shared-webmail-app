@@ -33,11 +33,11 @@ export async function POST(req: NextRequest) {
     return answer({ enabled: true, held: false, signed_in: false });
   }
 
-  const { sessionId, userId } = live.session;
+  const { sessionId, userId, email } = live.session;
   if (!live.agent) {
     const row = await prisma.sessions.findUnique({ where: { id: sessionId }, select: { agent_cleared_at: true } });
     if (!holdsAgain(sign, row?.agent_cleared_at ?? null)) return answer({ enabled: true, held: false, signed_in: true });
-    if (await holdForAgent(sessionId)) await recordSecurityEvent({ type: 'agent_blocked', severity: 'warn', ip, userId, detail: { sign, path } });
+    if (await holdForAgent(sessionId)) await recordSecurityEvent({ type: 'agent_blocked', severity: 'warn', ip, userId, email, detail: { sign, path } });
   }
   return answer({ enabled: true, held: true, signed_in: true });
 }
