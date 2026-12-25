@@ -25,7 +25,7 @@ export default function AdminPanel({ isAdmin = true }: { isAdmin?: boolean }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [target, setTarget] = useState('');
   const [reportTarget, setReportTarget] = useState('');
-  const [settings, setSettings] = useState<{ daily_minutes: string; auto_break_minutes: string } | null>(null);
+  const [settings, setSettings] = useState<{ daily_minutes: string; auto_break_minutes: string; company_name: string; company_name_default: string } | null>(null);
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [loadError, setLoadError] = useState('');
 
@@ -34,7 +34,7 @@ export default function AdminPanel({ isAdmin = true }: { isAdmin?: boolean }) {
     try {
       const [u, s] = await Promise.all([fetch('/api/work/users'), fetch('/api/work/settings')]);
       if (u.ok) { const d = await u.json(); setMembers(d.items); }
-      if (s.ok) { const d = await s.json(); setSettings({ daily_minutes: String(d.daily_minutes), auto_break_minutes: String(d.auto_break_minutes) }); }
+      if (s.ok) { const d = await s.json(); setSettings({ daily_minutes: String(d.daily_minutes), auto_break_minutes: String(d.auto_break_minutes), company_name: d.company_name ?? '', company_name_default: d.company_name_default ?? '' }); }
       if (!u.ok || !s.ok) setLoadError('メンバーと設定を読み込めませんでした。');
     } catch {
       setLoadError('メンバーと設定を読み込めませんでした。');
@@ -61,8 +61,8 @@ export default function AdminPanel({ isAdmin = true }: { isAdmin?: boolean }) {
   }
   async function saveSettings() {
     if (!settings) return;
-    const res = await api('/api/work/settings', 'PUT', { daily_minutes: Number(settings.daily_minutes), auto_break_minutes: Number(settings.auto_break_minutes) });
-    flash(res.ok ? 'success' : 'error', res.ok ? '勤怠の設定を保存しました' : '保存に失敗しました。0以上の整数を入力してください');
+    const res = await api('/api/work/settings', 'PUT', { daily_minutes: Number(settings.daily_minutes), auto_break_minutes: Number(settings.auto_break_minutes), company_name: settings.company_name });
+    flash(res.ok ? 'success' : 'error', res.ok ? '設定を保存しました' : '保存に失敗しました。0以上の整数を入力してください');
   }
 
   const employees = members.filter(m => usesAttendance(m.worker_type));
@@ -128,6 +128,8 @@ export default function AdminPanel({ isAdmin = true }: { isAdmin?: boolean }) {
                 <div><label className="label" htmlFor="work-daily-minutes">所定労働時間（分/日）</label><input id="work-daily-minutes" type="number" min={0} max={1440} className={inp} value={settings.daily_minutes} onChange={e => setSettings({ ...settings, daily_minutes: e.target.value })} /><p className="text-[11px] text-ink-3 mt-1">これを超えた分を残業として集計します（480 = 8時間）</p></div>
                 <div><label className="label" htmlFor="work-auto-break">自動休憩（分）</label><input id="work-auto-break" type="number" min={0} max={240} className={inp} value={settings.auto_break_minutes} onChange={e => setSettings({ ...settings, auto_break_minutes: e.target.value })} /><p className="text-[11px] text-ink-3 mt-1">休憩を打刻しなかった6時間以上の勤務から差し引きます（0で無効）</p></div>
               </div>
+              <h3 className="pt-3 text-base font-bold text-ink">明細書の設定</h3>
+              <div><label className="label" htmlFor="work-company-name">会社名</label><input id="work-company-name" maxLength={100} className={inp} value={settings.company_name} placeholder={settings.company_name_default || '株式会社サンプル'} onChange={e => setSettings({ ...settings, company_name: e.target.value })} /><p className="mt-1 text-[11px] text-ink-3">{settings.company_name_default ? `給与・報酬明細のPDFに載ります。空なら、freee の会社名（${settings.company_name_default}）を使います` : '給与・報酬明細のPDFに載ります。空なら載りません'}</p></div>
               <button className={btnPrimary} onClick={saveSettings}>設定を保存</button>
             </div>
           )}

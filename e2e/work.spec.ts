@@ -323,9 +323,30 @@ test.describe('勤怠の集計と設定', () => {
     await field(page, '所定労働時間').fill('450');
     await field(page, '自動休憩').fill('45');
     await page.getByRole('button', { name: '設定を保存' }).click();
-    await expect(page.getByText('勤怠の設定を保存しました')).toBeVisible();
-    expect((await (await ctx.request.get('/api/work/settings')).json())).toEqual({ daily_minutes: 450, auto_break_minutes: 45 });
+    await expect(page.getByText('設定を保存しました')).toBeVisible();
+    expect((await (await ctx.request.get('/api/work/settings')).json())).toMatchObject({ daily_minutes: 450, auto_break_minutes: 45 });
     await ctx.close();
+  });
+
+  test('明細書に載せる会社名を保存できる。ほかの設定だけを保存しても消えない', async ({ browser, as }) => {
+    const ctx = await browser.newContext({ storageState: AUTH.admin, locale: 'ja-JP', timezoneId: 'Asia/Tokyo' });
+    const page = await ctx.newPage();
+    try {
+      await page.goto('/work');
+      await tab(page, '管理').click();
+      await page.getByLabel('会社名').fill(' 株式会社サンプル ');
+      await page.getByRole('button', { name: '設定を保存' }).click();
+      await expect(page.getByText('設定を保存しました')).toBeVisible();
+      const admin = await as('admin');
+      const saved = async () => (await (await admin.get('/api/work/settings')).json()).company_name;
+      expect(await saved()).toBe('株式会社サンプル');
+      await admin.put('/api/work/settings', { data: { daily_minutes: 480, auto_break_minutes: 60 } });
+      expect(await saved()).toBe('株式会社サンプル');
+      for (const company_name of ['あ'.repeat(101), '1行目\n2行目', 5]) expect((await admin.put('/api/work/settings', { data: { daily_minutes: 480, auto_break_minutes: 60, company_name } })).status()).toBe(400);
+    } finally {
+      await db.app_settings.deleteMany({ where: { key: 'COMPANY_NAME' } });
+      await ctx.close();
+    }
   });
 });
 
