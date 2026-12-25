@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import FoldCard from '@/components/mobile/FoldCard';
+import MailTokenNotice from '@/components/profile/MailTokenNotice';
 import { API_TOKEN_SCOPES, API_TOKEN_SCOPE_LIST, type ApiTokenScope } from '@/lib/api-token-scopes';
 import { featureForTokenScope, type FeatureId } from '@/lib/features';
 
@@ -200,7 +201,9 @@ export default function ApiTokenSection() {
   }
 
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
-  const exampleScope = issued?.scopes[0] ?? scopes[0] ?? 'expenses';
+  // the first call to try: a list, never a mail that is sent
+  const examplePath = (s: ApiTokenScope | undefined) => (s === 'mail' ? 'mail?unread=1' : s ?? 'expenses');
+  const exampleScope = issued?.scopes.find(s => s !== 'mail_send');
   const activeCount = items.filter(t => t.status === 'active').length;
 
   return (
@@ -224,10 +227,11 @@ export default function ApiTokenSection() {
         <div>
           <p className="label mb-1.5">許可するアクセス <span className="text-xs font-normal text-ink-3">（1つ以上）</span></p>
           <ScopePicker selected={scopes} onToggle={toggleScope} idPrefix="api-token-new" isUnavailable={isUnavailable} />
-          <p className="mt-1.5 text-[11px] text-ink-3">複数選ぶと、1本のトークンで両方のAPIを利用できます。選ばなかったAPIにはアクセスできません。発行後も変更できます。</p>
+          <p className="mt-1.5 text-[11px] text-ink-3">複数選ぶと、1本のトークンで選んだAPIをすべて利用できます。選ばなかったAPIにはアクセスできません。発行後も変更できます。</p>
           {API_TOKEN_SCOPE_LIST.some(s => isUnavailable(s.scope)) && (
             <p className="mt-1.5 text-[11px] text-ink-2">このアカウントでは「経費・出張」の機能が利用できない設定のため、経費・出張のAPIは選べません。</p>
           )}
+          <MailTokenNotice scopes={scopes} />
         </div>
         <div>
           <label className="label" htmlFor="api-token-name">名前</label>
@@ -256,7 +260,9 @@ export default function ApiTokenSection() {
             <button onClick={copy} className="btn btn-secondary btn-sm max-md:min-h-10">{copied ? 'コピーしました' : 'コピー'}</button>
             <span role="status" aria-live="polite" className="text-[11px] text-wait">{copied ? 'クリップボードにコピーしました' : 'トークンは安全な場所に保管し、会話や文書に貼らないでください'}</span>
           </div>
-          <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-primary p-2.5 text-[11px] leading-relaxed text-white">{`curl -H "Authorization: Bearer $TOKEN" ${origin}/api/token/${exampleScope}`}</pre>
+          {exampleScope
+            ? <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-primary p-2.5 text-[11px] leading-relaxed text-white">{`curl -H "Authorization: Bearer $TOKEN" "${origin}/api/token/${examplePath(exampleScope)}"`}</pre>
+            : <p className="text-xs text-wait">送り方は <Link href="/profile/api-docs" className="underline">APIドキュメント</Link> にあります。</p>}
         </div>
       )}
 
@@ -299,6 +305,7 @@ export default function ApiTokenSection() {
                     disabled={editBusy}
                     isUnavailable={isUnavailable}
                   />
+                  <MailTokenNotice scopes={editScopes} />
                   <p className="text-[11px] text-ink-3">変更はすぐに反映されます。トークン本体と有効期限は変わりません。</p>
                   {editError && <p role="alert" className="rounded-lg border border-alert-line bg-alert-soft px-3 py-2 text-xs text-alert">{editError}</p>}
                   <div className="flex flex-wrap justify-end gap-2">
