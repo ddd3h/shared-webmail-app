@@ -122,6 +122,13 @@ describe('オートフロー: 経費', () => {
     expect(toApprover!.text).toContain('/approvals');
   });
 
+  it('予算を超えて上位承認になった申請は、それを承認できる人にだけ数える', () => {
+    const who = (id: string) => [{ id, email: `${id}@example.com` }];
+    const out = planNotices(base({ today: '2026-11-05', claims: [claim(), claim({ title: '電車代' }), claim({ title: '予算超過', approver_key: 'u1|unit' })], approversOf: new Map([['u1', who('a1')], ['u1|unit', who('a2')]]) }));
+    expect(out.find(n => n.user.id === 'a1')!.text).toContain('あわせて2件');
+    expect(out.find(n => n.user.id === 'a2')!.text).toContain('あわせて1件');
+  });
+
   it('差戻しだけのときは承認者には送らない', () => {
     const out = planNotices(base({ today: '2026-11-05', claims: [claim({ status: 'rejected' })], approversOf: new Map([['u1', [{ id: 'a1', email: 'a1@example.com' }]]]) }));
     expect(out.map(n => n.user.id)).toEqual(['u1']);

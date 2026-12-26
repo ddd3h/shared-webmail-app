@@ -16,6 +16,8 @@ import { planNotices, type ExpenseClaim, type ExpenseUser, type Notice, type Pla
 const STALE_RUN_MS = 10 * 60_000;
 const dayOf = (d: Date) => d.toISOString().slice(0, 10); // a @db.Date is stored as UTC midnight
 
+const approverKey = (r: { user_id: string; escalated_unit_id?: string | null }) => (r.escalated_unit_id ? `${r.user_id}|${r.escalated_unit_id}` : r.user_id);
+
 const isUnique = (e: unknown) => (e as { code?: string })?.code === 'P2002';
 const anyEnabled = (c: AutoflowConfig) => c.report.enabled || c.expense.enabled || c.payment.enabled || c.fixed_pay.enabled;
 
@@ -74,15 +76,17 @@ export async function loadPlanInput(today: string, config: AutoflowConfig): Prom
   if (config.expense.enabled) {
     const rows = await prisma.expense_claims.findMany({
       where: { status: { in: ['pending', 'rejected'] }, expense_date: { gte: new Date(`${addDays(today, -150)}T00:00:00Z`) }, user: active },
-      select: { user_id: true, title: true, amount: true, status: true, expense_date: true, created_at: true, user: { select: { id: true, email: true, name: true, worker_type: true } } },
+      select: { user_id: true, escalated_unit_id: true, title: true, amount: true, status: true, expense_date: true, created_at: true, user: { select: { id: true, email: true, name: true, worker_type: true } } },
     });
-    claims = rows.map(r => ({ user_id: r.user_id, title: r.title, amount: r.amount, status: r.status as 'pending' | 'rejected', expense_date: dayOf(r.expense_date), submitted: jstDateString(r.created_at) }));
+    claims = rows.map(r => ({ user_id: r.user_id, approver_key: approverKey(r), title: r.title, amount: r.amount, status: r.status as 'pending' | 'rejected', expense_date: dayOf(r.expense_date), submitted: jstDateString(r.created_at) }));
     for (const r of rows) expenseUsers.set(r.user_id, { id: r.user.id, email: r.user.email, name: r.user.name, worker_type: r.user.worker_type });
     // 承認できる人: 管理者（本人を除く）＋ 部署の長
     const admins = await prisma.users.findMany({ where: { ...active, role: 'admin' }, select: { id: true, email: true } });
-    for (const userId of new Set(rows.filter(r => r.status === 'pending').map(r => r.user_id))) {
-      const heads = await approversOf(userId);
-      approvers.set(userId, [...new Map([...admins.filter(a => a.id !== userId), ...heads].map(a => [a.id, a])).values()]);
+    // 予算を超えて「上位承認」になった申請は、承認できる人が違うので、分けて調べる
+    for (const [key, r] of new Map(rows.filter(r => r.status === 'pending').map(r => [approverKey(r), r]))) {
+      const userId = r.user_id;
+      const heads = await approversOf(userId, null, r.escalated_unit_id);
+      approvers.set(key, [...new Map([...admins.filter(a => a.id !== userId), ...heads].map(a => [a.id, a])).values()]);
     }
   }
 

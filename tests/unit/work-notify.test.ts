@@ -10,7 +10,8 @@ vi.mock('@/lib/db', () => ({
 }));
 const send = vi.fn();
 const approvers = vi.fn(async (_userId: string): Promise<{ id: string; email: string }[]> => []);
-vi.mock('@/lib/org-server', () => ({ approversOf: (id: string) => approvers(id) }));
+const escalatedTo = vi.fn();
+vi.mock('@/lib/org-server', () => ({ approversOf: (id: string, _unit: unknown, escalated: unknown) => { escalatedTo(escalated); return approvers(id); } }));
 vi.mock('@/lib/mattermost-dm', async () => {
   const actual = await vi.importActual<typeof import('@/lib/mattermost-dm')>('@/lib/mattermost-dm');
   return { mmText: actual.mmText, sendDirectMessage: (...a: any[]) => send(...a) };
@@ -48,6 +49,14 @@ describe('経費申請の通知', () => {
     expect(approvers).toHaveBeenCalledWith('u2');
     expect(send.mock.calls.map(c => c[0]).sort()).toEqual(['a1', 'h1']);
     expect(send.mock.calls[0][2]).toContain('/approvals');
+  });
+  it('予算を超えた申請は、どの予算をいくら超えるかと、上位の部署の承認が必要なことを書く', async () => {
+    (prisma.expense_claims.findUnique as any).mockResolvedValue(claim({ escalated_unit_id: 'sales', budget_over: [{ budget_id: 'b1', unit_id: 'sales', unit_name: '営業部', start_date: '2026-12-01', end_date: '2026-12-31', over_by: 2345, action: 'escalate' }] }));
+    (prisma.users.findMany as any).mockResolvedValue([{ id: 'a1', email: 'a1@example.com' }]);
+    await notifyExpenseSubmitted('c1');
+    expect(escalatedTo).toHaveBeenCalledWith('sales');
+    expect(send.mock.calls[0][2]).toContain('営業部の予算（2026/12/1〜12/31）を ¥2,345 超える申請です');
+    expect(send.mock.calls[0][2]).toContain('上位の部署の承認が必要です');
   });
   it('再申請と分かる文言になる', async () => {
     (prisma.expense_claims.findUnique as any).mockResolvedValue(claim());

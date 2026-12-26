@@ -5,6 +5,7 @@ import { transferSlotFor, transferSlotLabel } from '@/lib/transfer-days';
 import { mmText, sendDirectMessage } from '@/lib/mattermost-dm';
 import { PAYMENT_LABEL, type PaymentMethod } from '@/lib/expense';
 import { approversOf } from '@/lib/org-server';
+import { overLabel, readOver } from '@/lib/budget';
 import { displayTitle, canShowDetails } from '@/lib/calendar';
 
 const appUrl = () => (process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000').replace(/\/$/, '');
@@ -18,9 +19,9 @@ async function adminsExcept(userId: string) {
   return prisma.users.findMany({ where: { role: 'admin', id: { not: userId } }, select: { id: true, email: true } });
 }
 
-// Admins plus the unit heads who may approve this person's requests, without the person themselves
-async function reviewersOf(userId: string, unitId: string | null = null) {
-  const [admins, heads] = await Promise.all([adminsExcept(userId), approversOf(userId, unitId)]);
+// Admins plus the unit heads who may approve this person's requests, without the person themselves (escalatedUnitId: see approverIdsFor)
+async function reviewersOf(userId: string, unitId: string | null = null, escalatedUnitId: string | null = null) {
+  const [admins, heads] = await Promise.all([adminsExcept(userId), approversOf(userId, unitId, escalatedUnitId)]);
   return [...new Map([...admins, ...heads].map(u => [u.id, u])).values()];
 }
 
@@ -37,9 +38,11 @@ export function notifyExpenseSubmitted(claimId: string, resubmitted = false) {
       `🧾 **経費申請が${resubmitted ? '再申請されました' : '届きました'}**\n\n` +
       `**${mmText(c.user.name, 40)}** さん ・ **${yen(c.amount)}** ・ ${mmText(c.category, 20)}（${PAYMENT_LABEL[c.payment_method as PaymentMethod]}）\n` +
       `件名: ${mmText(c.title, 100)}\n` +
-      (c.unit ? `部門: ${mmText(c.unit.name, 40)}\n` : '') + '\n' +
+      (c.unit ? `部門: ${mmText(c.unit.name, 40)}\n` : '') +
+      readOver(c.budget_over).map(o => `⚠️ ${overLabel({ ...o, unit_name: mmText(o.unit_name, 40) })} 超える申請です\n`).join('') +
+      (c.escalated_unit_id ? '予算を超えているため、上位の部署の承認が必要です\n' : '') + '\n' +
       `承認・却下: ${appUrl()}/approvals`;
-    await dmAll(await reviewersOf(c.user_id, c.unit_id), msg, 'expense_submitted');
+    await dmAll(await reviewersOf(c.user_id, c.unit_id, c.escalated_unit_id), msg, 'expense_submitted');
   });
 }
 

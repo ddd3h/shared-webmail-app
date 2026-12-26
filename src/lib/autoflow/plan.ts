@@ -19,7 +19,7 @@ export type Notice = {
 export type Schedules = Record<WorkerType, PaySchedule>;
 
 export type ReportWorker = Recipient & { name: string; worker_type: WorkerType; joined: string /* 登録した日 */; report_dates: string[] };
-export type ExpenseClaim = { user_id: string; title: string; amount: number; status: 'pending' | 'rejected'; expense_date: string; submitted: string /* 申請した日 */ };
+export type ExpenseClaim = { user_id: string; title: string; amount: number; status: 'pending' | 'rejected'; expense_date: string; submitted: string /* 申請した日 */; approver_key?: string /* approversOf のキー（なければ申請者の id） */ };
 export type ExpenseUser = Recipient & { name: string; worker_type: WorkerType };
 export type PayItem = { scheduled_date: string; amount: number; group: 'payroll' | 'payment' | 'expense'; blocker: string | null };
 
@@ -31,7 +31,7 @@ export type PlanInput = {
   reportWorkers: ReportWorker[];
   expenseUsers: Map<string, ExpenseUser>;
   claims: ExpenseClaim[];
-  approversOf: Map<string, Recipient[]>; // 申請者の id → 承認できる人
+  approversOf: Map<string, Recipient[]>; // 申請者の id（予算を超えて上位承認になった申請は approver_key）→ 承認できる人
   payItems: PayItem[];                  // まだ全銀ファイルにしていないもの
   finance: Recipient[];                 // 経理と管理者
 };
@@ -123,11 +123,11 @@ function expenseNotices(i: PlanInput): Notice[] {
     const text = `💴 **経費の申請期限${stage === 'on' ? 'です' : 'が近づいています'}**\n\n${label}の経費の申請期限は ${shortDate(g.deadline)} です（${when}期限）。\n期限を過ぎると、次の期間の分として扱われ、返金も遅れます。\n\n${parts.join('\n\n')}\n\n確認する: ${i.appUrl}/expenses`;
     out.push(notice({ rule: 'expense', stage, subject_key: `expense:${g.period}`, user: { id: u.id, email: u.email }, type: 'expense_reminder', text }));
 
-    if (g.pending.length > 0) {
-      for (const a of i.approversOf.get(g.userId) ?? []) {
+    for (const c of g.pending) {
+      for (const a of i.approversOf.get(c.approver_key ?? g.userId) ?? []) {
         const k = `${a.id}|${g.period}|${stage}`;
         const row = approverRows.get(k) ?? { to: a, period: g.period, deadline: g.deadline, stage, who: new Map<string, number>() };
-        row.who.set(u.name, (row.who.get(u.name) ?? 0) + g.pending.length);
+        row.who.set(u.name, (row.who.get(u.name) ?? 0) + 1);
         approverRows.set(k, row);
       }
     }
