@@ -29,13 +29,13 @@ export const API_DOC_ENDPOINTS: Record<ApiTokenScope, DocEndpoint[]> = {
     {
       method: 'POST', path: '', summary: '経費を新しく申請する',
       input: 'multipart/form-data。expense_date（YYYY-MM-DD）、category、title、amount、payment_method（personal / company）が必須。description、trip_id、unit_id（複数部署に所属する人は必須）、destination、origin、manual_one_way_km、transit_from、transit_to、transit_summary は任意。領収書は file（5枚まで）。category が「自家用車」のときは amount を送らず、destination から金額を計算する。trip_id は GET /categories の trips（自分の承認済み出張）から選ぶ',
-      output: '{ "id": "…" }',
+      output: '{ "id": "…" }。部署の予算を超えたときは budget が付く: { "action": "warn"（知らせるだけ） | "escalate"（上位の部署の承認が必要）, "over": [ { unit_name, start_date, end_date, over_by, action }, … ] }',
       example: 'curl -H "Authorization: Bearer $TOKEN" \\\n  -F expense_date=2026-12-01 -F category=交通費 -F title=新幹線 -F amount=12000 -F payment_method=personal \\\n  -F trip_id=TRIP_ID -F file=@receipt.jpg "$HOST/api/token/expenses"',
     },
     {
       method: 'PATCH', path: '/:id', summary: '自分の待ち中・却下された申請を直す（却下されたものは出し直しになる）。承認済みでも、利用日の期間の締め日を過ぎていなければ変更して再承認待ちにできる',
       input: 'JSON。POST と同じ項目（expense_date、category、title、payment_method は必須。amount は自家用車以外で必須）。description、trip_id、transit_* は null で消せる（trip_id を送らない場合は今の紐付けのまま）。承認済みの変更は承認待ちに戻る（給与明細合算済み・全銀データ入り・締め日後は 409 not_editable）',
-      output: '{ "ok": true }',
+      output: '{ "ok": true }（部署の予算を超えたときは、POST と同じ budget が付く）',
     },
     {
       method: 'DELETE', path: '/:id', summary: '自分の待ち中・却下された申請を取り下げる（承認済み・返金済みは不可）',
@@ -43,7 +43,7 @@ export const API_DOC_ENDPOINTS: Record<ApiTokenScope, DocEndpoint[]> = {
     },
     {
       method: 'GET', path: '/reviews', summary: '自分が承認できる、待ち中の申請（承認者でなければ空）',
-      output: '{ "items": [ { id, user, unit, title, category, amount, payment_method, expense_date, receipts }, … ] }',
+      output: '{ "items": [ { id, user, unit, title, category, amount, payment_method, expense_date, receipts, budget }, … ] }（budget は、部署の予算を超える申請にだけ入る。ほかは null）',
     },
     {
       method: 'POST', path: '/:id/review', summary: '申請を承認または却下する',
@@ -150,7 +150,7 @@ const MAIL_NOTES = {
 };
 /** What holds for every endpoint of a scope: shown above the list, on the page and in the document for an AI. */
 export const API_DOC_NOTES: Record<ApiTokenScope, string[]> = {
-  expenses: ['ルールは画面と同じです。返金・振込・経理の操作はできません。'],
+  expenses: ['ルールは画面と同じです。返金・振込・経理の操作はできません。', '部署の予算を超える申請は、予算の設定によって、409 budget_exceeded で断られるか、返事に budget が付きます。超えたことと額（over_by）を本人に伝えてください。断られた申請を、分割したり利用日や部署を変えたりして通そうとしないでください。'],
   trips: ['ルールは画面と同じです。返金・振込・経理の操作はできません。'],
   mail: [
     '見られるのは、画面で見られるメールだけです。送信、削除、移動、担当者の変更、添付ファイルの取得はできません（添付は名前とサイズだけ分かります）。',
@@ -190,6 +190,7 @@ export const API_DOC_ERRORS: DocError[] = [
   { status: 403, error: 'reauth_required', meaning: '発行: アプリの自動ログインでは発行できない（パスワードまたはパスキーでログインし直す）' },
   { status: 404, error: 'not_found', meaning: '指定した id がない、または他人のもの' },
   { status: 409, error: 'not_editable / not_pending / not_deletable / not_approved', meaning: 'いまの状態では直せない・承認できない・取り下げ/取消できない' },
+  { status: 409, error: 'budget_exceeded', meaning: '経費: 部署の予算を超えるため申請・変更できない。budget.over に、どの部署のどの期間を何円超えるか（over_by）が付く' },
   { status: 409, error: 'overlap', meaning: '出張の期間が、自分の他の承認待ち・承認済みの出張と重なっている' },
   { status: 409, error: 'too_many_tokens', meaning: '発行: 1人が持てるのは5本まで' },
   { status: 409, error: 'duplicate_send', meaning: 'メール: 同じ宛先・件名・本文のメールを、10分以内に送っている（または送っている途中）。もう届いているので、送り直さない' },

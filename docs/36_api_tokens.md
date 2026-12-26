@@ -1,6 +1,6 @@
 # 36. APIトークン（許可したアクセスの専用API）
 
-> 最終更新: 2026-12-25
+> 最終更新: 2026-12-26
 
 AIエージェントやスクリプトに、本人の代わりに許可した種類の操作だけをさせるための鍵です。プロフィール画面で「種類」を選ぶのではなく、**発行するときに許可するアクセス（スコープ）を複数選択**します。1本のトークンに経費申請と出張申請の両方を許可することも、片方だけ許可することもできます。**発行後も、有効なトークンの許可するアクセスを変更できます。**
 
@@ -95,6 +95,7 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 - 任意: `description`、`trip_id`（出張に紐付ける。自分の承認済みの出張だけ）、`unit_id`（部署）、`destination` / `origin` / `manual_one_way_km`（自家用車）、`transit_from` / `transit_to` / `transit_summary`（交通費）、領収書 `file`。
 - 修正（PATCH）の JSON は同じ項目が必須です（`amount` は自家用車以外で必須）。`description`、`trip_id`、`transit_*` は `null` で消せます。`trip_id` を送らない場合は今の紐付けのままです。
 - 承認済みの経費は、利用日が属する期間の締め日を過ぎていなければ PATCH で変更できます（承認待ちに戻り、承認者・承認日時・コメントはクリアされる）。締め日を過ぎたもの、給与明細に合算済みのもの、全銀データに入ったものは 409 `not_editable` です。承認済みの経費は取り下げできません。
+- 部署の予算を超えるときは、予算の設定によって、409 `budget_exceeded` で断られるか、申請できて返事に `budget`（`action`: `warn` / `escalate`、`over`: どの部署のどの期間を何円超えるか）が付きます（[19. 経費申請](19_expenses.md)の「部署の予算」）。
 - ルールは画面と同じです（`src/lib/expense-actions.ts` を共有しています）。
 - 自分の経費の取得・修正・取り下げで他人の申請の id を指定すると、404 になります。承認・却下（`/review`）は承認者が他人の申請に対して行えます（権限がなければ 403 `forbidden`）。
 - 返金、振込、経理の操作（立替金の返金・給与明細への合算など）はできません。
@@ -202,6 +203,7 @@ curl -H "Authorization: Bearer $TOKEN" https://<host>/api/token/trips
 | 403 | `recent_login_required` | 発行・スコープ変更: パスワードの入れ直し（確認）が必要。画面がダイアログを開く |
 | 403 | `reauth_required` | 発行・スコープ変更: アプリの自動ログインでは行えない（パスワードまたはパスキーでログインし直す） |
 | 404 | `not_found` | 指定した id がない、または他人のもの |
+| 409 | `budget_exceeded` | 経費: 部署の予算を超えるため申請・変更できない（`budget.over` に部署・期間・超える額） |
 | 409 | `not_editable` / `not_pending` / `not_deletable` / `not_approved` | いまの状態では直せない・承認できない・取り下げ/取消できない |
 | 409 | `overlap` | 出張の期間が、自分の他の承認待ち・承認済みの出張と重なっている（`destination` 付き） |
 | 409 | `duplicate_send` | メール: 同じ宛先・件名・本文を10分以内に送っている |
