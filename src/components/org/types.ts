@@ -8,7 +8,7 @@ export type OrgMember = { id: string; name: string; memberships: OrgMembership[]
 export type OrgData = {
   units: OrgUnit[]; positions: OrgPosition[]; members: OrgMember[];
   designations?: { unit_id: string; user_id: string; kind: 'expense' | 'evaluation' }[];
-  me: { can_designate?: boolean; id: string; is_admin: boolean; capabilities: Capability[]; can_year_end?: boolean };
+  me: { can_designate?: boolean; can_see_budgets?: boolean; id: string; is_admin: boolean; capabilities: Capability[]; can_year_end?: boolean };
 };
 
 /** Units as a tree, in display order: [{ unit, depth }] depth-first. */

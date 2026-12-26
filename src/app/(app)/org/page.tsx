@@ -7,13 +7,15 @@ import UnitsPanel from '@/components/org/UnitsPanel';
 import PositionsPanel from '@/components/org/PositionsPanel';
 import MembersPanel from '@/components/org/MembersPanel';
 import DesignationsPanel from '@/components/org/DesignationsPanel';
+import BudgetsPanel from '@/components/org/BudgetsPanel';
 import YearEndPanel from '@/components/org/YearEndPanel';
 import type { OrgData } from '@/components/org/types';
 
-type TabKey = 'chart' | 'units' | 'positions' | 'members' | 'designations' | 'yearend';
-const TABS: { k: TabKey; l: string; admin?: boolean; yearEnd?: boolean; designate?: boolean }[] = [
+type TabKey = 'chart' | 'units' | 'positions' | 'members' | 'designations' | 'budgets' | 'yearend';
+const TABS: { k: TabKey; l: string; admin?: boolean; yearEnd?: boolean; designate?: boolean; budgets?: boolean }[] = [
   { k: 'chart', l: '組織図' }, { k: 'units', l: '部署', admin: true }, { k: 'positions', l: '役職と権限', admin: true }, { k: 'members', l: 'メンバー配置', admin: true },
   { k: 'designations', l: '承認者・評価者', designate: true }, // 管理者・人事
+  { k: 'budgets', l: '予算', budgets: true }, // 管理者・経理・「下位の部署の予算を決める」役職
   { k: 'yearend', l: '年末調整', yearEnd: true }, // 経理・人事・管理者
 ];
 
@@ -61,7 +63,7 @@ export default function OrgPage() {
       </div>
     );
   }
-  const tabs = TABS.filter(t => (!t.admin || data.me.is_admin) && (!t.yearEnd || data.me.can_year_end) && (!t.designate || data.me.can_designate));
+  const tabs = TABS.filter(t => (!t.admin || data.me.is_admin) && (!t.yearEnd || data.me.can_year_end) && (!t.designate || data.me.can_designate) && (!t.budgets || data.me.can_see_budgets));
   return (
     <div className="space-y-4">
       <PageHeader title="組織" />
@@ -72,6 +74,7 @@ export default function OrgPage() {
         {tab === 'positions' && <PositionsPanel data={data} onChanged={load} />}
         {tab === 'members' && <MembersPanel data={data} onChanged={load} />}
         {tab === 'designations' && <DesignationsPanel data={data} onChanged={load} />}
+        {tab === 'budgets' && <BudgetsPanel data={data} />}
         {tab === 'yearend' && <YearEndPanel />}
       </div>
     </div>

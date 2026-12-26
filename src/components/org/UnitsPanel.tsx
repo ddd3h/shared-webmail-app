@@ -25,7 +25,7 @@ export default function UnitsPanel({ data, onChanged }: { data: OrgData; onChang
     if (res.ok) { setDraft(null); setMsg({ type: 'success', text: '保存しました' }); onChanged(); } else setMsg({ type: 'error', text: await errorText(res) });
   }
   async function remove(u: OrgUnit) {
-    if (!confirm(`「${u.name}」を削除しますか？ この部署のメンバーは、この部署から外れます（ほかの部署の所属はそのままです）。`)) return;
+    if (!confirm(`「${u.name}」を削除しますか？ この部署のメンバーは、この部署から外れます（ほかの部署の所属はそのままです）。この部署の予算も消えます。`)) return;
     const res = await api(`/api/org/units/${u.id}`, 'DELETE');
     if (res.ok) { setMsg({ type: 'success', text: '削除しました' }); onChanged(); } else setMsg({ type: 'error', text: await errorText(res) });
   }
