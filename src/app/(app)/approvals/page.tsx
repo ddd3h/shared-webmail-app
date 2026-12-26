@@ -5,8 +5,9 @@ import Icon from '@/components/ui/Icon';
 import PageHeader from '@/components/ui/PageHeader';
 import StatusMark from '@/components/ui/StatusMark';
 import { Modal, Notice, api, btn, btnPrimary, inp, yen } from '@/components/work/ui';
+import { BudgetOverNote, type BudgetNote } from '@/components/expenses/shared';
 
-type Expense = { id: string; user: { name: string }; unit?: { name: string } | null; receipts?: { id: string; filename: string }[]; title: string; category: string; amount: number; payment_method: string; expense_date: string; trip?: { id: string; destination: string; start_date: string; end_date: string } | null };
+type Expense = { budget?: BudgetNote | null; id: string; user: { name: string }; unit?: { name: string } | null; receipts?: { id: string; filename: string }[]; title: string; category: string; amount: number; payment_method: string; expense_date: string; trip?: { id: string; destination: string; start_date: string; end_date: string } | null };
 type Trip = { id: string; user: { name: string }; unit?: { name: string } | null; destination: string; purpose: string; start_date: string; end_date: string };
 type Data = { allowed: boolean; expenses: Expense[]; trips: Trip[] };
 type Target = { kind: 'expenses' | 'trips'; id: string; label: string };
@@ -58,6 +59,7 @@ export default function ApprovalsPage() {
         <section className="space-y-2"><h2 className="text-xs font-semibold text-ink-3">経費（{data.expenses.length}件）</h2>
           <ul className="rows">{data.expenses.map(c => row({ kind: 'expenses', id: c.id, label: `${c.user.name}さんの経費` }, c.title, c.unit ? `${c.user.name} ・ ${c.unit.name}` : c.user.name, `${c.expense_date} ・ ${c.category}・${c.payment_method === 'personal' ? '立替' : '会社負担'}`, c.amount,
             <>
+              {c.budget && <div className="mt-1.5 max-w-xl"><BudgetOverNote note={c.budget} /></div>}
               {c.trip && <div className="mt-1 text-[0.8125rem] text-ink-3">出張: {c.trip.destination}（{c.trip.start_date.slice(5).replace('-', '/')}〜{c.trip.end_date.slice(5).replace('-', '/')}）</div>}
               {c.receipts && c.receipts.length > 0 ? (
                 <div className="mt-1 flex flex-wrap gap-1.5">{c.receipts.map(r => <a key={r.id} href={`/api/expenses/receipts/${r.id}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 text-[0.8125rem] text-ink-2 hover:bg-soft hover:text-ink md:min-h-8" title="新しいタブで開きます"><Icon name="clip" className="h-3.5 w-3.5" />{r.filename.length > 24 ? `${r.filename.slice(0, 21)}…` : r.filename}</a>)}</div>

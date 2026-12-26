@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Modal, Notice, Stat, Stats, api, btn, btnPrimary, inp, yen, PanelSkeleton, modalFooter, textAction, LoadError } from '@/components/work/ui';
-import { CATEGORIES, ClaimDetail, ClaimHeader, type Claim, type Summary } from './shared';
+import { BudgetOverNote, CATEGORIES, ClaimDetail, ClaimHeader, type BudgetNote, type Claim, type Summary } from './shared';
 import Empty from '@/components/ui/Empty';
 import Icon from '@/components/ui/Icon';
 import { ApplicationHead, ApplicationItem } from '@/components/ui/ApplicationRow';
@@ -48,6 +48,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
   const transit = transitRoutes[transitPick] ?? null;
   const [transitBusy, setTransitBusy] = useState(false);
   const [transitError, setTransitError] = useState<string | null>(null);
+  const [budget, setBudget] = useState<BudgetNote | null>(null);   // the budgets this claim would go over (asked while the form is filled in)
   const [msg, setMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [loadError, setLoadError] = useState('');
 
@@ -91,6 +92,22 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
   const editing = form?.id ? items.find(i => i.id === form.id) : undefined;
 
   const isMileage = form?.category === MILEAGE_CATEGORY;
+  // 部署の予算: once the 部門, the date and the amount are there, ask whether the claim would go over (the server decides again when it is sent)
+  const amount = !form ? 0 : isMileage ? est?.amount ?? 0 : Number(form.amount);
+  const budgetKey = form && form.unit_id && form.expense_date && Number.isInteger(amount) && amount > 0 ? JSON.stringify({ unit_id: form.unit_id, expense_date: form.expense_date, amount, claim_id: form.id }) : null;
+  useEffect(() => {
+    setBudget(null);
+    if (!budgetKey) return;
+    let current = true;
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/expenses/budget-check', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: budgetKey });
+        const d = res.ok ? await res.json() : null;
+        if (current && d?.action) setBudget(d);
+      } catch { /* not told now: sending the claim answers it */ }
+    }, 400);
+    return () => { current = false; clearTimeout(t); };
+  }, [budgetKey]);
   // the destination or the typed distance changed: the figure on screen is no longer the one for it
   function editForm(next: Form) {
     if (next.destination !== form?.destination || next.origin !== form?.origin || next.manual_km !== form?.manual_km) { setEst(null); setEstError(null); }
@@ -135,6 +152,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
     setFormError(null);
     try {
       let id = form.id;
+      let sent: BudgetNote | undefined;   // what the server said about the budget when it took the claim
       if (id) {
         const res = await api(`/api/expenses/${id}`, 'PATCH', {
           expense_date: form.expense_date, category: form.category, title: form.title,
@@ -142,7 +160,9 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
           ...(form.category === '交通費' ? { transit_from: form.transit_from.trim() || null, transit_to: form.transit_to.trim() || null, transit_summary: form.transit_summary.trim() || null } : {}),
           ...(isMileage ? { destination: form.destination.trim(), origin: form.origin.trim(), ...(est?.source === 'manual' && form.manual_km ? { manual_one_way_km: Number(form.manual_km) } : {}) } : { amount: Number(form.amount) }),
         });
-        if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(MILEAGE_ERRORS[e.error] ?? ''); }
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { if (d.error === 'budget_exceeded') { setBudget(d.budget); return; } throw new Error(MILEAGE_ERRORS[d.error] ?? ''); }
+        sent = d.budget;
         if (files.length) {
           const fd = new FormData(); files.forEach(f => fd.append('file', f));
           const r = await fetch(`/api/expenses/${id}/receipts`, { method: 'POST', body: fd });
@@ -159,10 +179,12 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
         const res = await fetch('/api/expenses', { method: 'POST', body: fd });
         if (!res.ok) {
           const e = await res.json().catch(() => ({}));
+          if (e.error === 'budget_exceeded') { setBudget(e.budget); return; }
           throw new Error(MILEAGE_ERRORS[e.error] ?? (e.error === 'invalid_file_type' ? '領収書は画像かPDFのみ添付できます' : e.error === 'file_too_large' ? '領収書は1枚10MBまでです' : ''));
         }
+        sent = (await res.json().catch(() => ({}))).budget;
       }
-      setForm(null); setFiles([]); flash('success', form.id ? (wasApproved ? '申請を更新しました。再度承認が必要です' : '申請を更新しました') : '申請しました'); load();
+      setForm(null); setFiles([]); flash('success', form.id ? (wasApproved ? '申請を更新しました。再度承認が必要です' : '申請を更新しました') : sent?.action === 'escalate' ? '申請しました。予算を超えているため、上位の部署の人が承認します' : '申請しました'); load();
     } catch (e: any) {
       setFormError(e?.message || '保存に失敗しました。入力内容（金額は1円以上の整数）を確認してください');
     } finally { setSaving(false); }
@@ -337,6 +359,7 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
               {form.payment_method === 'personal' && <p className="text-xs text-ink-2 bg-soft rounded-lg px-3 py-2">承認後、立替金の返金対象になります。</p>}
               </>
             )}
+            {budget && budget.action !== 'reject' && <BudgetOverNote note={budget} form />}
             <div><label className="label" htmlFor="expense-description">備考</label><textarea id="expense-description" className={inp} rows={2} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></div>
             <div>
               <span className="block text-xs text-ink-2">領収書（画像・PDF、1枚10MBまで、合計{MAX_FILES}枚まで）</span>
@@ -355,8 +378,9 @@ export default function MyExpenses({ initialTripId }: { initialTripId?: string }
             </div>
           </div>
           <div className={modalFooter}>
+            {budget?.action === 'reject' && <div className="w-full"><BudgetOverNote note={budget} form /></div>}
             {formError && <p role="alert" className="w-full rounded-lg bg-alert-soft px-3 py-2 text-sm text-alert">{formError}</p>}
-            <button type="button" className={btn} onClick={() => setForm(null)}>閉じる</button><button type="button" className={btnPrimary} disabled={saving || (isMileage && !est)} onClick={save}>{saving ? '送信中…' : form.id ? (editing?.status === 'approved' ? '変更を保存して再承認' : '更新して申請') : '申請する'}</button>
+            <button type="button" className={btn} onClick={() => setForm(null)}>閉じる</button><button type="button" className={btnPrimary} disabled={saving || (isMileage && !est) || budget?.action === 'reject'} onClick={save}>{saving ? '送信中…' : form.id ? (editing?.status === 'approved' ? '変更を保存して再承認' : '更新して申請') : '申請する'}</button>
           </div>
         </Modal>
       )}

@@ -4,6 +4,7 @@ import { ApplicationLine } from '@/components/ui/ApplicationRow';
 import Icon from '@/components/ui/Icon';
 import StatusMark, { type Progress } from '@/components/ui/StatusMark';
 import { shortDate, type Plan } from '@/lib/pay-schedule';
+import { overLabel, type OverAction, type PublicOver } from '@/lib/budget';
 
 export type Receipt = { id: string; filename: string; content_type: string; size: number };
 export type Claim = {
@@ -14,11 +15,13 @@ export type Claim = {
   payslip: { id: string; pay_month: string; title: string; status: string } | null;
   trip: { id: string; destination: string; start_date: string; end_date: string } | null;
   unit?: { id: string; name: string } | null;   // the 部署 the claim is for
+  budget?: BudgetNote | null;   // the budgets it goes over; 'escalate' = the 上位の部署 decides
   transit: { from: string | null; to: string | null; summary: string | null; yahoo_url: string | null; google_url: string | null } | null;
   in_batch?: boolean;
   pay_plan: Plan | null;
   mileage: { origin: string; from_home?: boolean; destination: string; round_trip_km: number; rate_per_km: number; source: 'google' | 'osm' | 'manual'; map_url: string } | null;
 };
+export type BudgetNote = { action: OverAction; over: PublicOver[] };
 type Sum = { count: number; amount: number };
 export type Summary = { pending: Sum; to_reimburse: Sum; in_payslip: Sum; paid: Sum };
 
@@ -45,10 +48,27 @@ export function ReceiptLinks({ receipts }: { receipts: Receipt[] }) {
   );
 }
 
+const OVER_RESULT: Record<OverAction, { sent: string; form: string }> = {
+  reject: { form: '予算を超えるため、申請できません。', sent: '' },
+  escalate: { form: '申請はできますが、上位の部署の人の承認が必要になります。', sent: '上位の部署の人が承認します。' },
+  warn: { form: '申請はできます。承認する人にも、超えることが伝わります。', sent: '' },
+};
+/** Which budgets a claim goes over, by how much, and what follows. `form`: while it is being filled in; otherwise about a claim that was sent. */
+export function BudgetOverNote({ note, form }: { note: BudgetNote; form?: boolean }) {
+  const after = OVER_RESULT[note.action][form ? 'form' : 'sent'];
+  return (
+    <div data-testid="budget-over" role={form ? 'status' : undefined} className={`space-y-0.5 rounded-lg px-3 py-2 text-xs ${form && note.action === 'reject' ? 'bg-alert-soft text-alert' : 'bg-wait-soft text-wait'}`}>
+      {note.over.map((o, i) => <p key={i} className="wrap-break-word">{overLabel(o)} {form ? '超えます。' : '超える申請です。'}</p>)}
+      {after && <p>{after}</p>}
+    </div>
+  );
+}
+
 export function ClaimDetail({ c }: { c: Claim }) {
   return (
     <div className="space-y-2 text-sm">
-      {c.unit && <p className="text-xs text-ink-2">部門: {c.unit.name}（この部門の承認者が承認します）</p>}
+      {c.unit && <p className="text-xs text-ink-2">部門: {c.unit.name}（{c.budget?.action === 'escalate' ? '予算を超えているため、上位の部署の人が承認します' : 'この部門の承認者が承認します'}）</p>}
+      {c.budget && <BudgetOverNote note={c.budget} />}
       {c.trip && <p className="text-xs text-ink-2">出張: {c.trip.destination}（{c.trip.start_date.slice(5).replace('-', '/')}〜{c.trip.end_date.slice(5).replace('-', '/')}）</p>}
       {c.transit && (
         <div className="rounded-lg bg-soft px-3 py-2 text-xs text-ink-2 space-y-0.5">
@@ -101,6 +121,7 @@ export function ClaimHeader({ c, showUser }: { c: Claim; showUser?: boolean }) {
         <span>{c.category}</span>
         <span className="text-ink-3">{c.payment_method === 'personal' ? '立替' : '会社負担'}</span>
         {c.unit && <span className="text-ink-3" title="申請した部門">{c.unit.name}</span>}
+        {c.budget && <span className="text-wait">予算超過</span>}
         {c.trip && <span className="text-ink-3" title="紐付いた出張">{c.trip.destination} 出張</span>}
       </>}
       status={<StatusBadge c={c} />}
