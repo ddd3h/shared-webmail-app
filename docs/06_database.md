@@ -1,6 +1,6 @@
 # データベース
 
-> 最終更新: 2026-12-18
+> 最終更新: 2026-12-26
 > スキーマファイル: `prisma/schema.prisma`
 
 ---
@@ -603,6 +603,27 @@ Google APIアクセストークン（コンタクト同期用）。
 | `revoked_at` | DateTime | Yes | — | 取り消した日時 |
 
 **インデックス**: `(user_id)`、`token_hash`（UNIQUE）
+
+---
+
+### `org_budgets`
+
+部署ごとの経費の予算（[docs/19](19_expenses.md)「部署の予算」）。
+
+| カラム | 型 | NULL | Default | 備考 |
+|---|---|---|---|---|
+| `id` | String | No | cuid() | PK |
+| `unit_id` | String | No | — | FK → org_units（CASCADE） |
+| `start_date` / `end_date` | Date | No | — | 期間（両端を含む） |
+| `amount` | Int | No | — | 0〜20億円 |
+| `over_action` | String | No | — | 超えたときの動き: `reject` / `escalate` / `warn` |
+| `note` | String | Yes | — | メモ |
+| `created_by_id` | String | Yes | — | FK → users（SET NULL） |
+| `created_at` / `updated_at` | DateTime | No | now() / updatedAt | |
+
+**UNIQUE**: `(unit_id, start_date, end_date)`
+
+`expense_claims` には、申請したときに予算を超えていた控え `budget_over`（JSON）と、上位承認の基準の部署 `escalated_unit_id`（FK → org_units、SET NULL）があります。
 
 ---
 

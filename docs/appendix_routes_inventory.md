@@ -1,6 +1,6 @@
 # 付録: APIルート在庫表
 
-> 最終更新: 2026-12-16
+> 最終更新: 2026-12-26
 > 対象: `src/app/api/` 配下の全 `route.ts`（62ファイル）
 
 実装ファイルのパスとAPIパスの完全対照表。
@@ -112,6 +112,11 @@
 | POST | `/api/profile/api-tokens` | `src/app/api/profile/api-tokens/route.ts` |
 | DELETE | `/api/profile/api-tokens/[id]` | `src/app/api/profile/api-tokens/[id]/route.ts` |
 | PATCH | `/api/profile/api-tokens/[id]` | `src/app/api/profile/api-tokens/[id]/route.ts` |
+| POST | `/api/expenses/budget-check` | `src/app/api/expenses/budget-check/route.ts` |
+| GET | `/api/org/budgets` | `src/app/api/org/budgets/route.ts` |
+| POST | `/api/org/budgets` | `src/app/api/org/budgets/route.ts` |
+| PUT | `/api/org/budgets/[id]` | `src/app/api/org/budgets/[id]/route.ts` |
+| DELETE | `/api/org/budgets/[id]` | `src/app/api/org/budgets/[id]/route.ts` |
 | GET | `/api/token/expenses` | `src/app/api/token/expenses/route.ts` |
 | POST | `/api/token/expenses` | `src/app/api/token/expenses/route.ts` |
 | GET | `/api/token/expenses/categories` | `src/app/api/token/expenses/categories/route.ts` |

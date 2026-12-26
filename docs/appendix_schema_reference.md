@@ -1,6 +1,6 @@
 # 付録: Prismaスキーマリファレンス
 
-> 最終更新: 2026-12-18
+> 最終更新: 2026-12-26
 > ソースファイル: `prisma/schema.prisma`
 
 ---
@@ -67,6 +67,7 @@ enum AuthType      { password  oauth }
 | `google_oauth_tokens` | `google_oauth_tokens` | users（1:1） |
 | `password_reset_tokens` | `password_reset_tokens` | users |
 | `api_tokens`（列: `id` `user_id` `scopes` `name` `token_hash` `prefix` `allowed_ips` `created_at` `last_used_at` `revoked_at`。docs/36） | `api_tokens` | users |
+| `org_budgets` | `org_budgets` | org_units, users（部署の経費の予算。docs/19） |
 | `drafts` | `drafts` | users, mailboxes, threads |
 
 ---
@@ -92,6 +93,7 @@ enum AuthType      { password  oauth }
 | `password_reset_tokens` | `token` |
 | `api_tokens` | `token_hash` |
 | `importance_senders` | `(mailbox_id, address)` |
+| `org_budgets` | `(unit_id, start_date, end_date)` |
 
 ---
 
@@ -107,6 +109,8 @@ enum AuthType      { password  oauth }
 | `thread_reads` | `users` | CASCADE |
 | `importance_senders` | `mailboxes` | CASCADE |
 | `importance_senders` | `users` | SET NULL |
+| `org_budgets` | `org_units` | CASCADE |
+| `org_budgets` | `users` | SET NULL |
 
 ---
 
