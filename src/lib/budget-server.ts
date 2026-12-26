@@ -1,14 +1,26 @@
 // DB side of the 部署 budgets: who may set them, how much is used, and the check a claim goes through when it is sent. The maths: src/lib/budget.ts.
 import { Prisma } from '@prisma/client';
+import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { ancestorsOf, withDescendants } from '@/lib/org';
-import { budgetUnits, COUNTED_STATUSES, evaluateBudgets, WITHIN_BUDGET, type Budget, type BudgetResult, type OverAction, type PreviousClaim } from '@/lib/budget';
+import { budgetUnits, COUNTED_STATUSES, evaluateBudgets, MAX_BUDGET, OVER_ACTION_KEYS, WITHIN_BUDGET, type Budget, type BudgetResult, type OverAction, type PreviousClaim } from '@/lib/budget';
 import { loadMemberships, loadUnits } from '@/lib/org-server';
-import { toDbDate } from '@/lib/work';
+import { isValidDateString, toDbDate } from '@/lib/work';
 import { type Actor, isAdmin, isFinance } from '@/lib/work-auth';
 
 type Db = Prisma.TransactionClient;
 const day = (d: Date) => d.toISOString().slice(0, 10);
+
+/** What is typed in for a budget (which 部署 it is for comes separately and never changes). */
+export const budgetInput = z.object({
+  start_date: z.string().refine(isValidDateString),
+  end_date: z.string().refine(isValidDateString),
+  amount: z.number().int().min(0).max(MAX_BUDGET),
+  action: z.enum(OVER_ACTION_KEYS as [OverAction, ...OverAction[]]),
+  note: z.string().trim().max(200).nullable().optional(),
+}).refine(d => d.start_date <= d.end_date);
+/** The 部署 already has a budget for exactly this period. */
+export const isDuplicatePeriod = (e: unknown) => (e as { code?: string })?.code === 'P2002';
 
 /** Which 部署's budgets may this person set, and which may they see? Admins set all of them; 経理 sees all; 役職 with the permission: see budgetUnits. */
 export async function budgetScope(actor: Actor): Promise<{ editable: Set<string>; visible: Set<string> }> {
