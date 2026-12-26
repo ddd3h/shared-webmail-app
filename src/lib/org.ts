@@ -3,6 +3,7 @@
 // ---- permissions a position can grant ----
 export const ORG_CAPABILITIES = {
   approve_requests: { label: '部下の経費・出張を承認する', hint: 'この役職で所属している部署（配下の部署を含む）のメンバーの申請を承認・却下できます' },
+  set_budget: { label: '下位の部署の予算を決める', hint: 'この役職で所属している部署の下にある部署の、経費の予算を決められます（自分の部署の予算は決められません）。「上位承認」の予算を超えた経費の承認もします' },
   evaluate: { label: '部下の人事評価をする', hint: 'この役職で所属している部署のメンバー（自分より下の役職）の評価者になります' },
   hr_admin: { label: '人事評価を運用する', hint: '評価期間の作成・開始・確定と、全員の結果の閲覧ができます（部署に関係なく全社）' },
 } as const;
