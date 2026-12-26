@@ -1,7 +1,8 @@
 // DB side of the organisation: who has which permission, and for whom.
 // A person belongs to 部署 with a 役職 in each (org_memberships). The permissions of a 役職 apply inside the 部署 it is held in, and below it.
 import { prisma } from '@/lib/db';
-import { approverUnitsFor, scopeFor, withDescendants, type Capability, type Membership, type Unit, isCapability } from '@/lib/org';
+import { approverUnitsFor, CAPABILITY_KEYS, scopeFor, withDescendants, type Capability, type Membership, type Unit, isCapability } from '@/lib/org';
+import { escalationUnitsFor } from '@/lib/budget';
 
 export type OrgUser = { id: string; role: string };
 type Loaded = { units: Unit[]; memberships: Membership[]; capsOf: (userId: string) => Capability[] };
@@ -19,6 +20,11 @@ const MEMBERSHIP_SELECT = { user_id: true, unit_id: true, position: { select: { 
 // 人事担当 (the flag) can run evaluations for the whole company, whatever their 役職 or unit
 const withHr = (caps: Capability[], isHr: boolean): Capability[] => (isHr && !caps.includes('hr_admin') ? [...caps, 'hr_admin'] : caps);
 const union = (ms: Membership[]): Capability[] => [...new Set(ms.flatMap(m => m.caps))];
+
+/** One person's 所属 with what their 役職 allows in each. */
+export async function loadMemberships(userId: string): Promise<Membership[]> {
+  return (await prisma.org_memberships.findMany({ where: { user_id: userId }, select: MEMBERSHIP_SELECT })).map(toMembership);
+}
 
 /** Permissions a person holds anywhere (the union over their 部署). Admins are handled separately: they can do everything. */
 export async function capabilitiesOf(userId: string): Promise<Capability[]> {
@@ -39,7 +45,7 @@ export async function loadOrg(): Promise<Loaded> {
   const memberships = rows.map(toMembership);
   const byUser = new Map<string, Membership[]>();
   for (const m of memberships) byUser.set(m.user_id, [...(byUser.get(m.user_id) ?? []), m]);
-  const caps = new Map(users.map(u => [u.id, u.role === 'admin' ? (['approve_requests', 'evaluate', 'hr_admin'] as Capability[]) : withHr(union(byUser.get(u.id) ?? []), u.is_hr)]));
+  const caps = new Map(users.map(u => [u.id, u.role === 'admin' ? CAPABILITY_KEYS : withHr(union(byUser.get(u.id) ?? []), u.is_hr)]));
   return { units, memberships, capsOf: id => caps.get(id) ?? [] };
 }
 
@@ -97,10 +103,17 @@ export async function loadReviewCtx(): Promise<ReviewCtx> {
 
 /** Who may decide a request of `userId` made for `unitId` (null = not chosen: any 部署 of the person will do), besides admins.
  *  The 部署's named approvers when it has some (the person themselves being named: nobody but admins); otherwise the 役職 holders
- *  there and above, or, when the applicant is an approver there, only those strictly above them. For a 役員 it is the other 役員. */
-export function approverIdsFor(ctx: ReviewCtx, userId: string, unitId: string | null): Set<string> {
+ *  there and above, or, when the applicant is an approver there, only those strictly above them. For a 役員 it is the other 役員.
+ *  `escalatedUnitId`: the claim went over a budget of that 部署 which asks for the 上位の部署. Then only the people who may set that budget decide
+ *  (whoever the 部署 named, and the usual approvers, do not). */
+export function approverIdsFor(ctx: ReviewCtx, userId: string, unitId: string | null, escalatedUnitId: string | null = null): Set<string> {
   if (ctx.execs.has(userId)) return new Set([...ctx.execs].filter(id => id !== userId));
   const out = new Set<string>();
+  if (escalatedUnitId) {
+    const above = escalationUnitsFor(ctx.units, ctx.memberships, userId, escalatedUnitId);
+    for (const m of ctx.memberships) if (above.has(m.unit_id) && m.caps.includes('set_budget') && m.user_id !== userId) out.add(m.user_id);
+    return out;
+  }
   for (const unit of unitId ? [unitId] : ctx.unitsOfUser.get(userId) ?? []) {
     const named = unitId ? ctx.named.get(unit) ?? [] : [];
     if (named.length > 0) { if (!named.includes(userId)) for (const id of named) out.add(id); continue; }
@@ -111,10 +124,10 @@ export function approverIdsFor(ctx: ReviewCtx, userId: string, unitId: string | 
 }
 
 /** May `actor` approve/reject a request of `request.user_id` made for the 部署 `request.unit_id`? That 部署 decides (see approverIdsFor). */
-export async function canReviewRequest(actor: OrgUser, request: { user_id: string; unit_id: string | null }): Promise<boolean> {
+export async function canReviewRequest(actor: OrgUser, request: { user_id: string; unit_id: string | null; escalated_unit_id?: string | null }): Promise<boolean> {
   if (actor.role === 'admin') return true;
   if (actor.id === request.user_id) return false;
-  return approverIdsFor(await loadReviewCtx(), request.user_id, request.unit_id).has(actor.id);
+  return approverIdsFor(await loadReviewCtx(), request.user_id, request.unit_id, request.escalated_unit_id ?? null).has(actor.id);
 }
 
 // ---- 部署ごとに指定する人（経費の承認者・評価者） ----
@@ -141,9 +154,9 @@ export async function isExecutive(userId: string): Promise<boolean> {
 export const executiveIds = async (): Promise<string[]> => (await prisma.users.findMany({ where: { worker_type: 'executive' }, select: { id: true } })).map(u => u.id);
 
 /** Everybody who can approve the requests of `userId` besides admins: people holding the permission in the 部署 the request is for (or, when not
- *  given, in any 部署 of the person), or above it. For a 役員 it is the other 役員 instead. */
-export async function approversOf(userId: string, unitId: string | null = null): Promise<{ id: string; email: string }[]> {
-  const ids = [...approverIdsFor(await loadReviewCtx(), userId, unitId)];
+ *  given, in any 部署 of the person), or above it. For a 役員 it is the other 役員 instead. `escalatedUnitId`: see approverIdsFor. */
+export async function approversOf(userId: string, unitId: string | null = null, escalatedUnitId: string | null = null): Promise<{ id: string; email: string }[]> {
+  const ids = [...approverIdsFor(await loadReviewCtx(), userId, unitId, escalatedUnitId)];
   return ids.length === 0 ? [] : prisma.users.findMany({ where: { id: { in: ids } }, select: { id: true, email: true } });
 }
 
@@ -155,5 +168,5 @@ export async function menuAccessOf(actor: OrgUser): Promise<{ can_approve: boole
   const caps = await capabilitiesOf(actor.id);
   const named = await designatedUnitsOf(actor.id, 'expense');
   const namedEval = await designatedUnitsOf(actor.id, 'evaluation');
-  return { can_approve: caps.includes('approve_requests') || named.length > 0 || (await isExecutive(actor.id)), is_hr: caps.includes('hr_admin'), is_evaluator: caps.includes('evaluate') || namedEval.length > 0 };
+  return { can_approve: caps.includes('approve_requests') || caps.includes('set_budget') || named.length > 0 || (await isExecutive(actor.id)), is_hr: caps.includes('hr_admin'), is_evaluator: caps.includes('evaluate') || namedEval.length > 0 };
 }

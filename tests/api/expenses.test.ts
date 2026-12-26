@@ -2,10 +2,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@/lib/db', () => ({
   prisma: {
-    expense_claims: { findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    expense_claims: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(async () => ({ id: 'new', amount: 480 })), update: vi.fn(), updateMany: vi.fn() },
     users: { count: vi.fn() },
+    $transaction: vi.fn(async (run: any) => run((await import('@/lib/db')).prisma)),
   },
 }));
+// the budget check itself: tests/unit/budget.test.ts and e2e/unit-budgets.spec.ts. Here: what sending a claim does with its answer
+vi.mock('@/lib/budget-server', () => ({ checkBudget: vi.fn(async () => ({ action: null, over: [], escalated_unit_id: null })) }));
 vi.mock('@/lib/auth', () => ({ getSession: vi.fn(async () => ({ userId: 'u1' })), requireAuth: vi.fn() }));
 vi.mock('@/lib/audit', () => ({ logAudit: vi.fn() }));
 vi.mock('@/lib/work-notify', () => ({
@@ -26,7 +29,9 @@ import { prisma } from '@/lib/db';
 import { getActor } from '@/lib/work-auth';
 import { canReviewRequest } from '@/lib/org-server';
 import { checkTripLink } from '@/lib/trip-server';
-import { GET as list } from '@/app/api/expenses/route';
+import { checkBudget } from '@/lib/budget-server';
+import { deleteStoredFiles, saveUploadedFiles } from '@/lib/attachment-storage';
+import { GET as list, POST as send } from '@/app/api/expenses/route';
 import { PATCH as edit } from '@/app/api/expenses/[id]/route';
 import { POST as review } from '@/app/api/expenses/[id]/review/route';
 import { POST as reimburse } from '@/app/api/expenses/reimburse/route';
@@ -112,6 +117,48 @@ describe('編集', () => {
     (prisma.expense_claims.findUnique as any).mockResolvedValue(claim({ user_id: 'u1' }));
     const res = await edit(new Request('http://x', { method: 'PATCH', body: JSON.stringify({ ...body, category: '遊興費' }) }) as any, ctx);
     expect(res.status).toBe(400);
+  });
+});
+
+describe('予算', () => {
+  const over = [{ budget_id: 'b1', unit_id: 'sales', unit_name: '営業部', start_date: '2026-10-01', end_date: '2026-10-31', over_by: 80, action: 'reject' }];
+  const post = () => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries({ expense_date: '2026-10-20', category: '交通費', title: '電車代', amount: '480', payment_method: 'personal', unit_id: 'sales' })) fd.append(k, v);
+    fd.append('file', new File(['x'], 'r.pdf', { type: 'application/pdf' }));
+    return send({ formData: async () => fd } as any);
+  };
+  beforeEach(() => { (getActor as any).mockResolvedValue(actor()); (saveUploadedFiles as any).mockResolvedValue([{ storage_key: 'k1', filename: 'r.pdf', content_type: 'application/pdf', size: 1 }]); });
+
+  it('拒否のときは申請を作らず、保存した領収書を消し、超える額を返す（予算の番号や総額は返さない）', async () => {
+    (checkBudget as any).mockResolvedValue({ action: 'reject', over, escalated_unit_id: null });
+    const res = await post();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: 'budget_exceeded', budget: { action: 'reject', over: [{ unit_name: '営業部', start_date: '2026-10-01', end_date: '2026-10-31', over_by: 80, action: 'reject' }] } });
+    expect(prisma.expense_claims.create).not.toHaveBeenCalled();
+    expect(deleteStoredFiles).toHaveBeenCalledWith(['k1']);
+    expect(notifyExpenseSubmitted).not.toHaveBeenCalled();
+  });
+  it('上位承認のときは申請でき、控えと、どの部署の上が承認するかを申請に残す', async () => {
+    (checkBudget as any).mockResolvedValue({ action: 'escalate', over: [{ ...over[0], action: 'escalate' }], escalated_unit_id: 'sales' });
+    const res = await post();
+    expect(res.status).toBe(201);
+    expect((await res.json()).budget).toMatchObject({ action: 'escalate', over: [{ over_by: 80 }] });
+    expect((prisma.expense_claims.create as any).mock.calls[0][0].data).toMatchObject({ escalated_unit_id: 'sales', budget_over: [{ budget_id: 'b1', over_by: 80 }] });
+    expect(checkBudget).toHaveBeenCalledWith(expect.anything(), { unit_id: 'sales', expense_date: '2026-10-20', amount: 480, executive: false }, { lock: true });
+  });
+  it('超えないときは、予算のことは何も返さない', async () => {
+    const res = await post();
+    expect(await res.json()).toEqual({ id: 'new' });
+  });
+  it('変更が拒否されたら、申請は元のまま', async () => {
+    (prisma.expense_claims.findUnique as any).mockResolvedValue({ ...claim({ user_id: 'u1' }), user: { worker_type: 'employee' } });
+    (checkBudget as any).mockResolvedValue({ action: 'reject', over, escalated_unit_id: null });
+    const body = { expense_date: '2026-10-20', category: '交通費', title: '電車代', amount: 9000, payment_method: 'personal' };
+    const res = await edit(new Request('http://x', { method: 'PATCH', body: JSON.stringify(body) }) as any, ctx);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('budget_exceeded');
+    expect(prisma.expense_claims.update).not.toHaveBeenCalled();
   });
 });
 

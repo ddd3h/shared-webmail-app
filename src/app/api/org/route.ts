@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getSession, requireAuth } from '@/lib/auth';
-import { getActor, isAdmin, isYearEndStaff } from '@/lib/work-auth';
-import { isCapability } from '@/lib/org';
+import { getActor, isAdmin, isFinance, isYearEndStaff } from '@/lib/work-auth';
+import { CAPABILITY_KEYS, isCapability } from '@/lib/org';
 import { hasCapability } from '@/lib/org-server';
 
 // GET /api/org - the organisation chart. Everybody may see who sits where; only admins also get e-mail addresses.
@@ -35,6 +35,7 @@ export async function GET() {
     })),
     // who each 部署 named (経費の承認者 / 評価者), in the order named; only for those who may change it
     designations: canDesignate ? (await prisma.org_unit_designations.findMany({ orderBy: [{ created_at: 'asc' }, { user_id: 'asc' }], select: { unit_id: true, user_id: true, kind: true } })) : [],
-    me: { can_designate: canDesignate, id: actor.id, is_admin: admin, capabilities: admin ? ['approve_requests', 'evaluate', 'hr_admin'] : myCaps, can_year_end: isYearEndStaff(actor) },
+    // `can_see_budgets`: the 予算 tab. What may be changed in it is decided per 部署 (/api/org/budgets)
+    me: { can_designate: canDesignate, can_see_budgets: isFinance(actor) || myCaps.includes('set_budget'), id: actor.id, is_admin: admin, capabilities: admin ? CAPABILITY_KEYS : myCaps, can_year_end: isYearEndStaff(actor) },
   });
 }
