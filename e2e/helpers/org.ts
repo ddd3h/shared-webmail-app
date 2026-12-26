@@ -70,3 +70,27 @@ export async function criteriaOf(hr: APIRequestContext, cycleId: string) {
 }
 
 export const scoresFor = (criteria: { id: string }[], score: number) => criteria.map(c => ({ criterion_id: c.id, score, comment: null }));
+
+export type BudgetOrg = OrgIds & { team: string };
+/**
+ *  buildOrg, with people who may set budgets and one more level:
+ *  本社   来客 (統括: 予算を決める)
+ *   ├─ 営業部   佐藤 (営業部長: 承認・予算を決める)
+ *   │   └─ 営業1課   鈴木 (1課長: 承認), 田中 (メンバー)
+ *   └─ 開発部   山田 (部長、役員)
+ */
+export async function buildBudgetOrg(as: As): Promise<BudgetOrg> {
+  const org = await buildOrg(as);
+  const admin = await as('admin');
+  const position = async (name: string, level: number, permissions: string[]) => {
+    const res = await admin.post('/api/org/positions', { data: { name, level, permissions } });
+    expect(res.status()).toBe(201);
+    return (await res.json()).id as string;
+  };
+  const team = (await (await admin.post('/api/org/units', { data: { name: '営業1課', parent_id: org.sales } })).json()).id as string;
+  await putMemberships(admin, USERS.guest.id, [{ unit_id: org.headquarters, position_id: await position('統括', 40, ['set_budget']) }]);
+  await putMemberships(admin, USERS.sato.id, [{ unit_id: org.sales, position_id: await position('営業部長', 30, ['approve_requests', 'set_budget']) }]);
+  await putMemberships(admin, USERS.suzuki.id, [{ unit_id: team, position_id: await position('1課長', 20, ['approve_requests']) }]);
+  await putMemberships(admin, USERS.tanaka.id, [{ unit_id: team, position_id: org.positions['メンバー'] }]);
+  return { ...org, team };
+}
