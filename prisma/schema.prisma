@@ -135,6 +135,7 @@ model users {
   bank_account               user_bank_accounts?      @relation("bank_owner")
   year_end_declarations      year_end_declarations[]  @relation("year_end_owner")
   org_memberships            org_memberships[]
+  org_budgets_created        org_budgets[]            @relation("org_budget_author")
   unit_designations          org_unit_designations[]
   year_end_confirmed         year_end_declarations[]  @relation("year_end_confirmer")
   evaluations_received       evaluations[]            @relation("eval_subject")
@@ -990,6 +991,9 @@ model expense_claims {
   batch_id         String?   // the 全銀 transfer file this reimbursement was put into (a monthly file; see transfer-server.ts)
   trip_id          String?   // the approved business trip this expense belongs to
   unit_id          String?   // the 部署 the person claims for (chosen when applying; its approvers decide). null = not chosen (older claims, or a person in no 部署)
+  // 予算: what was found when the claim was sent (or sent again), kept as it was then. A budget changed later does not alter a claim already sent.
+  budget_over       Json?    // the budgets this claim goes over: [{ budget_id, unit_id, unit_name, start_date, end_date, over_by, action }]
+  escalated_unit_id String?  // set when going over needs the 上位の部署: those who may set the budget of this 部署 decide the claim
   // own-car claims (category 自家用車): what the amount was worked out from, kept as it was on the day (the rate and the home address may change later)
   mileage_origin     String?
   mileage_destination String?
@@ -1010,6 +1014,7 @@ model expense_claims {
   batch        transfer_batches? @relation(fields: [batch_id], references: [id], onDelete: SetNull)
   trip         business_trips?   @relation(fields: [trip_id], references: [id], onDelete: SetNull)
   unit         org_units?        @relation(fields: [unit_id], references: [id], onDelete: SetNull)
+  escalated_unit org_units?      @relation("expense_escalated", fields: [escalated_unit_id], references: [id], onDelete: SetNull)
   receipts     expense_receipts[]
 
   @@index([user_id, expense_date])
@@ -1327,8 +1332,10 @@ model org_units {
   members     org_memberships[]
   evaluations evaluations[]
   expense_claims expense_claims[]
+  escalated_claims expense_claims[] @relation("expense_escalated")
   business_trips business_trips[]
   designations org_unit_designations[]
+  budgets     org_budgets[]
 
   @@index([parent_id])
 }
@@ -1548,6 +1555,27 @@ model org_unit_designations {
 
   @@id([unit_id, user_id, kind])
   @@index([user_id])
+}
+
+// 予算: how much a 部署 (with everything below it) may spend on expense claims whose date falls in the period. Set by somebody above the 部署.
+// Any period; periods of one 部署 may overlap (a year and one month in it), and every one that covers a claim's date is checked.
+// over_action: what happens to a claim that goes over: 'reject' (cannot be sent) | 'warn' (told, and sent) | 'escalate' (sent, but only the 上位の部署 may approve).
+model org_budgets {
+  id            String   @id @default(cuid())
+  unit_id       String
+  start_date    DateTime @db.Date
+  end_date      DateTime @db.Date // the last day, included
+  amount        Int
+  over_action   String
+  note          String?
+  created_by_id String?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  unit       org_units @relation(fields: [unit_id], references: [id], onDelete: Cascade)
+  created_by users?    @relation("org_budget_author", fields: [created_by_id], references: [id], onDelete: SetNull)
+
+  @@unique([unit_id, start_date, end_date])
 }
 
 // Who belongs to which 部署, with which 役職 there (a person may be in several 部署, with a different 役職 in each: 班長 here, 部長 there).
