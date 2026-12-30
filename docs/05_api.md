@@ -50,6 +50,16 @@
 | POST | `/api/profile/api-tokens` | APIトークン発行（`scopes` を1つ以上指定。要ステップアップ認証） | 必要 | — |
 | DELETE | `/api/profile/api-tokens/[id]` | APIトークン取り消し | 必要 | — |
 | PATCH | `/api/profile/api-tokens/[id]` | APIトークンのスコープ変更（`scopes` を1つ以上。有効なトークンのみ。要ステップアップ認証） | 必要 | — |
+| GET | `/.well-known/openid-configuration` | 社内アプリのSSO（docs/40）: 各URLと使える機能の一覧 | 不要 | — |
+| GET | `/sso/authorize` | SSO: ログインと利用許可を確かめ、コードを付けて社内アプリに戻す | セッション（なければログイン画面へ） | — |
+| POST | `/api/sso/token` | SSO: コードをIDトークンとアクセストークンに換える（社内アプリのサーバーが呼ぶ） | `client_id` と `client_secret` | — |
+| GET/POST | `/api/sso/userinfo` | SSO: 利用者の情報 | Bearer（SSOのアクセストークン） | — |
+| GET | `/api/sso/jwks` | SSO: 署名を確かめるための公開鍵 | 不要 | — |
+| GET | `/api/admin/sso` | SSO: 登録したアプリ・最近のログイン・届いていない通知の一覧 | 必要 | admin |
+| POST | `/api/admin/sso/clients` | SSO: 社内アプリの登録（秘密鍵は応答で1回だけ返す） | 必要 | admin |
+| PUT/DELETE | `/api/admin/sso/clients/[id]` | SSO: 登録の変更・停止・削除（削除は停止中だけ） | 必要 | admin |
+| POST | `/api/admin/sso/clients/[id]/secret` | SSO: 秘密鍵の再発行 | 必要 | admin |
+| POST | `/api/admin/sso/keys` | SSO: 署名鍵の入れ替え | 必要 | admin |
 | GET/POST | `/api/token/expenses` | APIトークン（スコープ `expenses`）: 自分の経費の一覧・申請（multipart） | Bearer（`expenses`） | — |
 | GET/PATCH/DELETE | `/api/token/expenses/[id]` | APIトークン（`expenses`）: 自分の経費1件の取得・修正・取り下げ | Bearer（`expenses`） | — |
 | GET | `/api/token/expenses/categories` | APIトークン（`expenses`）: 区分・部署・紐付け可能な承認済み出張 | Bearer（`expenses`） | — |
