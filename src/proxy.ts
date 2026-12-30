@@ -18,6 +18,7 @@ import { checkRateLimit, isOverLimit } from '@/lib/rate-limit';
 import { isTokenPath, scopeFromPath } from '@/lib/api-token';
 import { checkApiToken, tokenFailureResponse, touchApiToken } from '@/lib/api-token-server';
 import { featureRuleFor, ruleAllows } from '@/lib/features';
+import { AUTHORIZE_PATH, isSilent, isSsoMachinePath } from '@/lib/sso';
 
 const PUBLIC_PATHS = ['/login', '/reset-password', '/api/auth/login', '/api/auth/mfa/', '/api/auth/logout', '/api/auth/resume', '/api/auth/agent-report', '/api/cron/', '/api/passkeys/auth-options', '/api/passkeys/auth', '/share/mattermost/'];
 const isStatic = (p: string) =>
@@ -192,6 +193,19 @@ async function tokenGate(req: NextRequest, ip: string): Promise<NextResponse> {
   return NextResponse.next({ request: { headers } });
 }
 
+/** What the servers of the in-house apps call (docs/40). Like /api/token: not a browser and not a person, so the allowed-networks rule, the origin check,
+ *  the robot check (which would block the address of the app's server) and sessions are skipped; the app proves itself with its secret in the route. */
+const SSO_CALL_LIMIT = 300; // calls per address and minute
+async function ssoGate(req: NextRequest, ip: string): Promise<NextResponse> {
+  if (ip === 'unknown') return unknownAddress(req);
+  if (await isIpBlocked(ip)) return denied(req, 403, 'access_denied');
+  const r = checkRateLimit(`sso:${ip}`, SSO_CALL_LIMIT, 60_000);
+  if (!r.allowed) return tooManyTokenCalls(r.retryAfterSec);
+  const headers = new Headers(req.headers);
+  headers.delete('cookie');
+  return NextResponse.next({ request: { headers } });
+}
+
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
   // the deploy script's check from this machine: before lockdown and every address rule, so a deploy can tell the new server is up
@@ -201,6 +215,7 @@ export async function proxy(req: NextRequest) {
 
   const ip = clientIpFrom(name => req.headers.get(name));
   if (isTokenPath(pathname)) return tokenGate(req, ip);
+  if (isSsoMachinePath(pathname)) return ssoGate(req, ip);
   const refused = await addressRules(req, ip);
   if (refused) return refused;
   const robot = await botRules(req, ip);
@@ -222,6 +237,8 @@ export async function proxy(req: NextRequest) {
   }
 
   if (isPublic(pathname)) return NextResponse.next();
+  // an in-house app asks "is this person logged in?" without wanting a screen: the route checks the session itself and answers the app
+  if (pathname === AUTHORIZE_PATH && isSilent(req.nextUrl.searchParams)) return NextResponse.next();
 
   const { session } = await getSessionFromRequest(req);
   if (!session) {

@@ -135,7 +135,7 @@ describe('every area of the app has decided its feature set', () => {
   };
   const API_ALWAYS = [
     'admin', 'ai', 'auth', 'contacts', 'cron', 'diag', 'drafts', 'health', 'mailboxes', 'mattermost', 'messages',
-    'notifications', 'passkeys', 'profile', 'push', 'scheduled-sends', 'search', 'security', 'sender-icon', 'threads',
+    'notifications', 'passkeys', 'profile', 'push', 'scheduled-sends', 'search', 'security', 'sender-icon', 'sso', 'threads',
     'token', 'user', 'users',
   ];
 

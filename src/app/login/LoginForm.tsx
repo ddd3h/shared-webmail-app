@@ -2,7 +2,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { startAuthentication } from '@simplewebauthn/browser';
-import { safeFrom } from '@/lib/safe-redirect';
+import { isSsoReturn, safeFrom } from '@/lib/safe-redirect';
 import { CodeStep, RecoveryCodesView, SetupStep } from '@/components/security/TwoFactorParts';
 import { createDeviceKey, deviceKeySupported, forgetDeviceLogin, isStandalone, rememberFlag, resumeWithDeviceKey, setRememberFlag } from '@/lib/device-key';
 import Icon from '@/components/ui/Icon';
@@ -43,10 +43,11 @@ export default function LoginForm() {
     const app = isStandalone() && deviceKeySupported();
     setInstalled(app);
     // came back after the session ended (idle time, another network): log in again with the device key, no password
-    if (app && rememberFlag()) {
+    // (not when the person has to prove who they are: the key proves only the device)
+    if (app && rememberFlag() && searchParams.get('reason') !== 'proof') {
       setResuming(true);
       resumeWithDeviceKey().then(async r => {
-        if (r === 'ok') { const from = safeFrom(searchParams.get('from')); router.replace(from); router.refresh(); return; }
+        if (r === 'ok') { redirect(true); return; }
         if (r === 'refused') await forgetDeviceLogin(); // expired, logged out elsewhere, or not this device: the password is needed
         setResuming(false);
       });
@@ -69,9 +70,11 @@ export default function LoginForm() {
     else await forgetDeviceLogin();
   }
 
-  const redirect = () => {
+  const redirect = (replace = false) => {
     const from = safeFrom(searchParams.get('from')); // only a page of this app (never another site)
-    router.push(from);
+    // on the way to an in-house app (docs/40): that address answers with a jump to another site, which only a real page load can follow
+    if (isSsoReturn(from)) { window.location.replace(from); return; }
+    if (replace) router.replace(from); else router.push(from);
     router.refresh();
   };
 
@@ -199,7 +202,7 @@ export default function LoginForm() {
           <SetupStep qr={setup.qr} secret={setup.secret} onSubmit={submitSetupCode} onCancel={backToStart} busy={loading} error={error} />
         </>
       )}
-      {step === 'codes' && <RecoveryCodesView codes={codes} onDone={redirect} doneLabel="ログインを続ける" />}
+      {step === 'codes' && <RecoveryCodesView codes={codes} onDone={() => redirect()} doneLabel="ログインを続ける" />}
 
       {step === 'credentials' && !error && searchParams.get('reason') === 'expired' && (
         <div role="status" data-testid="session-expired" className="mb-4 rounded-lg bg-soft p-3 text-sm text-ink-2">
@@ -209,6 +212,12 @@ export default function LoginForm() {
       {step === 'credentials' && !error && searchParams.get('reason') === 'idle' && (
         <div role="status" className="mb-4 rounded-lg bg-soft p-3 text-sm text-ink-2">
           しばらく操作がなかったため、自動的にログアウトしました。もう一度ログインしてください。
+        </div>
+      )}
+
+      {step === 'credentials' && !error && searchParams.get('reason') === 'proof' && (
+        <div role="status" className="mb-4 rounded-lg bg-soft p-3 text-sm text-ink-2">
+          開こうとしたアプリが、本人確認を求めています。もう一度ログインしてください。
         </div>
       )}
 

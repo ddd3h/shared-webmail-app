@@ -16,3 +16,6 @@ export function safeFrom(raw: string | null | undefined, fallback = FALLBACK): s
     return u.pathname + u.search + u.hash;
   } catch { return fallback; }
 }
+
+/** Is this (already checked) address the one that takes the person on to an in-house app (docs/40)? */
+export const isSsoReturn = (from: string) => from.startsWith('/sso/authorize?');
