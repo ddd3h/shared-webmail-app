@@ -15,6 +15,7 @@
 | `imapflow` | ^1.0.164 | IMAP受信・操作 | `src/lib/mail/imap.ts`, `src/lib/mail/sync.ts` |
 | `nodemailer` | ^8.0.5 | SMTP送信 | `src/lib/mail/smtp.ts`, `src/workers/send.ts` |
 | `mailparser` | ^3.9.0 | 受信メールの解析（MIMEパース） | `src/lib/mail/sync.ts` |
+| `jose` | ^6 | 社内アプリのSSOのトークンの署名 | `src/lib/sso-keys.ts` |
 | `web-push` | ^3.6.6 | VAPID/Web Push通知送信 | `src/lib/push.ts` |
 | `@simplewebauthn/browser` | ^13.3.0 | WebAuthn（パスキー）クライアント | `src/app/login/LoginForm.tsx` |
 | `@simplewebauthn/server` | ^13.3.0 | WebAuthn（パスキー）サーバー検証 | `src/app/api/passkeys/*/route.ts` |
@@ -44,6 +45,7 @@
 | `@types/react-dom` | ^18.2.25 | React DOM型定義 |
 | `@types/nodemailer` | ^8.0.0 | nodemailer型定義 |
 | `@types/mailparser` | ^3.4.6 | mailparser型定義 |
+| `openid-client` | ^6 | テスト用の社内アプリ（`e2e/helpers/sso-app.ts`） |
 | `@types/web-push` | ^3.6.4 | web-push型定義 |
 
 ---
