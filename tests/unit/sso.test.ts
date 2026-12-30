@@ -2,7 +2,7 @@
 import { createHash } from 'crypto';
 import { describe, expect, it } from 'vitest';
 import {
-  answerUrl, claimsFor, clientCredentials, isAppUrl, isSsoMachinePath, mayUse, nextLogoutTry, parseAuthorize, pkceMatches, secretMatches, sha256Hex,
+  answerUrl, claimsFor, clientCredentials, isAppUrl, isSsoMachinePath, mayUse, nextLogoutTry, parseAuthorize, pkceMatches, readBodyUpTo, secretMatches, sha256Hex,
 } from '@/lib/sso';
 import { isSsoReturn, safeFrom } from '@/lib/safe-redirect';
 
@@ -129,6 +129,17 @@ it('an app is told only what it asked for', () => {
   const p = { id: 'u1', name: '佐藤', email: 's@x.test', departments: [{ id: 'd1', name: '営業部', position: '課長' } as { id: string; name: string }] };
   expect(claimsFor('openid', p)).toEqual({ sub: 'u1' });
   expect(claimsFor('openid profile email departments', p)).toEqual({ sub: 'u1', name: '佐藤', email: 's@x.test', departments: [{ id: 'd1', name: '営業部' }] });
+});
+
+it('a body is read only up to the limit, however it is sent', async () => {
+  const chunks = (n: number) => { let left = n, cancelled = false; return { stream: new ReadableStream<Uint8Array>({ pull(c) { if (left-- > 0) c.enqueue(new Uint8Array(10).fill(97)); else c.close(); }, cancel() { cancelled = true; } }), cancelled: () => cancelled }; };
+  expect(await readBodyUpTo(null, 100)).toBe('');
+  expect(await readBodyUpTo(chunks(10).stream, 100)).toBe('a'.repeat(100));
+  const endless = chunks(Infinity);
+  expect(await readBodyUpTo(endless.stream, 100)).toBeNull();
+  expect(endless.cancelled()).toBe(true);
+  const letter = new TextEncoder().encode('あ'); // a letter cut in two between chunks
+  expect(await readBodyUpTo(new ReadableStream({ start(c) { c.enqueue(letter.slice(0, 1)); c.enqueue(letter.slice(1)); c.close(); } }), 100)).toBe('あ');
 });
 
 it('a note that did not arrive is sent again for a day', () => {

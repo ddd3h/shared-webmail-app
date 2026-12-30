@@ -137,6 +137,20 @@ export function clientCredentials(authorization: string | null, form: URLSearchP
   return id && secret ? { id, secret } : null;
 }
 
+/** The body as text, or null when it is longer than `max` bytes. Counted while reading: the length header can be missing (chunked) or wrong. */
+export async function readBodyUpTo(body: ReadableStream<Uint8Array> | null, max: number): Promise<string | null> {
+  if (!body) return '';
+  const reader = body.getReader(), parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(parts).toString('utf8');
+    size += value.byteLength;
+    if (size > max) { await reader.cancel().catch(() => {}); return null; }
+    parts.push(value);
+  }
+}
+
 export const LOGOUT_GIVE_UP_MS = 24 * 60 * 60 * 1000;
 const RETRY_MINUTES = [1, 2, 5, 10, 30];
 /** When to try again after the n-th failed attempt (1, 2, 5, 10, 30 minutes, then hourly), or null when a day has passed. */
