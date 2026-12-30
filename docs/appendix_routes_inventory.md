@@ -141,6 +141,16 @@
 | POST | `/api/token/trips/[id]/review` | `src/app/api/token/trips/[id]/review/route.ts` |
 | GET | `/api/token/trips/options` | `src/app/api/token/trips/options/route.ts` |
 | GET | `/api/token/trips/reviews` | `src/app/api/token/trips/reviews/route.ts` |
+| GET | `/.well-known/openid-configuration` | `src/app/.well-known/openid-configuration/route.ts` |
+| GET | `/sso/authorize` | `src/app/sso/authorize/route.ts` |
+| POST | `/api/sso/token` | `src/app/api/sso/token/route.ts` |
+| GET・POST | `/api/sso/userinfo` | `src/app/api/sso/userinfo/route.ts` |
+| GET | `/api/sso/jwks` | `src/app/api/sso/jwks/route.ts` |
+| GET | `/api/admin/sso` | `src/app/api/admin/sso/route.ts` |
+| POST | `/api/admin/sso/clients` | `src/app/api/admin/sso/clients/route.ts` |
+| PUT・DELETE | `/api/admin/sso/clients/[id]` | `src/app/api/admin/sso/clients/[id]/route.ts` |
+| POST | `/api/admin/sso/clients/[id]/secret` | `src/app/api/admin/sso/clients/[id]/secret/route.ts` |
+| POST | `/api/admin/sso/keys` | `src/app/api/admin/sso/keys/route.ts` |
 
 ---
 
