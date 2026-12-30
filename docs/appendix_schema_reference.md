@@ -68,6 +68,11 @@ enum AuthType      { password  oauth }
 | `password_reset_tokens` | `password_reset_tokens` | users |
 | `api_tokens`（列: `id` `user_id` `scopes` `name` `token_hash` `prefix` `allowed_ips` `created_at` `last_used_at` `revoked_at`。docs/36） | `api_tokens` | users |
 | `org_budgets` | `org_budgets` | org_units, users（部署の経費の予算。docs/19） |
+| `sso_clients`（社内アプリの登録。docs/40） | `sso_clients` | — |
+| `sso_client_units` / `sso_client_users` | 同名 | sso_clients, org_units / users |
+| `sso_grants`（社内アプリへのログイン） | `sso_grants` | sso_clients, users |
+| `sso_logouts`（ログアウト通知） | `sso_logouts` | sso_clients |
+| `sso_keys`（署名鍵） | `sso_keys` | — |
 | `drafts` | `drafts` | users, mailboxes, threads |
 
 ---

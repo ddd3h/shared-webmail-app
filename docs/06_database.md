@@ -606,6 +606,21 @@ Google APIアクセストークン（コンタクト同期用）。
 
 ---
 
+### `sso_clients` ほか（社内アプリのSSO）
+
+社内アプリに、このアプリのアカウントでログインするための表（[docs/40](40_sso.md)）。秘密鍵・コード・アクセストークンは、どれも SHA-256 だけを保存します。
+
+| 表 | 内容 |
+|---|---|
+| `sso_clients` | 登録した社内アプリ。`id` が `client_id`。`redirect_uris`（戻り先）、`logout_uri`（ログアウト通知の送り先）、`access`（`everyone` / `restricted`）、`active` |
+| `sso_client_units` | 利用できる部署（配下を含む）。PK は `(client_id, unit_id)` |
+| `sso_client_users` | 利用できる人。PK は `(client_id, user_id)` |
+| `sso_grants` | 社内アプリへのログイン1回分。`id` が社内アプリに渡す `sid`。`ended_at` は強制的に終わらせた日時。30日で消す |
+| `sso_logouts` | 社内アプリへのログアウト通知。`sid` が NULL なら、その人のすべてのログイン。届くまで再送し、24時間で `failed_at` が入る |
+| `sso_keys` | 署名鍵。秘密の側は暗号化して保存する |
+
+---
+
 ### `org_budgets`
 
 部署ごとの経費の予算（[docs/19](19_expenses.md)「部署の予算」）。
@@ -674,6 +689,7 @@ Google APIアクセストークン（コンタクト同期用）。
 | 20260412054841_remove_mattermost_username | `users.mattermost_username` 削除 |
 | 20261201100000_api_tokens | `api_tokens` テーブル追加（docs/36） |
 | 20261214000000_api_token_scopes | `api_tokens.kind` を `scopes` 配列へ移行（既存トークンは経費スコープを引き継ぐ） |
+| 20261230000000_sso | `sso_clients`・`sso_client_units`・`sso_client_users`・`sso_grants`・`sso_logouts`・`sso_keys` テーブル追加（docs/40） |
 
 ---
 
