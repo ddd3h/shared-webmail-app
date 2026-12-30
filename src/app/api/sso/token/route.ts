@@ -15,6 +15,7 @@ export async function POST(req: NextRequest) {
   const failKey = `sso-token-fail:${ip}`;
   if (isOverLimit(failKey, FAIL_LIMIT)) return refuse(429, 'temporarily_unavailable', { 'Retry-After': '60' });
   if (!(req.headers.get('content-type') ?? '').toLowerCase().startsWith('application/x-www-form-urlencoded')) return refuse(400, 'invalid_request');
+  if (!(Number(req.headers.get('content-length') ?? 0) <= 20_000)) return refuse(413, 'invalid_request'); // (a real one is about 1 KB)
   const form = new URLSearchParams(await req.text());
 
   const cred = clientCredentials(req.headers.get('authorization'), form);
