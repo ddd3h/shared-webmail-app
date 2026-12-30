@@ -272,7 +272,7 @@ curl -sS -A 'Slackbot-LinkExpanding 1.0' -D - -o /dev/null 'https://mail.example
 
 - 送信すると、**セキュリティイベント**（`security_incident_declared`）と**監査ログ**に記録し、`NOTIFY_ADMIN_EMAIL` へ日本語の通知メールを送ります（種類・概要・影響のおそれがある情報・件数・対応・報告者・日時）。メールを送れたかは `security_incident_notified` / `security_incident_mail_failed` として残ります。
 - あわせて、次のどちらか（両方）を選べます。
-  - **全セッションをログアウト**: すべての利用者のセッションを終了し、APIトークン（`api_tokens`）と、アプリの自動ログイン／「このブラウザを信頼する」（`known_devices`）も失効します（全員がログインし直しになります）。パスワード・パスキー・2段階認証は残るため、必要なら管理画面のアカウントのロックや全リセットも行ってください。
+  - **全セッションをログアウト**: すべての利用者のセッションを終了し、APIトークン（`api_tokens`）と、アプリの自動ログイン／「このブラウザを信頼する」（`known_devices`）も失効します（全員がログインし直しになります）。社内アプリ（[40. 社内アプリのSSO](40_sso.md)）にもログアウトを通知します。パスワード・パスキー・2段階認証は残るため、必要なら管理画面のアカウントのロックや全リセットも行ってください。
   - **シャットアウト（LOCKDOWN）**: [シャットアウト（全接続停止）](#シャットアウト全接続停止)と同じ仕組みで、ページ・API・ファイル・スケジューラを含むすべての接続を503で断ります。`LOCKDOWN_MAX_MINUTES`（既定120分）で自動解除します。すぐ解除するときは、サーバーで次を実行します。
 
 ```bash
@@ -333,6 +333,7 @@ cd ~/shared-webmail-app && node --env-file=.env scripts/lockdown.mjs release
 | `MATTERMOST_PREVIEW_TTL_DAYS` | OGPプレビューURLの有効期限（既定30日・1〜365日） |
 | `MATTERMOST_PREVIEW_SECRET` | プレビューURLの署名鍵（未設定なら`SESSION_SECRET`から用途別に派生） |
 | `SECURITY_CACHE_TTL_MS` | 設定・ブロック一覧をメモリに覚える時間（既定 10〜15秒） |
+| `SSO_JOB_INTERVAL_MS` | 社内アプリの利用許可の見回りと、ログアウト通知の再送の間隔（既定60000）。テストで短くするためのもので、通常は設定しない |
 | `NOTIFY_SMTP_*` / `NOTIFY_ADMIN_EMAIL` | 管理者通知メール。セキュリティインシデントの報告と重大イベントの自動通知に使う（[8. セキュリティインシデントの通知](#8-セキュリティインシデントの通知)） |
 
 ## 限界（知っておいてください）
