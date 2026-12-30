@@ -9,6 +9,7 @@ export const ADMIN_TABS = [
   { href: '/admin/mailboxes', label: 'メールアカウント' },
   { href: '/admin/spam', label: '迷惑メール' },
   { href: '/admin/security', label: 'セキュリティ' },
+  { href: '/admin/sso', label: '社内アプリ' },
   { href: '/admin/operations', label: '運用ログ' },
 ] as const;
 
