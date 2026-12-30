@@ -7,7 +7,8 @@ import AdminTabs from '@/components/admin/AdminTabs';
 export default function AdminLayout({ children }: { children: ReactNode }) {
   return (
     <div className="gap-x-10 space-y-5 xl:grid xl:grid-cols-[10rem_minmax(0,1fr)] xl:items-start xl:space-y-0">
-      <div className="xl:sticky xl:top-6">
+      {/* top-5 is the space above every screen (pt-5 in Main.tsx). With another number the list jumps by the difference whenever a screen grows past it. */}
+      <div className="xl:sticky xl:top-5">
         <p className="mb-1 text-[0.8125rem] text-ink-3 xl:mb-2 xl:px-2.5">管理<span className="xl:hidden">（システム管理者専用）</span></p>
         <Suspense fallback={<div aria-hidden className="h-10 border-b border-line xl:border-b-0" />}><AdminTabs /></Suspense>
       </div>
