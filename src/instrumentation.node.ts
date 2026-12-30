@@ -146,8 +146,9 @@ if (!g.__ssoJobsStarted) {
     try { await (await import('@/lib/sso-server')).runSsoJobs(); } catch (e) { console.error('[sso] job failed:', e); } finally { busy = false; }
   };
   const prune = () => import('@/lib/sso-server').then(m => m.pruneSso()).catch(e => console.error('[sso] prune failed:', e));
-  setTimeout(tick, 15_000);
-  setInterval(tick, 60_000);
+  const every = Number(process.env.SSO_JOB_INTERVAL_MS) || 60_000; // (the e2e tests do not wait a minute)
+  setTimeout(tick, Math.min(every, 15_000));
+  setInterval(tick, every);
   setTimeout(prune, 6 * 60 * 1000);
   setInterval(prune, 24 * 60 * 60 * 1000);
 }
