@@ -136,6 +136,22 @@ if (!g.__sessionCleanupStarted) {
   }, 24 * 60 * 60 * 1000);
 }
 
+// SSO (docs/40): once a minute, end the in-house app logins of people who may not use the app any more and (re)send the notes to the apps
+if (!g.__ssoJobsStarted) {
+  g.__ssoJobsStarted = true;
+  let busy = false;
+  const tick = async () => {
+    if (busy) return;
+    busy = true;
+    try { await (await import('@/lib/sso-server')).runSsoJobs(); } catch (e) { console.error('[sso] job failed:', e); } finally { busy = false; }
+  };
+  const prune = () => import('@/lib/sso-server').then(m => m.pruneSso()).catch(e => console.error('[sso] prune failed:', e));
+  setTimeout(tick, 15_000);
+  setInterval(tick, 60_000);
+  setTimeout(prune, 6 * 60 * 1000);
+  setInterval(prune, 24 * 60 * 60 * 1000);
+}
+
 // Kept pictures (profile pictures, sender icons) that nobody needed for 30 days: deleted once a day (src/lib/image-store.ts)
 if (!g.__imageCachePruneStarted) {
   g.__imageCachePruneStarted = true;

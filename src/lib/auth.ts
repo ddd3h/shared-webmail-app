@@ -8,6 +8,7 @@ import { loadSecurityPolicy } from '@/lib/security-settings';
 import { recordSecurityEvent } from '@/lib/security-events';
 import { agentsAreStopped } from '@/lib/agent-hold';
 import { enabledFeatures, type FeatureId } from '@/lib/features';
+import { endSsoOfSession, endSsoOfUser } from '@/lib/sso-server';
 
 const SESSION_COOKIE = 'sid';
 const DEV_SECRET = 'dev-secret-at-least-32-chars-long!!';
@@ -114,6 +115,8 @@ export const IDLE_GRACE_MINUTES = 1;
 /** Ends a session and leaves a note (used when a cookie fails one of the extra checks). */
 export async function revokeSuspicious(sessionId: string, userId: string, type: string, detail: Record<string, unknown>): Promise<null> {
   await prisma.sessions.delete({ where: { id: sessionId } }).catch(() => {});
+  // perhaps in somebody else's hands (not merely old): the in-house apps opened from this session end too (docs/40)
+  if (type !== 'session_max_age') await endSsoOfSession(sessionId, 'device_ended');
   await recordSecurityEvent({ type, severity: 'warn', userId, detail });
   return null;
 }
@@ -351,6 +354,8 @@ export async function revokeUserSessions(userId: string, exceptSessionId?: strin
   // and every API token (docs/36), even when the current session is kept: a recovery action (password change/reset,
   // reset-all, lock, 2FA reset/disable, ending sessions) removes every way in, tokens included
   await prisma.api_tokens.updateMany({ where: { user_id: userId, revoked_at: null }, data: { revoked_at: new Date() } });
+  // and every in-house app the person is logged in to with this account, also those opened from the session that is kept (docs/40)
+  await endSsoOfUser(userId, 'sessions_ended');
   return r.count;
 }
 

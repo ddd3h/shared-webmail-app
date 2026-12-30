@@ -7,6 +7,7 @@ import { logAudit } from '@/lib/audit';
 import { recordSecurityEvent } from '@/lib/security-events';
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit';
 import { engageManualLockdown } from '@/lib/lockdown';
+import { deliverSsoLogouts, endSsoOfEveryone } from '@/lib/sso-server';
 import { getNotifyConfigStatus, sendNotificationEmail } from '@/lib/notify-mail';
 import { DATA_CATEGORIES, INCIDENT_TYPES } from '@/lib/security-incident-types';
 import { buildIncidentEmail, loadIncidentSnapshot, loadRecentIncidents, parseIncidentTime, type IncidentInput } from '@/lib/security-incident';
@@ -92,6 +93,9 @@ export async function POST(req: NextRequest) {
       sessionsEnded = sessions.count;
       apiTokensRevoked = tokens.count;
       rememberKeysCleared = devices.count;
+      // the in-house apps too (docs/40). Before a shutdown the notes go out first: an app that has to fetch our keys to check one could not do so afterwards
+      await endSsoOfEveryone('incident');
+      if (input.engage_lockdown) await Promise.race([deliverSsoLogouts(), new Promise(r => setTimeout(r, 8000))]);
     } catch (e) {
       console.error('[security-incident] failed to end sessions', e);
       containmentErrors.push('全端末ログアウト');

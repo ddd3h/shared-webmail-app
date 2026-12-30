@@ -6,6 +6,7 @@ import { hashPassword } from '@/lib/password';
 import { passwordProblem } from '@/lib/password-policy';
 import { revokeUserSessions } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
+import { endSsoOfUser } from '@/lib/sso-server';
 import { forgetAvatar } from '@/lib/avatar';
 import { deleteStoredFiles } from '@/lib/attachment-storage';
 import { normalizeFeatureSettings, type FeatureSettings } from '@/lib/features';
@@ -137,6 +138,9 @@ export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ 
     where: { request: { user_id: id } },
     select: { storage_key: true },
   });
+
+  // the in-house apps are told before the logins there disappear with the person (docs/40)
+  await endSsoOfUser(id, 'user_deleted');
 
   // Nullify relations before delete to avoid FK constraint errors
   await prisma.$transaction([
