@@ -137,6 +137,8 @@ model users {
   org_memberships            org_memberships[]
   org_budgets_created        org_budgets[]            @relation("org_budget_author")
   unit_designations          org_unit_designations[]
+  sso_client_users           sso_client_users[]
+  sso_grants                 sso_grants[]
   year_end_confirmed         year_end_declarations[]  @relation("year_end_confirmer")
   evaluations_received       evaluations[]            @relation("eval_subject")
   evaluations_to_do          evaluations[]            @relation("eval_evaluator")
@@ -1336,6 +1338,7 @@ model org_units {
   business_trips business_trips[]
   designations org_unit_designations[]
   budgets     org_budgets[]
+  sso_clients sso_client_units[]
 
   @@index([parent_id])
 }
@@ -1712,4 +1715,101 @@ model api_tokens {
   user         users     @relation(fields: [user_id], references: [id], onDelete: Cascade)
 
   @@index([user_id])
+}
+
+// SSO (docs/40): the in-house apps that let people log in with their account here. `id` is the client_id.
+model sso_clients {
+  id            String   @id @default(cuid())
+  name          String
+  secret_hash   String   // SHA-256; the secret itself is shown once
+  secret_set_at DateTime @default(now())
+  redirect_uris String[]
+  logout_uri    String?  // where the app is told that a person's login is over (OIDC Back-Channel Logout)
+  access        String   @default("everyone") // everyone | restricted (only the 部署 and people below)
+  active        Boolean  @default(true)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  units   sso_client_units[]
+  users   sso_client_users[]
+  grants  sso_grants[]
+  logouts sso_logouts[]
+}
+
+// 部署 whose people may use the app (with everything below the 部署)
+model sso_client_units {
+  client_id String
+  unit_id   String
+
+  client sso_clients @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  unit   org_units   @relation(fields: [unit_id], references: [id], onDelete: Cascade)
+
+  @@id([client_id, unit_id])
+  @@index([unit_id])
+}
+
+model sso_client_users {
+  client_id String
+  user_id   String
+
+  client sso_clients @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  user   users       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@id([client_id, user_id])
+  @@index([user_id])
+}
+
+// One login of a person to an app. Born with a one-time code; the app trades the code for tokens. `id` is the `sid` the app sees.
+model sso_grants {
+  id               String    @id @default(cuid())
+  client_id        String
+  user_id          String
+  session_id       String    // the session here it was made from (no relation: the session may end first, quietly)
+  code_hash        String    @unique
+  code_expires_at  DateTime
+  code_used_at     DateTime?
+  redirect_uri     String
+  code_challenge   String
+  scope            String
+  nonce            String?
+  auth_time        DateTime
+  token_hash       String?   @unique // the access token (only good for /api/sso/userinfo)
+  token_expires_at DateTime?
+  ended_at         DateTime? // taken back: the account was locked, the password changed, the person may not use the app any more ...
+  created_at       DateTime  @default(now())
+
+  client sso_clients @relation(fields: [client_id], references: [id], onDelete: Cascade)
+  user   users       @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@index([session_id])
+  @@index([client_id, created_at])
+}
+
+// "This person's login is over", to be told to an app. Kept until delivered, or given up after a day.
+model sso_logouts {
+  id           String    @id @default(cuid())
+  client_id    String
+  user_id      String    // no relation: the person may have been deleted
+  sid          String?   // one login only; null = every login of the person in that app
+  reason       String
+  attempts     Int       @default(0)
+  next_at      DateTime  @default(now())
+  delivered_at DateTime?
+  failed_at    DateTime?
+  last_error   String?
+  created_at   DateTime  @default(now())
+
+  client sso_clients @relation(fields: [client_id], references: [id], onDelete: Cascade)
+
+  @@index([next_at])
+}
+
+// The keys that sign the tokens. The newest one that is not retired signs; a retired one stays published for a day.
+model sso_keys {
+  id          String    @id
+  private_enc String    // JWK, encrypted (lib/crypto.ts)
+  public_jwk  String
+  created_at  DateTime  @default(now())
+  retired_at  DateTime?
 }
