@@ -117,6 +117,8 @@ test('コードは、そのアプリが・正しい鍵と検証値で・1回だ�
   expect((await trade({ code: a.code, code_verifier: a.verifier, redirect_uri: `${app.callback}/x` })).status).toBe(400);
   expect((await trade({ code: a.code, code_verifier: a.verifier, grant_type: 'password' })).body).toEqual({ error: 'unsupported_grant_type' });
 
+  expect((await trade({ code: a.code, code_verifier: a.verifier, junk: 'x'.repeat(30_000) })).status).toBe(413);
+
   // another app cannot use it, with its own right secret
   const other = await (await (await as('admin')).post('/api/admin/sso/clients', { data: clientBody({ name: '別のアプリ' }) })).json();
   expect((await trade({ code: a.code, code_verifier: a.verifier, client_id: other.id, client_secret: other.secret })).body).toEqual({ error: 'invalid_grant' });

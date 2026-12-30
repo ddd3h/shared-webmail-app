@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { checkRateLimit, getClientIp, isOverLimit } from '@/lib/rate-limit';
 import { recordSecurityEvent } from '@/lib/security-events';
-import { clientCredentials, secretMatches } from '@/lib/sso';
+import { clientCredentials, readBodyUpTo, secretMatches } from '@/lib/sso';
 import { redeemCode } from '@/lib/sso-server';
 
 const FAIL_LIMIT = 20; // wrong secrets per address and minute
@@ -15,8 +15,9 @@ export async function POST(req: NextRequest) {
   const failKey = `sso-token-fail:${ip}`;
   if (isOverLimit(failKey, FAIL_LIMIT)) return refuse(429, 'temporarily_unavailable', { 'Retry-After': '60' });
   if (!(req.headers.get('content-type') ?? '').toLowerCase().startsWith('application/x-www-form-urlencoded')) return refuse(400, 'invalid_request');
-  if (!(Number(req.headers.get('content-length') ?? 0) <= 20_000)) return refuse(413, 'invalid_request'); // (a real one is about 1 KB)
-  const form = new URLSearchParams(await req.text());
+  const body = await readBodyUpTo(req.body, 20_000); // (a real one is about 1 KB)
+  if (body === null) return refuse(413, 'invalid_request');
+  const form = new URLSearchParams(body);
 
   const cred = clientCredentials(req.headers.get('authorization'), form);
   const client = cred && await prisma.sso_clients.findUnique({ where: { id: cred.id }, select: { id: true, name: true, active: true, secret_hash: true } });
