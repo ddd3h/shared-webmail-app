@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from 'crypto';
+import * as Iron from 'iron-webcrypto';
 import { request as pwRequest, type Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { AUTH, BASE_URL, PASSWORD, USERS, type Role } from './helpers/constants';
@@ -37,6 +38,17 @@ const out = (page: Page) => page.locator('#out');
 async function openAs(browser: import('@playwright/test').Browser, role: Role) {
   const ctx = await freshContext(browser, { storageState: AUTH[role] });
   return { ctx, page: await ctx.newPage() };
+}
+/** Makes the login of this browser look `minutes` old: when the person logged in is written inside the sealed cookie. */
+async function ageLogin(ctx: import('@playwright/test').BrowserContext, minutes: number) {
+  const key = 'e2e-session-secret-at-least-32-characters-long'; // SESSION_SECRET in playwright.config.ts
+  const c = (await ctx.cookies(BASE_URL)).find(x => x.name === 'sid')!;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const web = globalThis.crypto as any;
+  const payload = await Iron.unseal(web, c.value, { 1: { id: '1', secret: key } } as never, { ...Iron.defaults, ttl: 0 }) as { sessionId: string; issuedAt: number };
+  await db.sessions.update({ where: { id: payload.sessionId }, data: { reauth_at: null } });
+  const value = await Iron.seal(web, { ...payload, issuedAt: payload.issuedAt - minutes * 60_000 }, { id: '1', secret: key }, { ...Iron.defaults, ttl: 0 });
+  await ctx.addCookies([{ name: 'sid', value, url: BASE_URL, httpOnly: true, sameSite: 'Lax' }]);
 }
 /** A server of an app: no cookie, not a browser. */
 const server = (ip = fakeIp()) => pwRequest.newContext({ baseURL: BASE_URL, storageState: { cookies: [], origins: [] }, extraHTTPHeaders: { 'x-forwarded-for': ip, 'user-agent': 'python-requests/2.32' } });
@@ -214,6 +226,28 @@ test('端末の遮断は、その端末から開いた分だけ伝わる。本�
   await first.ctx.close(); await second.ctx.close();
 });
 
+test('パスワードの変更・利用者の削除・全セッションのログアウトも、社内アプリに伝わる', async ({ as }) => {
+  const admin = await as('admin');
+  const grant = (user_id: string) => db.sso_grants.create({ data: {
+    client_id: clientId, user_id, session_id: 'gone', code_hash: randomBytes(16).toString('hex'), code_expires_at: new Date(), code_used_at: new Date(), redirect_uri: app.callback, code_challenge: 'x', scope: 'openid', auth_time: new Date(),
+  } });
+  const temp = await db.users.create({ data: { name: '退職者', email: `leaver-${Date.now()}@e2e.test` } });
+
+  await grant(temp.id);
+  expect((await admin.put(`/api/users/${temp.id}`, { data: { password: 'Another-Passw0rd-9!' } })).status()).toBe(200);
+  await expect.poll(() => app.notes.map(n => n.sub)).toEqual([temp.id]);
+
+  await grant(temp.id);
+  expect((await admin.delete(`/api/users/${temp.id}`)).status()).toBe(200);
+  await expect.poll(() => app.notes.map(n => n.sub)).toEqual([temp.id, temp.id]); // the person is gone, the note still arrives
+
+  await grant(USERS.guest.id); await grant(USERS.guest.id); await grant(USERS.sato.id);
+  const res = await admin.post('/api/admin/security/incident', { data: { type: 'unauthorized_access', summary: 'SSOのテスト。全セッションを終了する', end_all_sessions: true } });
+  expect(res.status()).toBe(200);
+  await expect.poll(() => app.notes.slice(2).map(n => n.sub).sort()).toEqual([USERS.guest.id, USERS.sato.id].sort()); // one per person, not per login
+  await refreshSavedLogins();
+});
+
 test('prompt=none は画面を出さずに答え、prompt=login はもう一度ログインさせる', async ({ browser }) => {
   const out1 = await freshContext(browser);
   const p1 = await out1.newPage();
@@ -224,7 +258,7 @@ test('prompt=none は画面を出さずに答え、prompt=login はもう一度�
   const { ctx, page } = await openAs(browser, 'suzuki');
   await page.goto(`${app.url}/login?prompt=none`);
   await expect(out(page)).toHaveText('ようこそ 鈴木');
-  await db.sessions.updateMany({ where: { user_id: USERS.suzuki.id }, data: { reauth_at: null } });
+  await ageLogin(ctx, 10);
   await page.goto(`${app.url}/login?prompt=login`);
   await expect(page.getByText('本人確認を求めています')).toBeVisible();
   await page.fill('#email', USERS.suzuki.email);
