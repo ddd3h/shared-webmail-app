@@ -1,6 +1,7 @@
 // オートフローの設定（app_settings の AUTOFLOW_CONFIG に JSON で保存）。どの流れも、最初は OFF。
 import { z } from 'zod';
 import { PREFECTURES } from '@/lib/payroll/tables';
+import { APPROVAL_MAX_DAYS, APPROVAL_MAX_TIMES } from './approval-days';
 
 const days = (lo: number, hi: number, dflt: number) => z.number().int().min(lo).max(hi).default(dflt);
 
@@ -9,6 +10,9 @@ export const configSchema = z.object({
   report: z.object({ enabled: z.boolean().default(false) }).default({ enabled: false }),
   // 経費: 申請期限の N 日前と当日に、承認待ち・差戻し/却下がある人へ（承認待ちは承認者にも）
   expense: z.object({ enabled: z.boolean().default(false), days_before: days(1, 14, 3) }).default({ enabled: false, days_before: 3 }),
+  // 承認待ち（経費・出張・振込申請）: 承認の締切日の N 日前から当日までに times 回、承認する人へ。
+  // ON のときは、上の expense から承認者への通知は送らない（二重にしない）
+  approval: z.object({ enabled: z.boolean().default(false), days_before: days(1, APPROVAL_MAX_DAYS, 7), times: days(1, APPROVAL_MAX_TIMES, 3) }).default({ enabled: false, days_before: 7, times: 3 }),
   // 振込日: N 日前と当日に、経理と管理者へ
   payment: z.object({ enabled: z.boolean().default(false), days_before: days(1, 14, 3) }).default({ enabled: false, days_before: 3 }),
   // 振込の確定: 「承認して確定」(全銀データの作成)をしたとき、振込先の人に「確定しました」と知らせる（金額は載せない）
