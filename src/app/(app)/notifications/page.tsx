@@ -16,7 +16,7 @@ function kindOf(type: string): string {
   if (type === 'new_message' || type === 'thread_updated') return 'メール';
   if (type.startsWith('security_')) return 'セキュリティ';
   if (type.startsWith('todo')) return 'ToDo';
-  if (/^(expense|trip|payment|payslip|work|attendance|bank)/.test(type)) return '申請・給与';
+  if (/^(approval|expense|trip|payment|payslip|work|attendance|bank)/.test(type)) return '申請・給与';
   if (type.startsWith('evaluation')) return '人事評価';
   return 'お知らせ';
 }
