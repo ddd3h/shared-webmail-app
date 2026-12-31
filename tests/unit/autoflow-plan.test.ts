@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('@/lib/db', () => ({ prisma: {} })); // mmText lives next to the DM sender, which imports the database
 
-import { planNotices, type PlanInput, type ReportWorker } from '@/lib/autoflow/plan';
+import { planNotices, type PendingApproval, type PlanInput, type ReportWorker } from '@/lib/autoflow/plan';
 import { DEFAULT_CONFIG } from '@/lib/autoflow/config';
 import { DEFAULT_SCHEDULES } from '@/lib/pay-schedule';
 
@@ -11,7 +11,7 @@ const on = (over: Partial<PlanInput['config']> = {}) => ({ ...DEFAULT_CONFIG, re
 const worker = (over: Partial<ReportWorker> = {}): ReportWorker => ({ id: 'w1', email: 'w1@example.com', name: '山田', worker_type: 'quasi_contractor', joined: '2026-01-01', report_dates: [], ...over });
 const input = (over: Partial<PlanInput> = {}): PlanInput => ({
   today: '2026-10-30', config: on(), schedules: DEFAULT_SCHEDULES, appUrl: 'https://mail.example.com',
-  reportWorkers: [worker()], expenseUsers: new Map(), claims: [], approversOf: new Map(), payItems: [], finance: [], ...over,
+  reportWorkers: [worker()], expenseUsers: new Map(), claims: [], approversOf: new Map(), approvals: [], payItems: [], finance: [], ...over,
 });
 
 describe('オートフロー: 業務報告書', () => {
@@ -141,6 +141,74 @@ describe('オートフロー: 経費', () => {
   it('期限を過ぎてから出した経費は次の期間の分として数える', () => {
     // 10月分の期限 11/05 のあとに申請した 10/10 の経費は 11月分（期限 12/05）
     expect(planNotices(base({ today: '2026-12-05', claims: [claim({ submitted: '2026-11-20' })] }))[0]).toMatchObject({ subject_key: 'expense:2026-11' });
+  });
+});
+
+describe('オートフロー: 承認待ちの催促', () => {
+  const boss = { id: 'a1', email: 'a1@example.com' };
+  const admin = { id: 'adm', email: 'adm@example.com' };
+  const pending = (over: Partial<PendingApproval> = {}): PendingApproval => ({ kind: 'expense', who: '佐藤', title: 'タクシー代', amount: 1200, deadline: '2026-11-05', approvers: [boss], ...over });
+  const approval = (days_before: number, times: number) => ({ ...DEFAULT_CONFIG, approval: { enabled: true, days_before, times } });
+  const base = (over: Partial<PlanInput> = {}) => input({ reportWorkers: [], config: approval(7, 3), approvals: [pending()], ...over });
+  const daysSent = (config: PlanInput['config']) => Array.from({ length: 20 }, (_, k) => new Date(Date.UTC(2026, 9, 20 + k)).toISOString().slice(0, 10)).filter(today => planNotices(base({ today, config })).length > 0);
+
+  it('選んだ回数だけ、締切日までに送る。締切を過ぎたら送らない', () => {
+    expect(daysSent(approval(7, 1))).toEqual(['2026-10-29']);
+    expect(daysSent(approval(7, 2))).toEqual(['2026-10-29', '2026-11-05']);
+    expect(daysSent(approval(7, 3))).toEqual(['2026-10-29', '2026-11-01', '2026-11-05']);
+    expect(daysSent(approval(3, 4))).toEqual(['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05']);
+  });
+
+  it('経費・出張・振込申請を、承認する人ごとに1通にまとめる', () => {
+    const out = planNotices(base({ today: '2026-11-01', approvals: [
+      pending({ approvers: [boss, admin] }), pending({ title: '会議費', amount: 800, approvers: [boss, admin] }),
+      pending({ kind: 'trip', who: '鈴木', title: '大阪', amount: null, approvers: [boss, admin] }),
+      pending({ kind: 'payment', who: '田中', title: '印刷代', amount: 50000, approvers: [admin] }),
+    ] }));
+    expect(out.map(n => n.user.id).sort()).toEqual(['a1', 'adm']);
+    const toBoss = out.find(n => n.user.id === 'a1')!, toAdmin = out.find(n => n.user.id === 'adm')!;
+    expect(toBoss).toMatchObject({ rule: 'approval', stage: 'remind', subject_key: 'approval:2026-11-01', type: 'approval_reminder', title: '⏳ 承認待ちの申請が3件あります' });
+    expect(toBoss.text).toContain('**経費 2件**（申請期限 11/5(木)・あと4日）');
+    expect(toBoss.text).toContain('・佐藤: タクシー代 ¥1,200');
+    expect(toBoss.text).toContain('**出張 1件**（承認の締切 11/5(木)・あと4日）\n・鈴木: 大阪\n');
+    expect(toBoss.text).not.toContain('振込申請');
+    expect(toBoss.text).not.toContain('/payments');
+    expect(toAdmin.text).toContain('・田中: 印刷代 ¥50,000');
+    expect(toAdmin.text.endsWith('承認・却下: https://mail.example.com/payments\n承認・却下: https://mail.example.com/approvals')).toBe(true);
+  });
+
+  it('その日に送る申請だけを載せ、締切の早い順に並べる', () => {
+    // 7日前から3回 = 7日前・4日前・当日
+    const [n, ...rest] = planNotices(base({ today: '2026-11-05', approvals: [
+      pending({ title: '4日後が締切', deadline: '2026-11-09' }), pending({ title: '本日が締切' }), pending({ title: '2日後が締切', deadline: '2026-11-07' }),
+    ] }));
+    expect(rest).toHaveLength(0);
+    expect(n.title).toBe('🚨 承認待ちの申請が2件あります（本日が締切のものを含みます）');
+    expect(n.text.indexOf('・佐藤: 本日が締切')).toBeGreaterThan(-1);
+    expect(n.text.indexOf('・佐藤: 本日が締切')).toBeLessThan(n.text.indexOf('・佐藤: 4日後が締切'));
+    expect(n.text).not.toContain('2日後が締切');
+  });
+
+  it('多いときは、先頭の5件と残りの件数だけを載せる', () => {
+    const [n] = planNotices(base({ today: '2026-11-05', approvals: Array.from({ length: 7 }, (_, k) => pending({ title: `経費${k + 1}` })) }));
+    expect(n.text).toContain('経費 7件');
+    expect(n.text).toContain('・佐藤: 経費5 ');
+    expect(n.text).not.toContain('・佐藤: 経費6');
+    expect(n.text).toContain('…ほか2件');
+  });
+
+  it('OFF なら送らない。承認できる人がいなければ送らない', () => {
+    expect(planNotices(base({ today: '2026-11-05', config: DEFAULT_CONFIG }))).toHaveLength(0);
+    expect(planNotices(base({ today: '2026-11-05', approvals: [pending({ approvers: [] })] }))).toHaveLength(0);
+  });
+
+  it('ON のとき、経費の流れは申請した本人にだけ送る（承認する人に二重に届かない）', () => {
+    const both = { ...approval(7, 3), expense: { enabled: true, days_before: 3 } };
+    const over = {
+      today: '2026-11-05', expenseUsers: new Map([['u1', { id: 'u1', email: 'u1@example.com', name: '佐藤', worker_type: 'employee' as const }]]),
+      claims: [{ user_id: 'u1', title: 'タクシー代', amount: 1200, status: 'pending' as const, expense_date: '2026-10-10', submitted: '2026-10-10' }], approversOf: new Map([['u1', [boss]]]),
+    };
+    expect(planNotices(base({ ...over, config: both })).map(n => [n.rule, n.user.id])).toEqual([['expense', 'u1'], ['approval', 'a1']]);
   });
 });
 

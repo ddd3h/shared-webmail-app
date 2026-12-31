@@ -3,12 +3,13 @@
 import { mmText } from '@/lib/mattermost-dm';
 import { addDays, addMonths, closingDate, expenseDeadline, periodOf, periodStart, planFor, reportDeadline, shortDate, type PaySchedule } from '@/lib/pay-schedule';
 import { usesReports, type WorkerType } from '@/lib/work';
+import { reminderDays } from './approval-days';
 import type { AutoflowConfig } from './config';
 
 export type Recipient = { id: string; email: string };
 export type Notice = {
-  rule: 'report' | 'expense' | 'payment';
-  stage: 'eve' | 'closing' | 'mid1' | 'mid2' | 'final' | 'before' | 'on';
+  rule: 'report' | 'expense' | 'approval' | 'payment';
+  stage: 'eve' | 'closing' | 'mid1' | 'mid2' | 'final' | 'before' | 'on' | 'remind';
   subject_key: string;       // 同じ宛先・同じ段階・同じ題材は二度送らない（autoflow_notices の unique）
   user: Recipient;
   type: string;              // 通知の種類（アプリ内の通知一覧で「申請・給与」に入る前置きにする）
@@ -21,6 +22,9 @@ export type Schedules = Record<WorkerType, PaySchedule>;
 export type ReportWorker = Recipient & { name: string; worker_type: WorkerType; joined: string /* 登録した日 */; report_dates: string[] };
 export type ExpenseClaim = { user_id: string; title: string; amount: number; status: 'pending' | 'rejected'; expense_date: string; submitted: string /* 申請した日 */; approver_key?: string /* approversOf のキー（なければ申請者の id） */ };
 export type ExpenseUser = Recipient & { name: string; worker_type: WorkerType };
+export type ApprovalKind = 'expense' | 'trip' | 'payment';
+/** 承認待ちの申請1件。`approvers` は、これを承認できる人（申請が届いたときの DM と同じ人）。 */
+export type PendingApproval = { kind: ApprovalKind; who: string; title: string; amount: number | null; deadline: string; approvers: Recipient[] };
 export type PayItem = { scheduled_date: string; amount: number; group: 'payroll' | 'payment' | 'expense'; blocker: string | null };
 
 export type PlanInput = {
@@ -32,6 +36,7 @@ export type PlanInput = {
   expenseUsers: Map<string, ExpenseUser>;
   claims: ExpenseClaim[];
   approversOf: Map<string, Recipient[]>; // 申請者の id（予算を超えて上位承認になった申請は approver_key）→ 承認できる人
+  approvals: PendingApproval[];         // 承認待ちの経費・出張・振込申請
   payItems: PayItem[];                  // まだ全銀ファイルにしていないもの
   finance: Recipient[];                 // 経理と管理者
 };
@@ -91,7 +96,8 @@ function reportNotices(i: PlanInput): Notice[] {
 }
 
 // ── 経費 ─────────────────────────────────────────────────────────────────────
-// 申請期限の N 日前と当日に、承認待ち・差戻し/却下の経費がある人へ。承認待ちは承認する人へもまとめて。
+// 申請期限の N 日前と当日に、承認待ち・差戻し/却下の経費がある人へ。承認待ちは承認する人へもまとめて
+// （「承認待ちの催促」が ON のときは、そちらが承認する人へ送るので、ここでは送らない）。
 function expenseNotices(i: PlanInput): Notice[] {
   const out: Notice[] = [];
   type Group = { period: string; deadline: string; userId: string; pending: ExpenseClaim[]; rejected: ExpenseClaim[] };
@@ -123,7 +129,7 @@ function expenseNotices(i: PlanInput): Notice[] {
     const text = `💴 **経費の申請期限${stage === 'on' ? 'です' : 'が近づいています'}**\n\n${label}の経費の申請期限は ${shortDate(g.deadline)} です（${when}期限）。\n期限を過ぎると、次の期間の分として扱われ、返金も遅れます。\n\n${parts.join('\n\n')}\n\n確認する: ${i.appUrl}/expenses`;
     out.push(notice({ rule: 'expense', stage, subject_key: `expense:${g.period}`, user: { id: u.id, email: u.email }, type: 'expense_reminder', text }));
 
-    for (const c of g.pending) {
+    for (const c of i.config.approval.enabled ? [] : g.pending) {
       for (const a of i.approversOf.get(c.approver_key ?? g.userId) ?? []) {
         const k = `${a.id}|${g.period}|${stage}`;
         const row = approverRows.get(k) ?? { to: a, period: g.period, deadline: g.deadline, stage, who: new Map<string, number>() };
@@ -140,6 +146,47 @@ function expenseNotices(i: PlanInput): Notice[] {
     out.push(notice({ rule: 'expense', stage: r.stage, subject_key: `expense-approve:${r.period}`, user: r.to, type: 'expense_reminder', text }));
   }
   return out;
+}
+
+// ── 承認待ち ─────────────────────────────────────────────────────────────────
+// 承認の締切日の N 日前から当日までに、選んだ回数だけ、承認する人へ。同じ日に締切の違う申請が重なっても、1人に1通にまとめる。
+const APPROVAL_LABEL: Record<ApprovalKind, { name: string; deadline: string; path: string }> = {
+  expense: { name: '経費', deadline: '申請期限', path: '/approvals' },
+  trip: { name: '出張', deadline: '承認の締切', path: '/approvals' },
+  payment: { name: '振込申請', deadline: '振込予定日', path: '/payments' },
+};
+const APPROVAL_KINDS = Object.keys(APPROVAL_LABEL) as ApprovalKind[];
+
+function approvalNotices(i: PlanInput): Notice[] {
+  const days = new Set(reminderDays(i.config.approval.days_before, i.config.approval.times));
+  const rows = new Map<string, { to: Recipient; items: PendingApproval[] }>();
+  for (const a of i.approvals) {
+    if (!days.has(daysBetween(i.today, a.deadline))) continue;
+    for (const to of a.approvers) {
+      const row = rows.get(to.id) ?? { to, items: [] };
+      row.items.push(a);
+      rows.set(to.id, row);
+    }
+  }
+
+  const line = (a: PendingApproval) => `・${mmText(a.who, 30)}: ${mmText(a.title, 40)}${a.amount === null ? '' : ` ${yen(a.amount)}`}`;
+  return [...rows.values()].map(({ to, items }) => {
+    const groups = new Map<string, PendingApproval[]>();
+    for (const a of [...items].sort((x, y) => x.deadline.localeCompare(y.deadline) || APPROVAL_KINDS.indexOf(x.kind) - APPROVAL_KINDS.indexOf(y.kind))) {
+      const k = `${a.deadline}|${a.kind}`;
+      groups.set(k, [...(groups.get(k) ?? []), a]);
+    }
+    const parts = [...groups.values()].map(g => {
+      const { name, deadline } = APPROVAL_LABEL[g[0].kind];
+      const left = daysBetween(i.today, g[0].deadline);
+      return `**${name} ${g.length}件**（${deadline} ${shortDate(g[0].deadline)}・${left === 0 ? '本日' : `あと${left}日`}）\n${g.slice(0, 5).map(line).join('\n')}${g.length > 5 ? `\n…ほか${g.length - 5}件` : ''}`;
+    });
+    const dueToday = items.some(a => a.deadline === i.today);
+    // 画面が2つに分かれるときは1行に1つずつ書く（アプリ内の通知は、最後の行のリンクを開く）
+    const paths = [...new Set(APPROVAL_KINDS.filter(k => items.some(a => a.kind === k)).map(k => APPROVAL_LABEL[k].path))].reverse();
+    const text = `${dueToday ? '🚨' : '⏳'} **承認待ちの申請が${items.length}件あります${dueToday ? '（本日が締切のものを含みます）' : ''}**\n\n${parts.join('\n\n')}\n\n${paths.map(p => `承認・却下: ${i.appUrl}${p}`).join('\n')}`;
+    return notice({ rule: 'approval', stage: 'remind', subject_key: `approval:${i.today}`, user: to, type: 'approval_reminder', text });
+  });
 }
 
 // ── 振込日 ───────────────────────────────────────────────────────────────────
@@ -171,6 +218,7 @@ export function planNotices(i: PlanInput): Notice[] {
   return [
     ...(i.config.report.enabled ? reportNotices(i) : []),
     ...(i.config.expense.enabled ? expenseNotices(i) : []),
+    ...(i.config.approval.enabled ? approvalNotices(i) : []),
     ...(i.config.payment.enabled ? paymentNotices(i) : []),
   ];
 }
