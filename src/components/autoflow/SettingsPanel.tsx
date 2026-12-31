@@ -1,11 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { btnPrimary, inp, Notice } from '@/components/work/ui';
+import { maxTimesFor, reminderDays, reminderDaysLabel } from '@/lib/autoflow/approval-days';
 import { PREFECTURES } from '@/lib/payroll/tables';
 
 type Config = {
   report: { enabled: boolean };
   expense: { enabled: boolean; days_before: number };
+  approval: { enabled: boolean; days_before: number; times: number };
   payment: { enabled: boolean; days_before: number };
   confirm: { enabled: boolean };
   fixed_pay: { enabled: boolean };
@@ -24,7 +26,8 @@ const Row = ({ title, enabled, onToggle, children }: { title: string; enabled: b
   </div>
 );
 
-const daysInput = 'w-20 min-h-10 shrink-0 rounded-lg border border-edge bg-panel px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-mark focus:border-mark';
+const smallInput = 'min-h-10 shrink-0 rounded-lg border border-edge bg-panel px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-mark focus:border-mark';
+const daysInput = `w-20 ${smallInput}`;
 const Days = ({ value, onChange, label, suffix = '日前' }: { value: number; onChange: (n: number) => void; label: string; suffix?: string }) => (
   <label className="flex flex-wrap items-center gap-2">
     <span className="whitespace-nowrap">{label}</span>
@@ -56,11 +59,14 @@ export default function SettingsPanel() {
       <button type="button" onClick={() => { setConfig(null); void load(); }} className={`${btnPrimary} mt-3 min-h-10 md:min-h-0`}>再読み込み</button>
     </div>
   ) : <p className="text-sm text-ink-3">読み込み中…</p>;
+  // 1日に1回までなので、日数を減らすと選べる回数も減る（日数を入力している途中で選んだ回数を失わないよう、丸めるのは表示と保存のときだけ）
+  const approvalTimes = Math.min(config.approval.times, maxTimesFor(config.approval.days_before));
+  const toSave: Config = { ...config, approval: { ...config.approval, times: approvalTimes } };
   const set = <K extends keyof Config>(k: K, v: Partial<Config[K]>) => setConfig({ ...config, [k]: { ...config[k], ...v } });
 
   async function save() {
     setSaving(true);
-    const res = await fetch('/api/autoflow/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config }) });
+    const res = await fetch('/api/autoflow/config', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ config: toSave }) });
     setSaving(false);
     setMsg(res.ok ? { type: 'success', text: '保存しました。次の通知から反映されます' } : { type: 'error', text: '保存できませんでした' });
     setTimeout(() => setMsg(null), 4000);
@@ -77,9 +83,22 @@ export default function SettingsPanel() {
         <p className="hidden md:block">締め日と提出期限は「勤怠・給与 → 管理 → 締め日・振込日」の設定を使います。</p>
       </Row>
       <Row title="経費の申請期限" enabled={config.expense.enabled} onToggle={v => set('expense', { enabled: v })}>
-        <p className="hidden md:block">承認待ち・差戻し／却下の経費がある人へ。承認待ちは、承認する人にもまとめて知らせます。</p>
-        <p className="md:hidden">承認待ち・却下の経費がある人と承認者へお知らせします。</p>
+        <p className="hidden md:block">承認待ち・差戻し／却下の経費がある人へ。{config.approval.enabled ? '承認する人へは、下の「承認待ちの催促」で知らせます。' : '承認待ちは、承認する人にもまとめて知らせます。'}</p>
+        <p className="md:hidden">承認待ち・却下の経費がある人{config.approval.enabled ? '' : 'と承認者'}へお知らせします。</p>
         <Days value={config.expense.days_before} onChange={n => set('expense', { days_before: n })} label="申請期限の" suffix="日前と、期限の当日に送ります。" />
+      </Row>
+      <Row title="承認待ちの催促" enabled={config.approval.enabled} onToggle={v => set('approval', { enabled: v })}>
+        <p className="hidden md:block">経費・出張・振込申請が「承認待ち」のとき、承認する人へ、承認の締切日までに選んだ回数だけ知らせます。承認か却下をした申請は、その後の通知に載りません。</p>
+        <p className="md:hidden">承認待ちの経費・出張・振込申請を、締切日までに選んだ回数だけ、承認する人へお知らせします。</p>
+        <p>承認の締切日は、経費が申請期限、出張が出発日、振込申請が振込予定日です。</p>
+        <Days value={config.approval.days_before} onChange={n => set('approval', { days_before: n })} label="締切日の" suffix="日前から送ります。" />
+        <label className="flex flex-wrap items-center gap-2">
+          <span className="whitespace-nowrap">締切日までに通知する回数</span>
+          <select className={smallInput} value={approvalTimes} onChange={e => set('approval', { times: Number(e.target.value) })}>
+            {Array.from({ length: maxTimesFor(config.approval.days_before) }, (_, k) => k + 1).map(n => <option key={n} value={n}>{n}回{n === maxTimesFor(config.approval.days_before) ? '（毎日）' : ''}</option>)}
+          </select>
+        </label>
+        <p aria-live="polite">送る日: {reminderDaysLabel(reminderDays(config.approval.days_before, approvalTimes))}</p>
       </Row>
       <Row title="振込日の準備" enabled={config.payment.enabled} onToggle={v => set('payment', { enabled: v })}>
         <p className="hidden md:block">経理と管理者へ。振込予定の件数と合計を知らせます（口座の情報は載せません）。</p>
