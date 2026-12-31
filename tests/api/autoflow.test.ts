@@ -79,15 +79,16 @@ describe('オートフローの設定API', () => {
   });
 
   it('保存すると、そのまま読める。監査ログにも残る', async () => {
-    const config = { report: { enabled: true }, expense: { enabled: true, days_before: 5 }, payment: { enabled: false, days_before: 3 }, confirm: { enabled: false }, fixed_pay: { enabled: false }, deductions: { enabled: true, prefecture: '大阪府', timing: 'same' }, activity: { enabled: false, days: 14 } };
+    const config = { report: { enabled: true }, expense: { enabled: true, days_before: 5 }, approval: { enabled: true, days_before: 10, times: 4 }, payment: { enabled: false, days_before: 3 }, confirm: { enabled: false }, fixed_pay: { enabled: false }, deductions: { enabled: true, prefecture: '大阪府', timing: 'same' }, activity: { enabled: false, days: 14 } };
     const res = await putConfig(req({ config }));
     expect(res.status).toBe(200);
     expect((await (await getConfig()).json()).config).toEqual(config);
     expect(logAudit).toHaveBeenCalledWith(expect.objectContaining({ actorUserId: 'keiri', actionType: 'autoflow_config_update' }));
   });
 
-  it('範囲外の日数は400で、保存しない', async () => {
+  it('範囲外の日数と回数は400で、保存しない', async () => {
     expect((await putConfig(req({ config: { expense: { enabled: true, days_before: 99 } } }))).status).toBe(400);
+    expect((await putConfig(req({ config: { approval: { enabled: true, days_before: 7, times: 99 } } }))).status).toBe(400);
     expect(store.size).toBe(0);
   });
 });

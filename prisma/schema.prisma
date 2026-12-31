@@ -1601,9 +1601,9 @@ model org_memberships {
 // オートフロー: 期限に合わせて自動で送るDM。送る前にこの表に1行作って「送った」ことにする（同じ宛先・同じ段階を二度送らない）。
 model autoflow_notices {
   id          String   @id @default(cuid())
-  rule        String   // 'report' | 'expense' | 'payment'
-  stage       String   // report: eve | closing | mid1 | mid2 | final / expense, payment: before | on
-  subject_key String   // 何についての通知か。例 'report:2026-10' 'expense:2026-10' 'payday:2026-11-25'
+  rule        String   // 'report' | 'expense' | 'approval' | 'payment'
+  stage       String   // report: eve | closing | mid1 | mid2 | final / expense, payment: before | on / approval: remind
+  subject_key String   // 何についての通知か。例 'report:2026-10' 'expense:2026-10' 'approval:2026-11-01' 'payday:2026-11-25'
   user_id     String   // 受け取る人
   title       String   // 送った文面の1行目（履歴で見せる）
   delivered   Boolean  @default(false) // Mattermost に届いたか（false でもアプリ内通知は残っている）

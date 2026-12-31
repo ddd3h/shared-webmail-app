@@ -9,6 +9,7 @@ import { addDays } from '@/lib/pay-schedule';
 import { jstDateString } from '@/lib/work';
 import { generateFixedDrafts, type DraftResult } from '@/lib/fixed-pay-server';
 import { generateRecurringPaymentRequests, hasActiveRecurringPaymentPlans, type RecurringResult } from '@/lib/recurring-payment-server';
+import { loadPendingApprovals } from './approval-server';
 import type { AutoflowConfig } from './config';
 import { loadConfig } from './config-server';
 import { planNotices, type ExpenseClaim, type ExpenseUser, type Notice, type PlanInput, type Recipient, type ReportWorker } from './plan';
@@ -19,7 +20,7 @@ const dayOf = (d: Date) => d.toISOString().slice(0, 10); // a @db.Date is stored
 const approverKey = (r: { user_id: string; escalated_unit_id?: string | null }) => (r.escalated_unit_id ? `${r.user_id}|${r.escalated_unit_id}` : r.user_id);
 
 const isUnique = (e: unknown) => (e as { code?: string })?.code === 'P2002';
-const anyEnabled = (c: AutoflowConfig) => c.report.enabled || c.expense.enabled || c.payment.enabled || c.fixed_pay.enabled;
+const anyEnabled = (c: AutoflowConfig) => c.report.enabled || c.expense.enabled || c.approval.enabled || c.payment.enabled || c.fixed_pay.enabled;
 
 type Failure = { n: PreviewItem; why: 'undelivered' | 'error' };
 const ALERT_LIST_MAX = 10;
@@ -90,6 +91,9 @@ export async function loadPlanInput(today: string, config: AutoflowConfig): Prom
     }
   }
 
+  // 承認待ちの催促: 経費・出張・振込申請と、それを承認できる人
+  const approvals = config.approval.enabled ? await loadPendingApprovals(schedules) : [];
+
   // 振込日: まだ全銀ファイルにしていないもの
   let payItems: PlanInput['payItems'] = [];
   if (config.payment.enabled) {
@@ -97,7 +101,7 @@ export async function loadPlanInput(today: string, config: AutoflowConfig): Prom
     payItems = (await loadMonthlyItems(month)).filter(i => !i.batched).map(i => ({ scheduled_date: i.scheduled_date, amount: i.amount, group: i.group, blocker: i.blocker }));
   }
 
-  return { today, config, schedules, appUrl, reportWorkers, expenseUsers, claims, approversOf: approvers, payItems, finance };
+  return { today, config, schedules, appUrl, reportWorkers, expenseUsers, claims, approversOf: approvers, approvals, payItems, finance };
 }
 
 export type PreviewItem = Notice & { already_sent: boolean; user_name: string };
